@@ -30,7 +30,6 @@ import {
   initialMapLoadState,
   nextMapLoadState
 } from '../../utils/mapLoad.ts';
-import reportClientError from '../../utils/reportClientError.ts';
 
 declare global {
   interface Window {
@@ -224,8 +223,8 @@ function GoogleMaps({
       })
       .catch((error: unknown) => {
         if (current) {
-          reportClientError(error, 'google-maps-build');
           dispatch({ type: 'buildFailed' });
+          reportError(error);
         }
       });
 
@@ -237,11 +236,8 @@ function GoogleMaps({
   const retry = () => dispatch({ type: 'retry' });
 
   const onAuthFailure = useEffectEvent(() => {
-    reportClientError(
-      new Error('Google Maps rejected the API key'),
-      'google-maps-auth'
-    );
     dispatch({ type: 'authFailed' });
+    reportError(new Error('Google Maps rejected the API key'));
   });
 
   useEffect(() => {
