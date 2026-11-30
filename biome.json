@@ -48,7 +48,13 @@
           "options": {
             "paths": {
               "next/link": "Import Link from apps/web/src/components/common/Link.tsx, which turns off prefetch."
-            }
+            },
+            "patterns": [
+              {
+                "group": ["**/reportClientError.ts"],
+                "message": "Report a client error by letting it reach the page-wide listeners or an error boundary, or pass a caught one to reportError(). Only those listeners and boundaries call reportClientError."
+              }
+            ]
           }
         }
       }
@@ -60,7 +66,40 @@
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": "off"
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/reportClientError.ts"],
+                    "message": "Report a client error by letting it reach the page-wide listeners or an error boundary, or pass a caught one to reportError(). Only those listeners and boundaries call reportClientError."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/components/common/ClientErrorReporter.tsx",
+        "apps/web/src/components/common/SectionErrorBoundary.tsx",
+        "apps/web/src/app/\\[lang\\]/error.tsx",
+        "apps/web/src/app/global-error.tsx",
+        "apps/web/src/utils/reportClientError.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "next/link": "Import Link from apps/web/src/components/common/Link.tsx, which turns off prefetch."
+                }
+              }
+            }
           }
         }
       }
