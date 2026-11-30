@@ -52,36 +52,57 @@ const NotificationList = ({
 
   const { authenticated } = useContext(AuthContext);
 
-  const unreadNotifications = notifications.filter(
-    (notification) => !notification.read
-  );
+  const unreadIds = notifications
+    .filter((notification) => !notification.read)
+    .map((notification) => notification.id);
+  const unreadKey = unreadIds.join(',');
 
-  const markedIdsRef = useRef(new Set<number>());
+  const claimedIdsRef = useRef(new Set<number>());
 
   const notifyRead = useEffectEvent(onReadNotifications);
 
-  useEffect(() => {
-    const unmarked = unreadNotifications.filter(
-      (notification) => !markedIdsRef.current.has(notification.id)
-    );
+  const markUnread = useEffectEvent(async () => {
+    const ids = unreadIds.filter((id) => !claimedIdsRef.current.has(id));
 
-    if (!authenticated || unmarked.length < 1) {
+    if (ids.length < 1) {
       return;
     }
 
-    for (const notification of unmarked) {
-      markedIdsRef.current.add(notification.id);
+    for (const id of ids) {
+      claimedIdsRef.current.add(id);
     }
 
-    (async () => {
-      for (const notification of unmarked) {
-        await markNotificationAsRead(notification.id);
-        await sleep(3000);
+    const results = await Promise.allSettled(
+      ids.map((id) => markNotificationAsRead(id))
+    );
+
+    const marked = results.map((result, index) => {
+      const succeeded = result.status === 'fulfilled' && result.value.success;
+
+      if (!succeeded) {
+        claimedIdsRef.current.delete(ids[index]);
       }
 
+      return succeeded;
+    });
+
+    if (marked.includes(true)) {
+      await sleep(3000);
       notifyRead();
-    })();
-  }, [authenticated, unreadNotifications]);
+    }
+
+    const rejected = results.find((result) => result.status === 'rejected');
+
+    if (rejected) {
+      throw rejected.reason;
+    }
+  });
+
+  useEffect(() => {
+    if (authenticated && unreadKey !== '') {
+      markUnread();
+    }
+  }, [authenticated, unreadKey]);
 
   if (notifications.length < 1) {
     return (
