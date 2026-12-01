@@ -14,12 +14,11 @@ async function checkApi(): Promise<'ok' | 'failed'> {
 }
 
 // The status code carries the verdict so any external monitor can judge the
-// endpoint without parsing the body, while the body keeps the SHA the
-// post-deploy workflow reads even during an API outage.
+// endpoint without parsing the body, while the body still names the deployed
+// commit during an API outage.
 export async function GET() {
   // A static render would freeze the response at build time and a cached one
-  // would keep answering for the previous deploy, so the post-deploy workflow
-  // could never see the new commit arrive.
+  // would keep answering for the previous deploy.
   await connection();
 
   const api = await checkApi();
