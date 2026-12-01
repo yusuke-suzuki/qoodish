@@ -39,7 +39,7 @@ pnpm test        # unit tests (node:test)
 pnpm e2e         # Playwright smoke tests
 ```
 
-`pnpm e2e` serves the worker with `pnpm preview`, and the local API Worker beside it, unless `E2E_BASE_URL` points at a running app, so build it with `pnpm cf:build:dev` and seed the local API first. The tests find content through the app's own guest API routes. Pull requests run the smoke tests in CI, and every push to `master` runs them against production once it serves that commit.
+`pnpm e2e` serves the worker with `pnpm preview`, and the local API Worker beside it, unless `E2E_BASE_URL` points at a running app, so build it with `pnpm cf:build:dev` and seed the local API first. The tests find content through the app's own guest API routes. Pull requests run the smoke tests in CI.
 
 ## Deploy
 
