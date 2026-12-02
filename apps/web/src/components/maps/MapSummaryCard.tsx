@@ -40,6 +40,7 @@ type Props = {
   onReportClick: () => void;
   onPinPropertiesClick: () => void;
   onSaved: () => void;
+  onPinClick: (pin: Pin) => void;
 };
 
 export default function MapSummaryCard({
@@ -52,7 +53,8 @@ export default function MapSummaryCard({
   onDeleteClick,
   onReportClick,
   onPinPropertiesClick,
-  onSaved
+  onSaved,
+  onPinClick
 }: Props) {
   const dictionary = useDictionary();
 
@@ -155,7 +157,7 @@ export default function MapSummaryCard({
         </Box>
       </CardContent>
       <Divider />
-      <MapDetailTabs pins={pins} chapters={chapters} />
+      <MapDetailTabs pins={pins} chapters={chapters} onPinClick={onPinClick} />
     </Card>
   );
 }

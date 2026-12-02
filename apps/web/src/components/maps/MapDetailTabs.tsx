@@ -10,7 +10,7 @@ import MapPinList from './MapPinList.tsx';
 type Props = {
   pins: Pin[];
   chapters: Chapter[];
-  onPinClick?: (pin: Pin) => void;
+  onPinClick: (pin: Pin) => void;
 };
 
 function MapDetailTabs({ pins, chapters, onPinClick }: Props) {

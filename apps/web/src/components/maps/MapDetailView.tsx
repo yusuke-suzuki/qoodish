@@ -1,7 +1,12 @@
 'use client';
 
 import { Box, useMediaQuery, useTheme } from '@mui/material';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams
+} from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useContext, useEffect, useState } from 'react';
 import type {
@@ -62,6 +67,7 @@ export default function MapDetailView({
   const { lang } = useParams<{ lang: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const pathname = usePathname();
 
   const handleCheckin = (pin: Pin) => {
     enqueueSnackbar(dictionary['checked in'].replace('{name}', pin.name), {
@@ -240,6 +246,18 @@ export default function MapDetailView({
     router.refresh();
   };
 
+  const moveMapToPin = (pin: Pin) => {
+    router.push(
+      `${pathname}?lat=${pin.latitude}&lng=${pin.longitude}&zoom=17`,
+      { scroll: false }
+    );
+  };
+
+  const handleMobileListPinClick = (pin: Pin) => {
+    handlePinClick(pin);
+    moveMapToPin(pin);
+  };
+
   return (
     <>
       <MobileMapDrawer
@@ -253,7 +271,7 @@ export default function MapDetailView({
         onReportClick={() => setReportDialogOpen(true)}
         onPinPropertiesClick={() => setPinPropertiesDialogOpen(true)}
         onSaved={router.refresh}
-        onPinClick={handlePinClick}
+        onPinClick={handleMobileListPinClick}
         pinDrawerOpen={pinDrawerOpen}
         open={mapDrawerOpen}
         onOpenChange={changeMapDrawerOpen}
@@ -299,6 +317,7 @@ export default function MapDetailView({
             onReportClick={() => setReportDialogOpen(true)}
             onPinPropertiesClick={() => setPinPropertiesDialogOpen(true)}
             onSaved={router.refresh}
+            onPinClick={moveMapToPin}
           />
         </Box>
 
