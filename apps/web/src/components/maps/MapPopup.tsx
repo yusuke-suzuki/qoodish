@@ -18,7 +18,7 @@ const ARROW_SIZE = 16;
 type Props = {
   children: ReactNode;
   label: string;
-  position: google.maps.LatLng | null;
+  position: google.maps.LatLngLiteral | null;
   open: boolean;
   onClose: () => void;
 };
@@ -62,8 +62,17 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
     };
   }, [loadLibrary, content]);
 
+  const lat = position?.lat;
+  const lng = position?.lng;
+
   useEffect(() => {
-    if (!googleMap || !loadLibrary || !position || !open) {
+    if (
+      !googleMap ||
+      !loadLibrary ||
+      lat === undefined ||
+      lng === undefined ||
+      !open
+    ) {
       return;
     }
 
@@ -85,7 +94,7 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
 
       marker = new AdvancedMarkerElement({
         map: googleMap,
-        position,
+        position: { lat, lng },
         content,
         zIndex: Number.MAX_SAFE_INTEGER
       });
@@ -118,7 +127,7 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
         marker.map = null;
       }
     };
-  }, [googleMap, loadLibrary, content, position, open]);
+  }, [googleMap, loadLibrary, content, lat, lng, open]);
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {

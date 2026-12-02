@@ -55,7 +55,7 @@ function PositionPopup({
   return (
     <MapPopup
       label={coordinates}
-      position={position}
+      position={position.toJSON()}
       open={popupOpen}
       onClose={handleClose}
     >
