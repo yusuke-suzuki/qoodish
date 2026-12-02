@@ -13,7 +13,11 @@ import {
 import { browser, createPortal } from 'react-dom';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
-import { panIntoView, whenLaidOut } from '../../utils/popupFit.ts';
+import {
+  type PopupAlign,
+  panIntoView,
+  whenLaidOut
+} from '../../utils/popupFit.ts';
 
 const ARROW_SIZE = 16;
 const VIEW_MARGIN = 16;
@@ -23,6 +27,7 @@ type Props = {
   label: string;
   position: google.maps.LatLngLiteral | null;
   offset?: number;
+  align?: PopupAlign;
   open: boolean;
   onClose: () => void;
 };
@@ -32,6 +37,7 @@ function BrowserMapPopup({
   label,
   position,
   offset = 0,
+  align = 'fit',
   open,
   onClose
 }: Props) {
@@ -109,6 +115,19 @@ function BrowserMapPopup({
   const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
   const laidOut = shownKey !== null && laidOutKey === shownKey;
 
+  // Closed before it was laid out, the popup never enters, so onExited
+  // never clears it; drop it here to cancel its pending pan.
+  if (!open && shownPosition && !laidOut) {
+    setShownPosition(null);
+  }
+
+  const handleLaidOut = useEffectEvent((map: google.maps.Map, key: string) => {
+    setLaidOutKey(key);
+    panIntoView(map, content, VIEW_MARGIN);
+  });
+
+  const centersOnPosition = useEffectEvent(() => align === 'anchor');
+
   useEffect(() => {
     if (
       !googleMap ||
@@ -122,6 +141,7 @@ function BrowserMapPopup({
     let cancelled = false;
     let marker: google.maps.marker.AdvancedMarkerElement | null = null;
     let cancelPan: (() => void) | null = null;
+    let idleListener: google.maps.MapsEventListener | null = null;
 
     const showPopup = async () => {
       const markerLibrary = await loadLibrary('marker');
@@ -143,16 +163,26 @@ function BrowserMapPopup({
         zIndex: Number.MAX_SAFE_INTEGER
       });
 
-      cancelPan = whenLaidOut(content, () => {
-        setLaidOutKey(`${shownLat},${shownLng}`);
-        panIntoView(googleMap, content, VIEW_MARGIN);
-      });
+      const fitWhenLaidOut = () => {
+        idleListener?.remove();
+        cancelPan = whenLaidOut(content, () =>
+          handleLaidOut(googleMap, `${shownLat},${shownLng}`)
+        );
+      };
+
+      if (centersOnPosition()) {
+        idleListener = googleMap.addListener('idle', fitWhenLaidOut);
+        googleMap.panTo({ lat: shownLat, lng: shownLng });
+      } else {
+        fitWhenLaidOut();
+      }
     };
 
     showPopup();
 
     return () => {
       cancelled = true;
+      idleListener?.remove();
       cancelPan?.();
 
       if (marker) {
