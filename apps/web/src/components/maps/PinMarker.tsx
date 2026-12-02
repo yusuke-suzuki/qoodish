@@ -1,12 +1,5 @@
 import { Check, Flag, HistoryEdu } from '@mui/icons-material';
-import {
-  Avatar,
-  Badge,
-  Fab,
-  Tooltip,
-  Typography,
-  useTheme
-} from '@mui/material';
+import { Avatar, Badge, Tooltip, Typography, useTheme } from '@mui/material';
 import { useEffect, useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
@@ -124,10 +117,12 @@ function PinMarker({ pin, milestone, onClick }: Props) {
           }
         }}
       >
-        <Fab
-          size="small"
+        <Avatar
+          role="img"
           sx={{
-            bgcolor: 'background.paper'
+            bgcolor: 'background.paper',
+            boxShadow: 6,
+            overflow: 'visible'
           }}
           aria-label={
             milestone
@@ -158,7 +153,7 @@ function PinMarker({ pin, milestone, onClick }: Props) {
               {avatar}
             </Badge>
           )}
-        </Fab>
+        </Avatar>
       </Tooltip>
     </MarkerView>
   );

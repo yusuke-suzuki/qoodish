@@ -35,19 +35,13 @@ export default function MarkerView({
 
   // The marker holds this element, so the portal has to keep rendering into
   // the same one. A lazy initial state guarantees that; useMemo does not.
-  const [content] = useState<HTMLDivElement>(() => {
-    const element = document.createElement('div');
-    element.style.cursor = 'pointer';
+  const [content] = useState<HTMLDivElement>(() =>
+    document.createElement('div')
+  );
 
-    return element;
-  });
+  const clickable = onClick !== undefined;
 
-  const handleClick = useEffectEvent((event: MouseEvent) => {
-    if (onClick) {
-      event.stopPropagation();
-      onClick();
-    }
-  });
+  const handleClick = useEffectEvent(() => onClick?.());
   const handleMouseEnter = useEffectEvent(() => onMouseEnter?.());
   const handleMouseLeave = useEffectEvent(() => onMouseLeave?.());
 
@@ -96,19 +90,31 @@ export default function MarkerView({
   }, [googleMap, loadLibrary, content]);
 
   useEffect(() => {
-    // Turning on gmpClickable to use gmp-click makes the marker swallow taps
-    // around it, which stops the visitor panning the map from there, so the
-    // listeners go on the content this component renders itself.
-    const click = (event: MouseEvent) => handleClick(event);
+    const marker = markerRef.current;
+
+    if (!ready || !marker || !clickable) {
+      return;
+    }
+
+    const click = () => handleClick();
+
+    marker.gmpClickable = true;
+    marker.addEventListener('gmp-click', click);
+
+    return () => {
+      marker.removeEventListener('gmp-click', click);
+      marker.gmpClickable = false;
+    };
+  }, [ready, clickable]);
+
+  useEffect(() => {
     const mouseEnter = () => handleMouseEnter();
     const mouseLeave = () => handleMouseLeave();
 
-    content.addEventListener('click', click);
     content.addEventListener('mouseenter', mouseEnter);
     content.addEventListener('mouseleave', mouseLeave);
 
     return () => {
-      content.removeEventListener('click', click);
       content.removeEventListener('mouseenter', mouseEnter);
       content.removeEventListener('mouseleave', mouseLeave);
     };
