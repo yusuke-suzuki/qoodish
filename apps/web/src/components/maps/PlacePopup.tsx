@@ -47,7 +47,7 @@ function PlacePopup({
   return (
     <MapPopup
       label={place?.displayName ?? ''}
-      position={place?.location ?? null}
+      position={place?.location?.toJSON() ?? null}
       open={popupOpen}
       onClose={handleClose}
     >
