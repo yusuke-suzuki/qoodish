@@ -62,64 +62,69 @@ function PinPopup({
         open={open}
         onClose={onClose}
       >
-        <Box sx={{ width: 320, maxHeight: '60dvh', overflowY: 'auto' }}>
-          <PinCardHeader
-            pin={pin}
-            hideMapLink
-            action={
-              <ProfileBoundary>
-                {(profile) => (
-                  <PinMenuButton
-                    pin={pin}
-                    currentProfile={profile}
-                    onReportClick={() => setReportDialogOpen(true)}
-                    onEditClick={() => setEditDialogOpen(true)}
-                    onDeleteClick={() => setDeleteDialogOpen(true)}
-                  />
-                )}
-              </ProfileBoundary>
-            }
-          />
-          {pin && <PinImageCarousel key={pin.id} pin={pin} />}
-          <CardContent
-            sx={{ pt: (pin?.images.length ?? 0) > 0 ? 2 : 0, pb: 0 }}
-          >
-            <Typography variant="h6" gutterBottom>
-              {pin?.name}
-            </Typography>
-            <Typography
-              variant="body2"
-              component="p"
-              sx={{ whiteSpace: 'pre-wrap' }}
+        {(closeButton) => (
+          <Box sx={{ width: 360, maxHeight: '60dvh', overflowY: 'auto' }}>
+            <PinCardHeader
+              pin={pin}
+              hideMapLink
+              action={
+                <Box sx={{ display: 'flex' }}>
+                  <ProfileBoundary>
+                    {(profile) => (
+                      <PinMenuButton
+                        pin={pin}
+                        currentProfile={profile}
+                        onReportClick={() => setReportDialogOpen(true)}
+                        onEditClick={() => setEditDialogOpen(true)}
+                        onDeleteClick={() => setDeleteDialogOpen(true)}
+                      />
+                    )}
+                  </ProfileBoundary>
+                  {closeButton}
+                </Box>
+              }
+            />
+            {pin && <PinImageCarousel key={pin.id} pin={pin} />}
+            <CardContent
+              sx={{ pt: (pin?.images.length ?? 0) > 0 ? 2 : 0, pb: 0 }}
             >
-              {pin?.comment}
-            </Typography>
-            {pin && (
-              <PinTags
-                key={pin.id}
-                pin={pin}
-                map={map}
-                pinProperties={pinProperties}
-                onSaved={onSaved}
-              />
-            )}
-          </CardContent>
-          <CardActions>
-            {pin && <LikePinButton pin={pin} onSaved={onSaved} />}
+              <Typography variant="h6" gutterBottom>
+                {pin?.name}
+              </Typography>
+              <Typography
+                variant="body2"
+                component="p"
+                sx={{ whiteSpace: 'pre-wrap' }}
+              >
+                {pin?.comment}
+              </Typography>
+              {pin && (
+                <PinTags
+                  key={pin.id}
+                  pin={pin}
+                  map={map}
+                  pinProperties={pinProperties}
+                  onSaved={onSaved}
+                />
+              )}
+            </CardContent>
+            <CardActions>
+              {pin && <LikePinButton pin={pin} onSaved={onSaved} />}
 
-            <IconButton
-              LinkComponent={Link}
-              href={localePath(`/pins/${pin?.id}`)}
-              disabled={!pin}
-              title={dictionary.comment}
-              aria-label={dictionary.comment}
-            >
-              <Comment />
-            </IconButton>
+              <IconButton
+                LinkComponent={Link}
+                href={localePath(`/pins/${pin?.id}`)}
+                disabled={!pin}
+                title={dictionary.comment}
+                aria-label={dictionary.comment}
+              >
+                <Comment />
+              </IconButton>
 
-            {pin && <ShareButton title={pin.name} path={`/pins/${pin.id}`} />}
-          </CardActions>
-        </Box>
+              {pin && <ShareButton title={pin.name} path={`/pins/${pin.id}`} />}
+            </CardActions>
+          </Box>
+        )}
       </MapPopup>
 
       <EditPinDialog

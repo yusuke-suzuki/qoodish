@@ -59,35 +59,40 @@ function PositionPopup({
       open={popupOpen}
       onClose={handleClose}
     >
-      <Box
-        sx={{
-          width: {
-            xs: 240,
-            sm: 320
-          }
-        }}
-      >
-        <List>
-          <ListItem>
-            <ListItemIcon>
-              <MyLocation />
-            </ListItemIcon>
-            <ListItemText secondary={coordinates} />
-          </ListItem>
-        </List>
-
-        <Button
-          variant="contained"
-          color="secondary"
-          fullWidth
-          size="small"
-          disabled={disableCreatePin}
-          onClick={handleCreatePinClick}
-          startIcon={<Add />}
+      {(closeButton) => (
+        <Box
+          sx={{
+            width: {
+              xs: 272,
+              sm: 352
+            },
+            px: 2,
+            pt: 1,
+            pb: 2
+          }}
         >
-          {dictionary['add to map']}
-        </Button>
-      </Box>
+          <List>
+            <ListItem secondaryAction={closeButton}>
+              <ListItemIcon>
+                <MyLocation />
+              </ListItemIcon>
+              <ListItemText secondary={coordinates} />
+            </ListItem>
+          </List>
+
+          <Button
+            variant="contained"
+            color="secondary"
+            fullWidth
+            size="small"
+            disabled={disableCreatePin}
+            onClick={handleCreatePinClick}
+            startIcon={<Add />}
+          >
+            {dictionary['add to map']}
+          </Button>
+        </Box>
+      )}
     </MapPopup>
   );
 }
