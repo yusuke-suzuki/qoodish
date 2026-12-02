@@ -12,8 +12,10 @@ import {
 import { browser, createPortal } from 'react-dom';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import { panIntoView, whenLaidOut } from '../../utils/popupFit.ts';
 
 const ARROW_SIZE = 16;
+const VIEW_MARGIN = 16;
 
 type Props = {
   children: ReactNode;
@@ -78,6 +80,7 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
 
     let cancelled = false;
     let marker: google.maps.marker.AdvancedMarkerElement | null = null;
+    let cancelPan: (() => void) | null = null;
 
     const showPopup = async () => {
       const markerLibrary = await loadLibrary('marker');
@@ -98,6 +101,10 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
         content,
         zIndex: Number.MAX_SAFE_INTEGER
       });
+
+      cancelPan = whenLaidOut(content, () =>
+        panIntoView(googleMap, content, VIEW_MARGIN)
+      );
     };
 
     const previouslyFocused = document.activeElement;
@@ -114,6 +121,7 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
 
     return () => {
       cancelled = true;
+      cancelPan?.();
       focusWhenShown.disconnect();
 
       if (
