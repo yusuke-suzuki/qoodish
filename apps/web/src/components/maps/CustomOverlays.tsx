@@ -3,6 +3,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import type { PopupAlign } from '../../utils/popupFit.ts';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import CreatePinDialog from '../pins/CreatePinDialog.tsx';
 import CurrentPositionMarker from './CurrentPositionMarker.tsx';
@@ -21,6 +22,8 @@ type Props = {
   filter?: ReactNode;
   currentPin: Pin | null;
   pinDetailsOpen: boolean;
+  pinDetailsAlign: PopupAlign;
+  pinDetailsKey: number;
   onPinSaved: () => void;
   onPinDeleted: () => void;
   onPinClick: (pin: Pin) => void;
@@ -55,6 +58,8 @@ function CustomOverlays({
   filter,
   currentPin,
   pinDetailsOpen,
+  pinDetailsAlign,
+  pinDetailsKey,
   onPinSaved,
   onPinDeleted,
   onPinClick,
@@ -213,10 +218,12 @@ function CustomOverlays({
 
       {mdUp && (
         <PinPopup
+          key={pinDetailsKey}
           currentPin={currentPin}
           map={map}
           pinProperties={pinProperties}
           open={pinDetailsOpen}
+          align={pinDetailsAlign}
           onClose={onPinDetailsClose}
           onSaved={onPinSaved}
           onDeleted={onPinDeleted}

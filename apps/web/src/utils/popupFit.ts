@@ -2,6 +2,8 @@ type Box = Pick<DOMRect, 'top' | 'right' | 'bottom' | 'left'>;
 
 const LAYOUT_FRAMES = 60;
 
+export type PopupAlign = 'fit' | 'anchor';
+
 function overflowBy(start: number, end: number, min: number, max: number) {
   if (start < min) {
     return start - min;

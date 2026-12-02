@@ -10,6 +10,7 @@ import { useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import type { PopupAlign } from '../../utils/popupFit.ts';
 import Link from '../common/Link.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
@@ -30,6 +31,7 @@ type Props = {
   map: AppMap | null;
   pinProperties: PinProperty[];
   open: boolean;
+  align: PopupAlign;
   onClose: () => void;
   onSaved: () => void;
   onDeleted: () => void;
@@ -40,6 +42,7 @@ function PinPopup({
   map,
   pinProperties,
   open,
+  align,
   onClose,
   onSaved,
   onDeleted
@@ -59,6 +62,7 @@ function PinPopup({
         label={pin?.name ?? ''}
         position={pin ? { lat: pin.latitude, lng: pin.longitude } : null}
         offset={MARKER_HEIGHT}
+        align={align}
         open={open}
         onClose={onClose}
       >

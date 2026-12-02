@@ -22,6 +22,7 @@ import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
+import type { PopupAlign } from '../../utils/popupFit.ts';
 import ReportDialog from '../common/ReportDialog.tsx';
 import EndJourneyDialog from '../journeys/EndJourneyDialog.tsx';
 import JourneyFab from '../journeys/JourneyFab.tsx';
@@ -235,9 +236,23 @@ export default function MapDetailView({
     router.refresh();
   };
 
+  const [pinDetailsAlign, setPinDetailsAlign] = useState<PopupAlign>('fit');
+  const [pinDetailsKey, setPinDetailsKey] = useState(0);
+
   const handlePinClick = (pin: Pin) => {
     setSelectedPin(pin);
     changePinDrawerOpen(true);
+  };
+
+  const handleMarkerClick = (pin: Pin) => {
+    setPinDetailsAlign('fit');
+    handlePinClick(pin);
+  };
+
+  const handleDesktopListPinClick = (pin: Pin) => {
+    setPinDetailsAlign('anchor');
+    setPinDetailsKey((key) => key + 1);
+    handlePinClick(pin);
   };
 
   const handlePinDeleted = () => {
@@ -317,7 +332,7 @@ export default function MapDetailView({
             onReportClick={() => setReportDialogOpen(true)}
             onPinPropertiesClick={() => setPinPropertiesDialogOpen(true)}
             onSaved={router.refresh}
-            onPinClick={moveMapToPin}
+            onPinClick={handleDesktopListPinClick}
           />
         </Box>
 
@@ -351,9 +366,11 @@ export default function MapDetailView({
             }
             currentPin={currentPin}
             pinDetailsOpen={pinDrawerOpen}
+            pinDetailsAlign={pinDetailsAlign}
+            pinDetailsKey={pinDetailsKey}
             onPinSaved={handlePinSaved}
             onPinDeleted={handlePinDeleted}
-            onPinClick={handlePinClick}
+            onPinClick={handleMarkerClick}
             onPinDetailsClose={() => changePinDrawerOpen(false)}
           />
           <JourneyOverlay
