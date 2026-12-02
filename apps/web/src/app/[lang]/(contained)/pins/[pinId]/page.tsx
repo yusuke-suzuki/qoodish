@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import JsonLd from '../../../../../components/common/JsonLd.tsx';
 import PinDetail from '../../../../../components/pins/PinDetail.tsx';
+import PinDetailSkeleton from '../../../../../components/pins/PinDetailSkeleton.tsx';
 import PinGridSkeleton from '../../../../../components/pins/PinGridSkeleton.tsx';
 import PublicPinDetail from '../../../../../components/pins/PublicPinDetail.tsx';
 import RecommendedPins from '../../../../../components/pins/RecommendedPins.tsx';
@@ -81,7 +82,9 @@ export default async function PinPage({ params }: Props) {
     <>
       <JsonLd data={pinStructuredData(pin, lang)} />
 
-      <Suspense>
+      {/* Without a fallback, the recommended pins below would show alone
+          while the pin itself is still loading. */}
+      <Suspense fallback={<PinDetailSkeleton />}>
         {token ? (
           <PinDetail pin={pin} map={map} pinProperties={pinProperties} />
         ) : (
