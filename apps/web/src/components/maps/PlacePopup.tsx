@@ -51,33 +51,41 @@ function PlacePopup({
       open={popupOpen}
       onClose={handleClose}
     >
-      <Box
-        sx={{
-          width: {
-            xs: 240,
-            sm: 320
-          }
-        }}
-      >
-        <Typography variant="h6" gutterBottom>
-          {place?.displayName}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" gutterBottom>
-          {place?.formattedAddress}
-        </Typography>
-
-        <Button
-          variant="contained"
-          color="secondary"
-          fullWidth
-          size="small"
-          disabled={disableCreatePin}
-          onClick={handleCreatePinClick}
-          startIcon={<Add />}
+      {(closeButton) => (
+        <Box
+          sx={{
+            width: {
+              xs: 272,
+              sm: 352
+            },
+            px: 2,
+            pt: 1,
+            pb: 2
+          }}
         >
-          {dictionary['add to map']}
-        </Button>
-      </Box>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+            <Typography variant="h6" gutterBottom sx={{ flexGrow: 1 }}>
+              {place?.displayName}
+            </Typography>
+            {closeButton}
+          </Box>
+          <Typography variant="body2" color="text.secondary" gutterBottom>
+            {place?.formattedAddress}
+          </Typography>
+
+          <Button
+            variant="contained"
+            color="secondary"
+            fullWidth
+            size="small"
+            disabled={disableCreatePin}
+            onClick={handleCreatePinClick}
+            startIcon={<Add />}
+          >
+            {dictionary['add to map']}
+          </Button>
+        </Box>
+      )}
     </MapPopup>
   );
 }

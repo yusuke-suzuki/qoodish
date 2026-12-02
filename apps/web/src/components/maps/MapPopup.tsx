@@ -19,7 +19,7 @@ const ARROW_SIZE = 16;
 const VIEW_MARGIN = 16;
 
 type Props = {
-  children: ReactNode;
+  children: (closeButton: ReactNode) => ReactNode;
   label: string;
   position: google.maps.LatLngLiteral | null;
   offset?: number;
@@ -220,13 +220,10 @@ function BrowserMapPopup({
           onKeyDown={handleKeyDown}
           sx={{
             position: 'relative',
-            px: 2,
-            pt: 1,
-            pb: 2,
             pointerEvents: 'auto'
           }}
         >
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mr: -1 }}>
+          {children(
             <IconButton
               ref={closeButtonRef}
               size="small"
@@ -235,8 +232,7 @@ function BrowserMapPopup({
             >
               <Close fontSize="small" />
             </IconButton>
-          </Box>
-          {children}
+          )}
           <Box
             sx={{
               position: 'absolute',
