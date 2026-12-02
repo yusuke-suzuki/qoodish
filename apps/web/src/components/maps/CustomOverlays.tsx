@@ -1,12 +1,6 @@
 import { useMediaQuery, useTheme } from '@mui/material';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState
-} from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
@@ -14,7 +8,7 @@ import CreatePinDialog from '../pins/CreatePinDialog.tsx';
 import CurrentPositionMarker from './CurrentPositionMarker.tsx';
 import CustomMapControls from './CustomMapControls.tsx';
 import PinMarker from './PinMarker.tsx';
-import PinPopover from './PinPopover.tsx';
+import PinPopup from './PinPopup.tsx';
 import PlacePopup from './PlacePopup.tsx';
 import PositionPopup from './PositionPopup.tsx';
 
@@ -69,8 +63,7 @@ function CustomOverlays({
   const [currentBounds, setCurrentBounds] =
     useState<google.maps.LatLngBounds | null>(null);
   const [selectedPin, setSelectedPin] = useState<Pin | null>(null);
-  const [popoverAnchorEl, setPopoverAnchorEl] =
-    useState<HTMLButtonElement | null>(null);
+  const [pinPopupOpen, setPinPopupOpen] = useState(false);
   const [createPinDialogOpen, setCreatePinDialogOpen] = useState(false);
   const [createPinDefaults, setCreatePinDefaults] = useState<{
     key: number;
@@ -97,18 +90,14 @@ function CustomOverlays({
 
   const handlePinDeleted = () => {
     setSelectedPin(null);
-    setPopoverAnchorEl(null);
+    setPinPopupOpen(false);
     onPinSaved();
   };
 
-  const handlePinClick = (
-    pin: Pin,
-    ref: RefObject<HTMLButtonElement | null>
-  ) => {
+  const handlePinClick = (pin: Pin) => {
     setSelectedPin(pin);
     onPinClick(pin);
-
-    setPopoverAnchorEl(ref.current);
+    setPinPopupOpen(true);
   };
 
   const openCreatePin = (
@@ -135,8 +124,8 @@ function CustomOverlays({
     setPinnedPosition(null);
   };
 
-  const handlePopoverClose = () => {
-    setPopoverAnchorEl(null);
+  const handlePinPopupClose = () => {
+    setPinPopupOpen(false);
   };
 
   useEffect(() => {
@@ -209,11 +198,6 @@ function CustomOverlays({
     );
   }, [googleMap, map, currentPlace, pathname, replace]);
 
-  const popoverOpen = Boolean(popoverAnchorEl);
-
-  const pinPopoverId =
-    popoverOpen && currentPin ? `pin-popover-${currentPin.id}` : undefined;
-
   return (
     <>
       <ProfileBoundary>
@@ -242,14 +226,12 @@ function CustomOverlays({
       ))}
 
       {mdUp && (
-        <PinPopover
+        <PinPopup
           currentPin={currentPin}
           map={map}
           pinProperties={pinProperties}
-          anchorEl={popoverAnchorEl}
-          popoverId={pinPopoverId}
-          popoverOpen={popoverOpen}
-          onPopoverClose={handlePopoverClose}
+          open={pinPopupOpen}
+          onClose={handlePinPopupClose}
           onSaved={onPinSaved}
           onDeleted={handlePinDeleted}
         />

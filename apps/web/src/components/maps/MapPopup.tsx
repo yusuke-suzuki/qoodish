@@ -21,11 +21,19 @@ type Props = {
   children: ReactNode;
   label: string;
   position: google.maps.LatLngLiteral | null;
+  offset?: number;
   open: boolean;
   onClose: () => void;
 };
 
-function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
+function BrowserMapPopup({
+  children,
+  label,
+  position,
+  offset = 0,
+  open,
+  onClose
+}: Props) {
   use(browser());
 
   const dictionary = useDictionary();
@@ -144,7 +152,7 @@ function BrowserMapPopup({ children, label, position, open, onClose }: Props) {
   };
 
   return createPortal(
-    <Box sx={{ pb: `${ARROW_SIZE / Math.SQRT2}px` }}>
+    <Box sx={{ pb: `${ARROW_SIZE / Math.SQRT2 + offset}px` }}>
       <Paper
         role="dialog"
         aria-label={label}
