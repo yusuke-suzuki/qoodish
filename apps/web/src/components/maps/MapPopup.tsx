@@ -1,5 +1,5 @@
 import { Close } from '@mui/icons-material';
-import { Box, IconButton, Paper } from '@mui/material';
+import { Box, Grow, IconButton, Paper, useMediaQuery } from '@mui/material';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -89,16 +89,32 @@ function BrowserMapPopup({
     };
   }, [loadLibrary, content]);
 
-  const lat = position?.lat;
-  const lng = position?.lng;
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+
+  const [shownPosition, setShownPosition] =
+    useState<google.maps.LatLngLiteral | null>(null);
+
+  if (
+    open &&
+    position &&
+    (shownPosition?.lat !== position.lat || shownPosition?.lng !== position.lng)
+  ) {
+    setShownPosition({ lat: position.lat, lng: position.lng });
+  }
+
+  const shownLat = shownPosition?.lat;
+  const shownLng = shownPosition?.lng;
+  const shownKey = shownPosition ? `${shownLat},${shownLng}` : null;
+
+  const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
+  const laidOut = shownKey !== null && laidOutKey === shownKey;
 
   useEffect(() => {
     if (
       !googleMap ||
       !loadLibrary ||
-      lat === undefined ||
-      lng === undefined ||
-      !open
+      shownLat === undefined ||
+      shownLng === undefined
     ) {
       return;
     }
@@ -122,15 +138,33 @@ function BrowserMapPopup({
 
       marker = new AdvancedMarkerElement({
         map: googleMap,
-        position: { lat, lng },
+        position: { lat: shownLat, lng: shownLng },
         content,
         zIndex: Number.MAX_SAFE_INTEGER
       });
 
-      cancelPan = whenLaidOut(content, () =>
-        panIntoView(googleMap, content, VIEW_MARGIN)
-      );
+      cancelPan = whenLaidOut(content, () => {
+        setLaidOutKey(`${shownLat},${shownLng}`);
+        panIntoView(googleMap, content, VIEW_MARGIN);
+      });
     };
+
+    showPopup();
+
+    return () => {
+      cancelled = true;
+      cancelPan?.();
+
+      if (marker) {
+        marker.map = null;
+      }
+    };
+  }, [googleMap, loadLibrary, content, shownLat, shownLng]);
+
+  useEffect(() => {
+    if (!googleMap || !open) {
+      return;
+    }
 
     const previouslyFocused = document.activeElement;
 
@@ -146,11 +180,7 @@ function BrowserMapPopup({
       handleClose()
     );
 
-    showPopup();
-
     return () => {
-      cancelled = true;
-      cancelPan?.();
       focusWhenShown.disconnect();
       mapClickListener.remove();
 
@@ -160,12 +190,8 @@ function BrowserMapPopup({
       ) {
         previouslyFocused.focus({ preventScroll: true });
       }
-
-      if (marker) {
-        marker.map = null;
-      }
     };
-  }, [googleMap, loadLibrary, content, lat, lng, open]);
+  }, [googleMap, content, open]);
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -175,43 +201,56 @@ function BrowserMapPopup({
 
   return createPortal(
     <Box sx={{ pb: `${ARROW_SIZE / Math.SQRT2 + offset}px` }}>
-      <Paper
-        role="dialog"
-        aria-label={label}
-        elevation={3}
-        onKeyDown={handleKeyDown}
-        sx={{
-          position: 'relative',
-          px: 2,
-          pt: 1,
-          pb: 2,
-          pointerEvents: 'auto'
+      <Grow
+        key={shownKey}
+        in={open && laidOut}
+        timeout={reduceMotion ? 0 : 'auto'}
+        style={{
+          transformOrigin: `50% calc(100% + ${ARROW_SIZE / Math.SQRT2}px)`
+        }}
+        onExited={() => {
+          setShownPosition(null);
+          setLaidOutKey(null);
         }}
       >
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mr: -1 }}>
-          <IconButton
-            ref={closeButtonRef}
-            size="small"
-            aria-label={dictionary.close}
-            onClick={onClose}
-          >
-            <Close fontSize="small" />
-          </IconButton>
-        </Box>
-        {children}
-        <Box
+        <Paper
+          role="dialog"
+          aria-label={label}
+          elevation={3}
+          onKeyDown={handleKeyDown}
           sx={{
-            position: 'absolute',
-            left: '50%',
-            bottom: -ARROW_SIZE / 2,
-            width: ARROW_SIZE,
-            height: ARROW_SIZE,
-            transform: 'translateX(-50%) rotate(45deg)',
-            backgroundColor: 'inherit',
-            backgroundImage: 'inherit'
+            position: 'relative',
+            px: 2,
+            pt: 1,
+            pb: 2,
+            pointerEvents: 'auto'
           }}
-        />
-      </Paper>
+        >
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mr: -1 }}>
+            <IconButton
+              ref={closeButtonRef}
+              size="small"
+              aria-label={dictionary.close}
+              onClick={onClose}
+            >
+              <Close fontSize="small" />
+            </IconButton>
+          </Box>
+          {children}
+          <Box
+            sx={{
+              position: 'absolute',
+              left: '50%',
+              bottom: -ARROW_SIZE / 2,
+              width: ARROW_SIZE,
+              height: ARROW_SIZE,
+              transform: 'translateX(-50%) rotate(45deg)',
+              backgroundColor: 'inherit',
+              backgroundImage: 'inherit'
+            }}
+          />
+        </Paper>
+      </Grow>
     </Box>,
     content
   );
