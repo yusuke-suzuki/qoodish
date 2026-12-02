@@ -7,7 +7,7 @@ import {
   Typography,
   useTheme
 } from '@mui/material';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
@@ -16,7 +16,7 @@ import MarkerView from './MarkerView.tsx';
 type Props = {
   pin: Pin;
   milestone?: 'planned' | 'visited';
-  onClick: (pin: Pin, ref: RefObject<HTMLButtonElement | null>) => void;
+  onClick: (pin: Pin) => void;
 };
 
 function PinMarker({ pin, milestone, onClick }: Props) {
@@ -27,12 +27,10 @@ function PinMarker({ pin, milestone, onClick }: Props) {
 
   const theme = useTheme();
 
-  const ref = useRef<HTMLButtonElement | null>(null);
-
   const [open, setOpen] = useState(false);
 
   const handleClick = () => {
-    onClick(pin, ref);
+    onClick(pin);
   };
 
   const handleTooltipClose = () => {
@@ -131,7 +129,6 @@ function PinMarker({ pin, milestone, onClick }: Props) {
           sx={{
             bgcolor: 'background.paper'
           }}
-          ref={ref}
           aria-label={
             milestone
               ? `${pin.name} — ${dictionary[`${milestone} milestone`]}`

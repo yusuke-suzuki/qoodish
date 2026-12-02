@@ -1,0 +1,151 @@
+import { Comment } from '@mui/icons-material';
+import {
+  Box,
+  CardActions,
+  CardContent,
+  IconButton,
+  Typography
+} from '@mui/material';
+import { useState } from 'react';
+import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
+import useDictionary from '../../hooks/useDictionary.ts';
+import useLocalePath from '../../hooks/useLocalePath.ts';
+import Link from '../common/Link.tsx';
+import ProfileBoundary from '../common/ProfileBoundary.tsx';
+import ReportDialog from '../common/ReportDialog.tsx';
+import ShareButton from '../common/ShareButton.tsx';
+import DeletePinDialog from '../pins/DeletePinDialog.tsx';
+import EditPinDialog from '../pins/EditPinDialog.tsx';
+import LikePinButton from '../pins/LikePinButton.tsx';
+import PinCardHeader from '../pins/PinCardHeader.tsx';
+import PinImageCarousel from '../pins/PinImageCarousel.tsx';
+import PinMenuButton from '../pins/PinMenuButton.tsx';
+import PinTags from '../pins/PinTags.tsx';
+import MapPopup from './MapPopup.tsx';
+
+const MARKER_HEIGHT = 40;
+
+type Props = {
+  currentPin: Pin | null;
+  map: AppMap | null;
+  pinProperties: PinProperty[];
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+  onDeleted: () => void;
+};
+
+function PinPopup({
+  currentPin,
+  map,
+  pinProperties,
+  open,
+  onClose,
+  onSaved,
+  onDeleted
+}: Props) {
+  const dictionary = useDictionary();
+  const localePath = useLocalePath();
+
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
+  const pin = currentPin;
+
+  return (
+    <>
+      <MapPopup
+        label={pin?.name ?? ''}
+        position={pin ? { lat: pin.latitude, lng: pin.longitude } : null}
+        offset={MARKER_HEIGHT}
+        open={open}
+        onClose={onClose}
+      >
+        <Box sx={{ width: 320, maxHeight: '60dvh', overflowY: 'auto' }}>
+          <PinCardHeader
+            pin={pin}
+            hideMapLink
+            action={
+              <ProfileBoundary>
+                {(profile) => (
+                  <PinMenuButton
+                    pin={pin}
+                    currentProfile={profile}
+                    onReportClick={() => setReportDialogOpen(true)}
+                    onEditClick={() => setEditDialogOpen(true)}
+                    onDeleteClick={() => setDeleteDialogOpen(true)}
+                  />
+                )}
+              </ProfileBoundary>
+            }
+          />
+          {pin && <PinImageCarousel key={pin.id} pin={pin} />}
+          <CardContent
+            sx={{ pt: (pin?.images.length ?? 0) > 0 ? 2 : 0, pb: 0 }}
+          >
+            <Typography variant="h6" gutterBottom>
+              {pin?.name}
+            </Typography>
+            <Typography
+              variant="body2"
+              component="p"
+              sx={{ whiteSpace: 'pre-wrap' }}
+            >
+              {pin?.comment}
+            </Typography>
+            {pin && (
+              <PinTags
+                key={pin.id}
+                pin={pin}
+                map={map}
+                pinProperties={pinProperties}
+                onSaved={onSaved}
+              />
+            )}
+          </CardContent>
+          <CardActions>
+            {pin && <LikePinButton pin={pin} onSaved={onSaved} />}
+
+            <IconButton
+              LinkComponent={Link}
+              href={localePath(`/pins/${pin?.id}`)}
+              disabled={!pin}
+              title={dictionary.comment}
+              aria-label={dictionary.comment}
+            >
+              <Comment />
+            </IconButton>
+
+            {pin && <ShareButton title={pin.name} path={`/pins/${pin.id}`} />}
+          </CardActions>
+        </Box>
+      </MapPopup>
+
+      <EditPinDialog
+        open={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        currentPin={pin}
+        map={map}
+        pinProperties={pinProperties}
+        onSaved={onSaved}
+      />
+
+      <DeletePinDialog
+        open={deleteDialogOpen}
+        onClose={() => setDeleteDialogOpen(false)}
+        pin={pin}
+        onDeleted={onDeleted}
+      />
+
+      <ReportDialog
+        open={reportDialogOpen}
+        onClose={() => setReportDialogOpen(false)}
+        moderatableType="Pin"
+        moderatableId={pin ? pin.id : null}
+      />
+    </>
+  );
+}
+
+export default PinPopup;
