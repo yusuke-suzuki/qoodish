@@ -7,7 +7,6 @@ import {
   ListItemButton,
   ListItemText
 } from '@mui/material';
-import { usePathname, useRouter } from 'next/navigation';
 import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';
@@ -15,22 +14,11 @@ import NoContents from '../common/NoContents.tsx';
 
 type Props = {
   pins: Pin[];
-  onPinClick?: (pin: Pin) => void;
+  onPinClick: (pin: Pin) => void;
 };
 
 function MapPinList({ pins, onPinClick }: Props) {
   const dictionary = useDictionary();
-  const { push } = useRouter();
-  const pathname = usePathname();
-
-  const handleClick = (pin: Pin) => {
-    if (onPinClick) {
-      onPinClick(pin);
-    }
-    push(`${pathname}?lat=${pin.latitude}&lng=${pin.longitude}&zoom=17`, {
-      scroll: false
-    });
-  };
 
   // The rows carry their own padding, so the panel around this list has none
   // to give the empty state.
@@ -48,7 +36,7 @@ function MapPinList({ pins, onPinClick }: Props) {
         <ListItemButton
           key={pin.id}
           divider
-          onClick={() => handleClick(pin)}
+          onClick={() => onPinClick(pin)}
           disableGutters
         >
           <ListItemAvatar>
