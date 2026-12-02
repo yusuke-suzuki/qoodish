@@ -43,6 +43,7 @@ function BrowserMapPopup({
   const [content] = useState(() => {
     const element = document.createElement('div');
     element.style.cursor = 'auto';
+    element.style.pointerEvents = 'none';
 
     return element;
   });
@@ -179,7 +180,13 @@ function BrowserMapPopup({
         aria-label={label}
         elevation={3}
         onKeyDown={handleKeyDown}
-        sx={{ position: 'relative', px: 2, pt: 1, pb: 2 }}
+        sx={{
+          position: 'relative',
+          px: 2,
+          pt: 1,
+          pb: 2,
+          pointerEvents: 'auto'
+        }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mr: -1 }}>
           <IconButton
