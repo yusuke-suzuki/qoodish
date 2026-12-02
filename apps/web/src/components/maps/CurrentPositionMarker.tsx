@@ -1,12 +1,12 @@
 import { Add, MyLocation } from '@mui/icons-material';
 import {
+  Avatar,
   Badge,
   Button,
   CardActions,
   CardContent,
   CardHeader,
   Divider,
-  Fab,
   List,
   ListItem,
   ListItemIcon,
@@ -70,10 +70,11 @@ function CurrentPositionMarker({
   const [position, setPosition] = useState<google.maps.LatLng | null>(null);
   const [open, setOpen] = useState(false);
 
-  const ref = useRef<HTMLButtonElement | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
 
-  const [popoverAnchorEl, setPopoverAnchorEl] =
-    useState<HTMLButtonElement | null>(null);
+  const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLDivElement | null>(
+    null
+  );
 
   const handlePopoverOpen = () => {
     setPopoverAnchorEl(ref.current);
@@ -164,10 +165,12 @@ function CurrentPositionMarker({
             }
           }}
         >
-          <Fab
-            size="small"
+          <Avatar
+            role="img"
             sx={{
-              bgcolor: 'secondary.light'
+              bgcolor: 'secondary.light',
+              boxShadow: 6,
+              overflow: 'visible'
             }}
             ref={ref}
             aria-label={dictionary['current position']}
@@ -182,7 +185,7 @@ function CurrentPositionMarker({
             >
               <ProfileAvatar profile={profile} size={32} />
             </StyledBadge>
-          </Fab>
+          </Avatar>
         </Tooltip>
       </MarkerView>
       <Popover
