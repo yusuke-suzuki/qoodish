@@ -19,8 +19,12 @@ type Props = {
   milestoneOrders: Map<number | null, number>;
   checkedInPinIds: Set<number | null>;
   filter?: ReactNode;
+  currentPin: Pin | null;
+  pinDetailsOpen: boolean;
   onPinSaved: () => void;
+  onPinDeleted: () => void;
   onPinClick: (pin: Pin) => void;
+  onPinDetailsClose: () => void;
 };
 
 function positionInBounds(
@@ -49,8 +53,12 @@ function CustomOverlays({
   milestoneOrders,
   checkedInPinIds,
   filter,
+  currentPin,
+  pinDetailsOpen,
   onPinSaved,
-  onPinClick
+  onPinDeleted,
+  onPinClick,
+  onPinDetailsClose
 }: Props) {
   const { googleMap } = useGoogleMap();
 
@@ -62,8 +70,6 @@ function CustomOverlays({
 
   const [currentBounds, setCurrentBounds] =
     useState<google.maps.LatLngBounds | null>(null);
-  const [selectedPin, setSelectedPin] = useState<Pin | null>(null);
-  const [pinPopupOpen, setPinPopupOpen] = useState(false);
   const [createPinDialogOpen, setCreatePinDialogOpen] = useState(false);
   const [createPinDefaults, setCreatePinDefaults] = useState<{
     key: number;
@@ -83,22 +89,6 @@ function CustomOverlays({
         )
       )
     : [];
-
-  const currentPin = selectedPin
-    ? (pins.find((pin) => pin.id === selectedPin.id) ?? selectedPin)
-    : null;
-
-  const handlePinDeleted = () => {
-    setSelectedPin(null);
-    setPinPopupOpen(false);
-    onPinSaved();
-  };
-
-  const handlePinClick = (pin: Pin) => {
-    setSelectedPin(pin);
-    onPinClick(pin);
-    setPinPopupOpen(true);
-  };
 
   const openCreatePin = (
     position: google.maps.LatLngLiteral,
@@ -122,10 +112,6 @@ function CustomOverlays({
 
   const handlePinnedPositionClose = () => {
     setPinnedPosition(null);
-  };
-
-  const handlePinPopupClose = () => {
-    setPinPopupOpen(false);
   };
 
   useEffect(() => {
@@ -221,7 +207,7 @@ function CustomOverlays({
                 : 'planned'
               : undefined
           }
-          onClick={handlePinClick}
+          onClick={onPinClick}
         />
       ))}
 
@@ -230,10 +216,10 @@ function CustomOverlays({
           currentPin={currentPin}
           map={map}
           pinProperties={pinProperties}
-          open={pinPopupOpen}
-          onClose={handlePinPopupClose}
+          open={pinDetailsOpen}
+          onClose={onPinDetailsClose}
           onSaved={onPinSaved}
-          onDeleted={handlePinDeleted}
+          onDeleted={onPinDeleted}
         />
       )}
 

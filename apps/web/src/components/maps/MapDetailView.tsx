@@ -234,6 +234,12 @@ export default function MapDetailView({
     changePinDrawerOpen(true);
   };
 
+  const handlePinDeleted = () => {
+    setSelectedPin(null);
+    changePinDrawerOpen(false);
+    router.refresh();
+  };
+
   return (
     <>
       <MobileMapDrawer
@@ -324,8 +330,12 @@ export default function MapDetailView({
                 onChange={setFilterOptionIds}
               />
             }
+            currentPin={currentPin}
+            pinDetailsOpen={pinDrawerOpen}
             onPinSaved={handlePinSaved}
+            onPinDeleted={handlePinDeleted}
             onPinClick={handlePinClick}
+            onPinDetailsClose={() => changePinDrawerOpen(false)}
           />
           <JourneyOverlay
             position={journeyPosition}
