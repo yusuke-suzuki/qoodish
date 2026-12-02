@@ -20,8 +20,11 @@ type Props = {
 
 // A ratio rather than a height, so the picture does not flatten as the column
 // widens, with a ceiling so that the full width of a desk does not hand one
-// map most of the screen.
+// map most of the screen. The explicit width keeps that ceiling from being
+// transferred through the ratio into a max width, which would narrow the
+// cover instead of cropping it.
 const COVER = {
+  width: '100%',
   aspectRatio: '16 / 9',
   maxHeight: { xs: 220, sm: 320, md: 400 }
 };
