@@ -40,8 +40,21 @@ function BrowserMapPopup({
   const dictionary = useDictionary();
   const { googleMap, loadLibrary } = useGoogleMap();
 
-  const [content] = useState(() => document.createElement('div'));
+  const [content] = useState(() => {
+    const element = document.createElement('div');
+    element.style.cursor = 'auto';
+
+    return element;
+  });
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const keepContextMenu = (event: MouseEvent) => event.stopPropagation();
+
+    content.addEventListener('contextmenu', keepContextMenu);
+
+    return () => content.removeEventListener('contextmenu', keepContextMenu);
+  }, [content]);
 
   const handleClose = useEffectEvent(() => onClose());
 
