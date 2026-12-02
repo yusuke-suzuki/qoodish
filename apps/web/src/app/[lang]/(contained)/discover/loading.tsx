@@ -8,8 +8,11 @@ const CHAPTER_ROW_COUNT = 3;
 const PIN_SIZE = { xs: 6, sm: 4, md: 3 };
 const MAP_SIZE = { xs: 12, sm: 6, lg: 4 };
 // Skeleton keeps a 1.2em height unless it is cleared, which would override
-// the aspect ratio.
+// the aspect ratio. The explicit width keeps the max height from being
+// transferred through the ratio into a max width, which would narrow the
+// skeleton on wide screens.
 const COVER = {
+  width: '100%',
   height: 'auto',
   aspectRatio: '16 / 9',
   maxHeight: { xs: 220, sm: 320, md: 400 }
