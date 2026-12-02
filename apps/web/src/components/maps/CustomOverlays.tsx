@@ -30,25 +30,6 @@ type Props = {
   onPinDetailsClose: () => void;
 };
 
-function positionInBounds(
-  position: google.maps.LatLngLiteral,
-  bounds: google.maps.LatLngBounds
-): boolean {
-  if (!position) {
-    return false;
-  }
-
-  const southWest = bounds.getSouthWest();
-  const northEast = bounds.getNorthEast();
-
-  return (
-    position.lat > southWest.lat() &&
-    position.lng > southWest.lng() &&
-    position.lat < northEast.lat() &&
-    position.lng < northEast.lng()
-  );
-}
-
 function CustomOverlays({
   map,
   pins,
@@ -88,10 +69,7 @@ function CustomOverlays({
 
   const filteredPins = currentBounds
     ? pins.filter((pin) =>
-        positionInBounds(
-          { lat: pin.latitude, lng: pin.longitude },
-          currentBounds
-        )
+        currentBounds.contains({ lat: pin.latitude, lng: pin.longitude })
       )
     : [];
 
