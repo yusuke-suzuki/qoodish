@@ -6,6 +6,7 @@ import {
   Suspense,
   use,
   useEffect,
+  useEffectEvent,
   useRef,
   useState
 } from 'react';
@@ -41,6 +42,8 @@ function BrowserMapPopup({
 
   const [content] = useState(() => document.createElement('div'));
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  const handleClose = useEffectEvent(() => onClose());
 
   useEffect(() => {
     if (!loadLibrary) {
@@ -125,12 +128,17 @@ function BrowserMapPopup({
     });
     focusWhenShown.observe(content);
 
+    const mapClickListener = googleMap.addListener('click', () =>
+      handleClose()
+    );
+
     showPopup();
 
     return () => {
       cancelled = true;
       cancelPan?.();
       focusWhenShown.disconnect();
+      mapClickListener.remove();
 
       if (
         content.contains(document.activeElement) &&

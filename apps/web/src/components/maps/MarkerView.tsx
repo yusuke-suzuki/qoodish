@@ -42,7 +42,12 @@ export default function MarkerView({
     return element;
   });
 
-  const handleClick = useEffectEvent(() => onClick?.());
+  const handleClick = useEffectEvent((event: MouseEvent) => {
+    if (onClick) {
+      event.stopPropagation();
+      onClick();
+    }
+  });
   const handleMouseEnter = useEffectEvent(() => onMouseEnter?.());
   const handleMouseLeave = useEffectEvent(() => onMouseLeave?.());
 
@@ -94,7 +99,7 @@ export default function MarkerView({
     // Turning on gmpClickable to use gmp-click makes the marker swallow taps
     // around it, which stops the visitor panning the map from there, so the
     // listeners go on the content this component renders itself.
-    const click = () => handleClick();
+    const click = (event: MouseEvent) => handleClick(event);
     const mouseEnter = () => handleMouseEnter();
     const mouseLeave = () => handleMouseLeave();
 
