@@ -477,12 +477,19 @@ export async function coauthorsOf(
   };
   const [owners, coauthors] = await db.batch([
     db
-      .select(columns)
-      .from(users)
+      .select({
+        ...columns,
+        joinedAt: sql<string>`${maps.createdAt}`.as('joined_at')
+      })
+      .from(maps)
+      .innerJoin(users, eq(users.id, maps.userId))
       .leftJoin(images, eq(images.id, users.imageId))
-      .where(eq(users.id, map.userId)),
+      .where(eq(maps.id, map.id)),
     db
-      .select(columns)
+      .select({
+        ...columns,
+        joinedAt: sql<string>`${coauthorships.createdAt}`.as('joined_at')
+      })
       .from(coauthorships)
       .innerJoin(users, eq(users.id, coauthorships.userId))
       .leftJoin(images, eq(images.id, users.imageId))
@@ -493,6 +500,7 @@ export async function coauthorsOf(
   return [...owners, ...coauthors].map((user) => ({
     ...userSummary(user),
     author: user.id === map.userId,
+    joined_at: user.joinedAt,
     created_at: user.createdAt,
     updated_at: user.updatedAt
   }));

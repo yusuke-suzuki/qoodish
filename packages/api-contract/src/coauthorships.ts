@@ -4,6 +4,7 @@ import type { UserSummary } from './users.ts';
 
 export type GuestCoauthor = UserSummary & {
   author: boolean;
+  joined_at: IsoTimestamp;
   created_at: IsoTimestamp;
   updated_at: IsoTimestamp;
 };
