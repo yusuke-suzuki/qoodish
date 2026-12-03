@@ -276,11 +276,10 @@ function BrowserMapPopup({
           {children(
             <IconButton
               ref={closeButtonRef}
-              size="small"
               aria-label={dictionary.close}
               onClick={onClose}
             >
-              <Close fontSize="small" />
+              <Close />
             </IconButton>
           )}
           <Box
