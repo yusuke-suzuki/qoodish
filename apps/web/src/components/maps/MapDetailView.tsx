@@ -21,6 +21,7 @@ import type {
 import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
+import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
 import ReportDialog from '../common/ReportDialog.tsx';
@@ -30,7 +31,7 @@ import JourneyOverlay from '../journeys/JourneyOverlay.tsx';
 import JourneyProgressSheet from '../journeys/JourneyProgressSheet.tsx';
 import StartJourneyDialog from '../journeys/StartJourneyDialog.tsx';
 import CustomOverlays from './CustomOverlays.tsx';
-import { drawerBleeding } from './constants.ts';
+import { DEEPEST_ZOOM, drawerBleeding, MARKER_SIZE } from './constants.ts';
 import DeleteMapDialog from './DeleteMapDialog.tsx';
 import EditMapDialog from './EditMapDialog.tsx';
 import GoogleMaps from './GoogleMaps.tsx';
@@ -153,6 +154,11 @@ export default function MapDetailView({
   const visiblePins = pins.filter((pin) =>
     matchesOptions(pin.property_option_ids, pinProperties, filterOptionIds)
   );
+
+  const pinGroups = groupOverlapping(visiblePins, {
+    zoom: DEEPEST_ZOOM,
+    radius: MARKER_SIZE
+  });
 
   const currentPin = selectedPin
     ? (pins.find((pin) => pin.id === selectedPin.id) ?? selectedPin)
@@ -352,7 +358,7 @@ export default function MapDetailView({
         >
           <CustomOverlays
             map={map}
-            pins={visiblePins}
+            pinGroups={pinGroups}
             pinProperties={pinProperties}
             milestoneOrders={milestoneOrders}
             checkedInPinIds={checkedInPinIds}

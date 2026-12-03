@@ -1,21 +1,29 @@
 import { useMediaQuery, useTheme } from '@mui/material';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import { spreadAround } from '../../utils/markerGroups.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import CreatePinDialog from '../pins/CreatePinDialog.tsx';
 import CurrentPositionMarker from './CurrentPositionMarker.tsx';
 import CustomMapControls from './CustomMapControls.tsx';
+import { MARKER_SIZE } from './constants.ts';
+import PinGroupLegs from './PinGroupLegs.tsx';
 import PinMarker from './PinMarker.tsx';
 import PinPopup from './PinPopup.tsx';
 import PlacePopup from './PlacePopup.tsx';
 import PositionPopup from './PositionPopup.tsx';
 
+// The room between spread markers.
+const SPREAD_GAP = 8;
+// Spread markers stand above the markers around them.
+const SPREAD_Z_INDEX = 1000;
+
 type Props = {
   map: AppMap | null;
-  pins: Pin[];
+  pinGroups: Pin[][];
   pinProperties: PinProperty[];
   milestoneOrders: Map<number | null, number>;
   checkedInPinIds: Set<number | null>;
@@ -32,7 +40,7 @@ type Props = {
 
 function CustomOverlays({
   map,
-  pins,
+  pinGroups,
   pinProperties,
   milestoneOrders,
   checkedInPinIds,
@@ -67,11 +75,118 @@ function CustomOverlays({
   const [pinnedPosition, setPinnedPosition] =
     useState<google.maps.LatLng | null>(null);
 
-  const filteredPins = currentBounds
-    ? pins.filter((pin) =>
-        currentBounds.contains({ lat: pin.latitude, lng: pin.longitude })
+  // The group whose markers are spread around the point they share, named by
+  // its first pin. A collapsing spread stays until its markers are back.
+  // `focused` moves keyboard focus to its first marker once it mounts, since
+  // the group's own marker that held focus is gone.
+  const [spread, setSpread] = useState<{
+    groupId: number;
+    collapsing: boolean;
+    focused: boolean;
+  } | null>(null);
+
+  // Spreads the given group, or collapses the spread when given none.
+  const changeSpread = (groupId: number | null, focused = false) =>
+    setSpread((current) => {
+      if (groupId !== null) {
+        return { groupId, collapsing: false, focused };
+      }
+
+      return current && { ...current, collapsing: true };
+    });
+
+  // A spread group stays shown even when the point it spreads from leaves the
+  // bounds, as its markers around that point may still lie inside them.
+  const shownPinGroups = currentBounds
+    ? pinGroups.filter(
+        ([pin]) =>
+          pin.id === spread?.groupId ||
+          currentBounds.contains({ lat: pin.latitude, lng: pin.longitude })
       )
     : [];
+
+  const groupOf = (pin: Pin) =>
+    pinGroups.find((pinGroup) => pinGroup.some(({ id }) => id === pin.id));
+
+  // A pin opened from anywhere, the list included, spreads its group so that
+  // its details point at its own marker. So does the same pin opened from the
+  // list again, and its group renamed when a filter hides its first pin.
+  const openedPinGroup =
+    pinDetailsOpen && currentPin ? groupOf(currentPin) : undefined;
+  const opened = {
+    pinId: pinDetailsOpen ? (currentPin?.id ?? null) : null,
+    groupId:
+      openedPinGroup && openedPinGroup.length > 1 ? openedPinGroup[0].id : null,
+    key: pinDetailsKey
+  };
+  // Starts from none, so that a pin already open when the map is built again
+  // after a load error spreads its group too.
+  const [spreadFor, setSpreadFor] = useState<typeof opened | null>(null);
+
+  if (
+    spreadFor === null ||
+    opened.pinId !== spreadFor.pinId ||
+    opened.groupId !== spreadFor.groupId ||
+    opened.key !== spreadFor.key
+  ) {
+    setSpreadFor(opened);
+
+    if (opened.pinId !== null) {
+      changeSpread(opened.groupId);
+    }
+  }
+
+  const spreadCollapsing = spread?.collapsing ?? false;
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const collapseDuration = reduceMotion
+    ? 0
+    : theme.transitions.duration.shorter;
+
+  useEffect(() => {
+    if (!spreadCollapsing) {
+      return;
+    }
+
+    const timeout = setTimeout(
+      () => setSpread((current) => (current?.collapsing ? null : current)),
+      collapseDuration
+    );
+
+    return () => clearTimeout(timeout);
+  }, [spreadCollapsing, collapseDuration]);
+
+  const spreadGroup = shownPinGroups.find(
+    (pinGroup) => pinGroup.length > 1 && pinGroup[0].id === spread?.groupId
+  );
+  // Every marker of the group spreads from its first pin, which the group's
+  // own marker stands on, rather than from its own pin, which may lie a few
+  // meters away.
+  const spreadOrigin = spreadGroup
+    ? { lat: spreadGroup[0].latitude, lng: spreadGroup[0].longitude }
+    : undefined;
+  const spreadOffsets = spreadGroup
+    ? spreadAround(spreadGroup.length, MARKER_SIZE + SPREAD_GAP)
+    : [];
+
+  const currentPinIndex = currentPin
+    ? (spreadGroup?.findIndex(({ id }) => id === currentPin.id) ?? -1)
+    : -1;
+  const currentMarkerPlacement =
+    spreadOrigin && currentPinIndex >= 0
+      ? { origin: spreadOrigin, offset: spreadOffsets[currentPinIndex] }
+      : undefined;
+
+  const milestoneOf = (pinGroup: Pin[]) => {
+    const milestones = pinGroup.filter((pin) => milestoneOrders.has(pin.id));
+
+    if (milestones.length < 1) {
+      return undefined;
+    }
+
+    return milestones.every((pin) => checkedInPinIds.has(pin.id))
+      ? 'visited'
+      : 'planned';
+  };
 
   const openCreatePin = (
     position: google.maps.LatLngLiteral,
@@ -117,6 +232,8 @@ function CustomOverlays({
         // Prevent POI Click Events
         event.stop();
       }
+
+      setSpread((current) => current && { ...current, collapsing: true });
     };
 
     const handleMapRightClick = (
@@ -179,25 +296,50 @@ function CustomOverlays({
         )}
       </ProfileBoundary>
 
-      {filteredPins.map((pin) => (
-        <PinMarker
-          key={pin.id}
-          pin={pin}
-          milestone={
-            milestoneOrders.has(pin.id)
-              ? checkedInPinIds.has(pin.id)
-                ? 'visited'
-                : 'planned'
-              : undefined
-          }
-          onClick={onPinClick}
-        />
-      ))}
+      {shownPinGroups.map((pinGroup) =>
+        pinGroup === spreadGroup && spreadOrigin ? (
+          <Fragment key={pinGroup[0].id}>
+            <PinGroupLegs
+              position={spreadOrigin}
+              offsets={spreadOffsets}
+              collapsed={spreadCollapsing}
+              zIndex={SPREAD_Z_INDEX}
+            />
+            {pinGroup.map((pin, index) => (
+              <PinMarker
+                // Keyed apart from the group's own marker, so that each one
+                // mounts and emerges from the point they share.
+                key={`spread-${pin.id}`}
+                pins={[pin]}
+                milestone={milestoneOf([pin])}
+                origin={spreadOrigin}
+                offset={spreadOffsets[index]}
+                collapsed={spreadCollapsing}
+                zIndex={SPREAD_Z_INDEX + 1}
+                autoFocus={index === 0 && spread?.focused}
+                onClick={() => onPinClick(pin)}
+              />
+            ))}
+          </Fragment>
+        ) : (
+          <PinMarker
+            key={pinGroup[0].id}
+            pins={pinGroup}
+            milestone={milestoneOf(pinGroup)}
+            onClick={() =>
+              pinGroup.length > 1
+                ? changeSpread(pinGroup[0].id, true)
+                : onPinClick(pinGroup[0])
+            }
+          />
+        )
+      )}
 
       {mdUp && (
         <PinPopup
           key={pinDetailsKey}
           currentPin={currentPin}
+          markerPlacement={currentMarkerPlacement}
           map={map}
           pinProperties={pinProperties}
           open={pinDetailsOpen}
