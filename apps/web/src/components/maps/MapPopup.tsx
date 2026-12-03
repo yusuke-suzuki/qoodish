@@ -55,7 +55,7 @@ function BrowserMapPopup({
 
     return element;
   });
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const keepContextMenu = (event: MouseEvent) => event.stopPropagation();
@@ -276,30 +276,27 @@ function BrowserMapPopup({
         style={{
           transformOrigin: `50% calc(100% + ${ARROW_SIZE / Math.SQRT2}px)`
         }}
-        onEntering={() =>
-          closeButtonRef.current?.focus({ preventScroll: true })
-        }
+        onEntering={() => dialogRef.current?.focus({ preventScroll: true })}
         onExited={() => {
           setShownPosition(null);
           setLaidOutKey(null);
         }}
       >
         <Paper
+          ref={dialogRef}
           role="dialog"
+          tabIndex={-1}
           aria-label={label}
           elevation={3}
           onKeyDown={handleKeyDown}
           sx={{
             position: 'relative',
-            pointerEvents: 'auto'
+            pointerEvents: 'auto',
+            outline: 'none'
           }}
         >
           {children(
-            <IconButton
-              ref={closeButtonRef}
-              aria-label={dictionary.close}
-              onClick={onClose}
-            >
+            <IconButton aria-label={dictionary.close} onClick={onClose}>
               <Close />
             </IconButton>
           )}
