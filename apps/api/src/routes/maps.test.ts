@@ -794,9 +794,33 @@ describe('DELETE /maps/:mapId/coauthors/:userId', () => {
   it('lets the author remove a coauthor once', async () => {
     const path = `/maps/${ids.ramen}/coauthors/${ids.carol}`;
 
-    expect((await send('DELETE', path, 'carol')).status).toBe(404);
+    expect((await send('DELETE', path, 'bob')).status).toBe(404);
     expect((await send('DELETE', path, 'alice')).status).toBe(204);
     expect((await send('DELETE', path, 'alice')).status).toBe(404);
+    expect(
+      await db()
+        .select()
+        .from(coauthorships)
+        .where(eq(coauthorships.mapId, ids.ramen))
+    ).toEqual([]);
+  });
+
+  it('lets a coauthor leave, but not the author', async () => {
+    await db()
+      .insert(coauthorships)
+      .values({
+        mapId: ids.ramen,
+        userId: ids.carol,
+        createdAt: at(30),
+        updatedAt: at(30)
+      });
+    const leave = `/maps/${ids.ramen}/coauthors/${ids.carol}`;
+    const authorLeave = `/maps/${ids.ramen}/coauthors/${ids.alice}`;
+
+    expect((await send('DELETE', authorLeave, 'alice')).status).toBe(404);
+    expect((await send('DELETE', leave, 'bob')).status).toBe(404);
+    expect((await send('DELETE', leave, 'carol')).status).toBe(204);
+    expect((await send('DELETE', leave, 'carol')).status).toBe(404);
     expect(
       await db()
         .select()

@@ -286,10 +286,12 @@ app.delete('/:id', idParams, async (c) => {
 
 app.delete('/:mapId/coauthors/:userId', coauthorParams, async (c) => {
   const db = c.get('db');
+  const viewer = c.get('viewer');
   const { mapId, userId } = c.req.valid('param');
+  const leaving = userId === viewer.id;
   const map = await findMap(
     db,
-    and(eq(maps.id, mapId), eq(maps.userId, c.get('viewer').id))
+    and(eq(maps.id, mapId), leaving ? undefined : eq(maps.userId, viewer.id))
   );
 
   await removeCoauthor(db, { mapId: map.id, userId });
