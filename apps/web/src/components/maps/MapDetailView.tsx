@@ -63,6 +63,7 @@ export default function MapDetailView({
 }: Props) {
   const theme = useTheme();
   const canRecord = useMediaQuery(theme.breakpoints.down('lg'));
+  const mdUp = useMediaQuery(theme.breakpoints.up('md'));
   const dictionary = useDictionary();
 
   const { lang } = useParams<{ lang: string }>();
@@ -256,7 +257,6 @@ export default function MapDetailView({
   };
 
   const handlePinDeleted = () => {
-    setSelectedPin(null);
     changePinDrawerOpen(false);
     router.refresh();
   };
@@ -296,10 +296,9 @@ export default function MapDetailView({
         currentPin={currentPin}
         map={map}
         pinProperties={pinProperties}
-        open={pinDrawerOpen}
+        open={pinDrawerOpen && !mdUp}
         onOpen={() => changePinDrawerOpen(true)}
         onClose={() => changePinDrawerOpen(false)}
-        onExited={() => setSelectedPin(null)}
         milestoneAction={
           currentPin
             ? {

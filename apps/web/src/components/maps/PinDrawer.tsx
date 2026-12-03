@@ -35,7 +35,6 @@ type Props = {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  onExited: () => void;
   currentPin: Pin | null;
   map: AppMap | null;
   pinProperties: PinProperty[];
@@ -48,7 +47,6 @@ function PinDrawer({
   open,
   onOpen,
   onClose,
-  onExited,
   currentPin,
   map,
   pinProperties,
@@ -91,11 +89,9 @@ function PinDrawer({
         open={open}
         onOpen={onOpen}
         onClose={onClose}
-        onExited={onExited}
         invisibleBackdrop
         sx={{
-          zIndex: (theme) => theme.zIndex.appBar - 1,
-          display: { xs: 'block', md: 'none' }
+          zIndex: (theme) => theme.zIndex.appBar - 1
         }}
       >
         <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
