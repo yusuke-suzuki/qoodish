@@ -35,6 +35,8 @@ const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   day: 'numeric'
 };
 
+type Removal = { coauthor: Coauthor; leaving: boolean };
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -56,7 +58,7 @@ function CoauthorsDialog({
   const formatDateTime = useLocalDateTime();
 
   const [query, setQuery] = useState('');
-  const [target, setTarget] = useState<Coauthor | null>(null);
+  const [target, setTarget] = useState<Removal | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -64,6 +66,22 @@ function CoauthorsDialog({
   const isAuthor = Boolean(
     map && currentProfile && currentProfile.id === map.author.id
   );
+
+  const removalOf = (coauthor: Coauthor): Removal | null => {
+    if (coauthor.author) {
+      return null;
+    }
+
+    if (isAuthor) {
+      return { coauthor, leaving: false };
+    }
+
+    if (coauthor.id === currentProfile?.id) {
+      return { coauthor, leaving: true };
+    }
+
+    return null;
+  };
 
   const keyword = query.trim().toLocaleLowerCase();
   const listed = keyword
@@ -87,13 +105,21 @@ function CoauthorsDialog({
       return;
     }
 
-    const result = await removeCoauthor(map.id, target.id);
+    const result = await removeCoauthor(map.id, target.coauthor.id);
 
     if (result.success) {
-      enqueueSnackbar(dictionary['remove coauthor success'], {
-        variant: 'success'
-      });
+      enqueueSnackbar(
+        dictionary[
+          target.leaving ? 'leave map success' : 'remove coauthor success'
+        ],
+        { variant: 'success' }
+      );
       setConfirmOpen(false);
+
+      if (target.leaving) {
+        onClose();
+      }
+
       router.refresh();
       return;
     }
@@ -142,19 +168,19 @@ function CoauthorsDialog({
             </ListItemButton>
           )}
           {listed.map((coauthor) => {
-            const removable = isAuthor && !coauthor.author;
+            const removal = removalOf(coauthor);
 
             return (
               <ListItem
                 key={coauthor.id}
                 disablePadding
                 secondaryAction={
-                  removable ? (
+                  removal ? (
                     <IconButton
                       edge="end"
                       aria-label={dictionary.more}
                       onClick={(event) => {
-                        setTarget(coauthor);
+                        setTarget(removal);
                         setMenuAnchor(event.currentTarget);
                       }}
                     >
@@ -195,15 +221,25 @@ function CoauthorsDialog({
         onClose={() => setMenuAnchor(null)}
       >
         <MenuItem onClick={handleMenuItemClick} sx={{ color: 'error.main' }}>
-          {dictionary['remove coauthor']}
+          {dictionary[target?.leaving ? 'leave map' : 'remove coauthor']}
         </MenuItem>
       </Menu>
 
       <ConfirmDialog
         open={confirmOpen}
-        title={dictionary['sure to remove coauthor']}
-        description={dictionary['remove coauthor detail']}
-        confirmLabel={dictionary['remove coauthor']}
+        title={
+          dictionary[
+            target?.leaving ? 'sure to leave map' : 'sure to remove coauthor'
+          ]
+        }
+        description={
+          dictionary[
+            target?.leaving ? 'leave map detail' : 'remove coauthor detail'
+          ]
+        }
+        confirmLabel={
+          dictionary[target?.leaving ? 'leave map' : 'remove coauthor']
+        }
         confirmColor="error"
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleConfirm}
