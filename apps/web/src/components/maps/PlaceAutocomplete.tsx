@@ -22,10 +22,9 @@ type Props = {
   ref: RefObject<HTMLInputElement | null>;
   onChange: (place: google.maps.places.Place) => void;
   label: string;
-  autoFocus?: boolean;
 };
 
-function PlaceAutocomplete({ ref, onChange, label, autoFocus = true }: Props) {
+function PlaceAutocomplete({ ref, onChange, label }: Props) {
   const dictionary = useDictionary();
 
   const { lang } = useParams<{ lang: string }>();
@@ -151,7 +150,6 @@ function PlaceAutocomplete({ ref, onChange, label, autoFocus = true }: Props) {
           {...params}
           variant="outlined"
           size="small"
-          autoFocus={autoFocus}
           placeholder={label}
           inputRef={ref}
           slotProps={{
