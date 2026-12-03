@@ -16,7 +16,6 @@ import type {
   Pin,
   Profile
 } from '../../../types/index.ts';
-import useDictionary from '../../hooks/useDictionary.ts';
 import ShareButton from '../common/ShareButton.tsx';
 import BookmarkButton from './BookmarkButton.tsx';
 import Coauthors from './Coauthors.tsx';
@@ -61,8 +60,6 @@ function MobileMapDrawer({
   open,
   onOpenChange
 }: Props) {
-  const dictionary = useDictionary();
-
   const handlePinClick = (pin: Pin) => {
     onPinClick(pin);
   };
@@ -171,16 +168,12 @@ function MobileMapDrawer({
         </CardActions>
         <Divider />
         <CardContent>
-          <Typography variant="subtitle2" component="h2" gutterBottom>
-            {dictionary.coauthors}
-          </Typography>
-          <Box sx={{ display: 'flex' }}>
-            <Coauthors
-              coauthors={coauthors}
-              map={map}
-              currentProfile={currentProfile}
-            />
-          </Box>
+          <Coauthors
+            coauthors={coauthors}
+            map={map}
+            currentProfile={currentProfile}
+            headingVariant="subtitle2"
+          />
         </CardContent>
         <Divider />
         <MapDetailTabs

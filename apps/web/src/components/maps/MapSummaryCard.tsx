@@ -1,6 +1,5 @@
 import { Map as MapIcon } from '@mui/icons-material';
 import {
-  Box,
   Card,
   CardActions,
   CardContent,
@@ -17,7 +16,6 @@ import type {
   Pin,
   Profile
 } from '../../../types/index.ts';
-import useDictionary from '../../hooks/useDictionary.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -56,8 +54,6 @@ export default function MapSummaryCard({
   onSaved,
   onPinClick
 }: Props) {
-  const dictionary = useDictionary();
-
   return (
     // Docked against the bar and the edge of the screen rather than laid on
     // the page, so the theme's corners have nothing to round off.
@@ -145,16 +141,12 @@ export default function MapSummaryCard({
       </CardActions>
       <Divider />
       <CardContent>
-        <Typography variant="subtitle1" component="h2" gutterBottom>
-          {dictionary.coauthors}
-        </Typography>
-        <Box sx={{ display: 'flex' }}>
-          <Coauthors
-            coauthors={coauthors}
-            map={map}
-            currentProfile={currentProfile}
-          />
-        </Box>
+        <Coauthors
+          coauthors={coauthors}
+          map={map}
+          currentProfile={currentProfile}
+          headingVariant="subtitle1"
+        />
       </CardContent>
       <Divider />
       <MapDetailTabs pins={pins} chapters={chapters} onPinClick={onPinClick} />
