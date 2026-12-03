@@ -468,6 +468,7 @@
   "deleted map": "削除された地図",
   "planned milestone": "マイルストーン、未到達",
   "visited milestone": "マイルストーン、到達済み",
+  "pin group label": "{name} ほか {count} 件",
   "km": "km",
   "milestones count": "{count} 件のマイルストーン",
   "record as chapter": "チャプターを執筆",

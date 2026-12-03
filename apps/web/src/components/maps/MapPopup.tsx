@@ -26,7 +26,9 @@ type Props = {
   children: (closeButton: ReactNode) => ReactNode;
   label: string;
   position: google.maps.LatLngLiteral | null;
-  offset?: number;
+  // Where the arrow points, in screen pixels from the position, so that it
+  // stays on a marker drawn there at every zoom.
+  offset?: { x: number; y: number };
   align?: PopupAlign;
   open: boolean;
   onClose: () => void;
@@ -36,7 +38,7 @@ function BrowserMapPopup({
   children,
   label,
   position,
-  offset = 0,
+  offset,
   align = 'fit',
   open,
   onClose
@@ -97,20 +99,39 @@ function BrowserMapPopup({
 
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
-  const [shownPosition, setShownPosition] =
-    useState<google.maps.LatLngLiteral | null>(null);
+  const [shownPosition, setShownPosition] = useState<{
+    lat: number;
+    lng: number;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const offsetX = offset?.x ?? 0;
+  const offsetY = offset?.y ?? 0;
 
   if (
     open &&
     position &&
-    (shownPosition?.lat !== position.lat || shownPosition?.lng !== position.lng)
+    (shownPosition?.lat !== position.lat ||
+      shownPosition?.lng !== position.lng ||
+      shownPosition?.x !== offsetX ||
+      shownPosition?.y !== offsetY)
   ) {
-    setShownPosition({ lat: position.lat, lng: position.lng });
+    setShownPosition({
+      lat: position.lat,
+      lng: position.lng,
+      x: offsetX,
+      y: offsetY
+    });
   }
 
   const shownLat = shownPosition?.lat;
   const shownLng = shownPosition?.lng;
-  const shownKey = shownPosition ? `${shownLat},${shownLng}` : null;
+  const shownX = shownPosition?.x ?? 0;
+  const shownY = shownPosition?.y ?? 0;
+  const shownKey = shownPosition
+    ? `${shownLat},${shownLng},${shownX},${shownY}`
+    : null;
 
   const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
   const laidOut = shownKey !== null && laidOutKey === shownKey;
@@ -127,9 +148,6 @@ function BrowserMapPopup({
   });
 
   const centersOnPosition = useEffectEvent(() => align === 'anchor');
-  const anchorTransform = useEffectEvent(
-    () => `translate(-50%, calc(-100% - ${offset}px))`
-  );
 
   useEffect(() => {
     if (
@@ -185,7 +203,7 @@ function BrowserMapPopup({
 
         anchor.style.left = `${point.x}px`;
         anchor.style.top = `${point.y}px`;
-        anchor.style.transform = anchorTransform();
+        anchor.style.transform = `translate(calc(-50% + ${shownX}px), calc(-100% + ${shownY}px))`;
       };
       popupOverlay.onRemove = () => {
         anchor.remove();
@@ -195,7 +213,10 @@ function BrowserMapPopup({
       const fitWhenLaidOut = () => {
         idleListener?.remove();
         cancelPan = whenLaidOut(content, () =>
-          handleLaidOut(googleMap, `${shownLat},${shownLng}`)
+          handleLaidOut(
+            googleMap,
+            `${shownLat},${shownLng},${shownX},${shownY}`
+          )
         );
       };
 
@@ -215,7 +236,7 @@ function BrowserMapPopup({
       cancelPan?.();
       overlay?.setMap(null);
     };
-  }, [googleMap, loadLibrary, content, shownLat, shownLng]);
+  }, [googleMap, loadLibrary, content, shownLat, shownLng, shownX, shownY]);
 
   useEffect(() => {
     if (!googleMap || !open) {

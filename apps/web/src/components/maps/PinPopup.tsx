@@ -27,6 +27,12 @@ import MapPopup from './MapPopup.tsx';
 
 type Props = {
   currentPin: Pin | null;
+  // Where the pin's marker is drawn when it is spread: moved by `offset`
+  // screen pixels from its group's `origin`.
+  markerPlacement?: {
+    origin: google.maps.LatLngLiteral;
+    offset: { x: number; y: number };
+  };
   map: AppMap | null;
   pinProperties: PinProperty[];
   open: boolean;
@@ -38,6 +44,7 @@ type Props = {
 
 function PinPopup({
   currentPin,
+  markerPlacement,
   map,
   pinProperties,
   open,
@@ -59,8 +66,14 @@ function PinPopup({
     <>
       <MapPopup
         label={pin?.name ?? ''}
-        position={pin ? { lat: pin.latitude, lng: pin.longitude } : null}
-        offset={MARKER_SIZE}
+        position={
+          markerPlacement?.origin ??
+          (pin ? { lat: pin.latitude, lng: pin.longitude } : null)
+        }
+        offset={{
+          x: markerPlacement?.offset.x ?? 0,
+          y: (markerPlacement?.offset.y ?? 0) - MARKER_SIZE
+        }}
         align={align}
         open={open}
         onClose={onClose}

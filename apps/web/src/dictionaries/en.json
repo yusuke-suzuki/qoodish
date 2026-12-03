@@ -478,6 +478,7 @@
   "deleted map": "Deleted map",
   "planned milestone": "Milestone, not visited yet",
   "visited milestone": "Milestone, visited",
+  "pin group label": "{name} and {count} more",
   "km": "km",
   "milestones count": "{count} milestones",
   "record as chapter": "Write a chapter",

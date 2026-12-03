@@ -11,6 +11,15 @@ import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 type Props = {
   children: ReactNode;
   position: google.maps.LatLng | null;
+  // Moves the marker by this many screen pixels from its position, so it
+  // keeps that distance at every zoom.
+  offset?: { x: number; y: number };
+  zIndex?: number;
+  // Lets clicks through to the map and the markers beneath, for a marker that
+  // only decorates.
+  inert?: boolean;
+  // Focuses a clickable marker once it is on the map.
+  autoFocus?: boolean;
   onClick?: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -19,6 +28,10 @@ type Props = {
 export default function MarkerView({
   children,
   position,
+  offset,
+  zIndex,
+  inert = false,
+  autoFocus = false,
   onClick,
   onMouseEnter,
   onMouseLeave
@@ -129,6 +142,76 @@ export default function MarkerView({
 
     marker.position = position;
   }, [ready, position]);
+
+  const offsetX = offset?.x ?? 0;
+  const offsetY = offset?.y ?? 0;
+
+  useEffect(() => {
+    const marker = markerRef.current;
+
+    if (!ready || !marker) {
+      return;
+    }
+
+    // Both default to anchoring the bottom center of the content.
+    marker.anchorLeft = `calc(-50% + ${offsetX}px)`;
+    marker.anchorTop = `calc(-100% + ${offsetY}px)`;
+  }, [ready, offsetX, offsetY]);
+
+  useEffect(() => {
+    const marker = markerRef.current;
+
+    if (!ready || !marker) {
+      return;
+    }
+
+    marker.zIndex = zIndex ?? null;
+  }, [ready, zIndex]);
+
+  useEffect(() => {
+    const marker = markerRef.current;
+
+    if (!ready || !marker) {
+      return;
+    }
+
+    marker.inert = inert;
+  }, [ready, inert]);
+
+  useEffect(() => {
+    const marker = markerRef.current;
+
+    if (!googleMap || !ready || !marker || !clickable || !autoFocus) {
+      return;
+    }
+
+    // The map puts a new marker on the page and makes it focusable a few
+    // frames later, so it is tried again as the map changes until it holds
+    // focus.
+    const focus = () => {
+      marker.focus({ preventScroll: true });
+
+      return document.activeElement === marker;
+    };
+
+    if (focus()) {
+      return;
+    }
+
+    const observer = new MutationObserver((_, self) => {
+      if (focus()) {
+        self.disconnect();
+      }
+    });
+
+    observer.observe(googleMap.getDiv(), {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['tabindex']
+    });
+
+    return () => observer.disconnect();
+  }, [googleMap, ready, clickable, autoFocus]);
 
   return createPortal(children, content);
 }

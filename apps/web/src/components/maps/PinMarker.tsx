@@ -1,30 +1,52 @@
 import { Check, Flag, HistoryEdu } from '@mui/icons-material';
-import { Avatar, Badge, Tooltip, Typography, useTheme } from '@mui/material';
+import { Avatar, AvatarGroup, Badge, Tooltip, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import { spreadFrom } from '../../utils/spreadTransition.ts';
+import { MARKER_SIZE } from './constants.ts';
 import MarkerView from './MarkerView.tsx';
 
+// AvatarGroup draws a 2px border around each avatar, outside its size.
+const AVATAR_SIZE = MARKER_SIZE - 4;
+// How far the avatar behind peeks out from the one in front.
+const STACK_PEEK = 12;
+
 type Props = {
-  pin: Pin;
+  pins: Pin[];
   milestone?: 'planned' | 'visited';
-  onClick: (pin: Pin) => void;
+  // The point a spread marker is moved from, which is the group's rather than
+  // its own pin's, so that every marker of the group moves from the same one.
+  origin?: google.maps.LatLngLiteral;
+  offset?: { x: number; y: number };
+  collapsed?: boolean;
+  zIndex?: number;
+  autoFocus?: boolean;
+  onClick: () => void;
 };
 
-function PinMarker({ pin, milestone, onClick }: Props) {
+function PinMarker({
+  pins,
+  milestone,
+  origin,
+  offset,
+  collapsed = false,
+  zIndex,
+  autoFocus,
+  onClick
+}: Props) {
   const { loadLibrary } = useGoogleMap();
   const dictionary = useDictionary();
 
+  const [pin] = pins;
+
   const [position, setPosition] = useState<google.maps.LatLng | null>(null);
 
-  const theme = useTheme();
+  const lat = origin?.lat ?? pin.latitude;
+  const lng = origin?.lng ?? pin.longitude;
 
   const [open, setOpen] = useState(false);
-
-  const handleClick = () => {
-    onClick(pin);
-  };
 
   const handleTooltipClose = () => {
     setOpen(false);
@@ -54,7 +76,7 @@ function PinMarker({ pin, milestone, onClick }: Props) {
         return;
       }
 
-      setPosition(new LatLng(pin.latitude, pin.longitude));
+      setPosition(new LatLng(lat, lng));
     };
 
     updatePosition();
@@ -62,51 +84,66 @@ function PinMarker({ pin, milestone, onClick }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [loadLibrary, pin.latitude, pin.longitude]);
+  }, [loadLibrary, lat, lng]);
 
   if (!position) {
     return null;
   }
 
-  const avatar =
-    pin.images.length > 0 ? (
-      <Avatar
-        src={pin.images[0].avatar}
-        sx={{
-          width: theme.spacing(4),
-          height: theme.spacing(4),
-          bgcolor: 'transparent'
-        }}
-        slotProps={{
-          img: {
-            alt: pin.name,
-            loading: 'lazy'
-          }
-        }}
-      />
-    ) : (
-      <Avatar
-        sx={{
-          width: theme.spacing(4),
-          height: theme.spacing(4),
-          bgcolor: 'transparent'
-        }}
-      >
-        <HistoryEdu color="primary" />
-      </Avatar>
-    );
+  const label =
+    pins.length > 1
+      ? dictionary['pin group label']
+          .replace('{name}', pin.name)
+          .replace('{count}', String(pins.length - 1))
+      : pin.name;
+
+  // Only the first two pins are drawn, so a group never grows wider than one
+  // peek and never shows a surplus count.
+  const stack = pins.slice(0, 2);
+
+  const avatars = (
+    <AvatarGroup
+      spacing={MARKER_SIZE - STACK_PEEK}
+      // Center the front avatar, rather than the whole stack, on the pin.
+      sx={{ ml: `${(stack.length - 1) * STACK_PEEK}px` }}
+    >
+      {stack.map((stackedPin) => (
+        <Avatar
+          key={stackedPin.id}
+          src={stackedPin.images[0]?.avatar}
+          sx={{
+            width: AVATAR_SIZE,
+            height: AVATAR_SIZE,
+            bgcolor: 'background.paper',
+            boxShadow: 6
+          }}
+          slotProps={{
+            img: {
+              alt: stackedPin.name,
+              loading: 'lazy'
+            }
+          }}
+        >
+          <HistoryEdu color="primary" />
+        </Avatar>
+      ))}
+    </AvatarGroup>
+  );
 
   return (
     <MarkerView
       position={position}
+      offset={offset}
+      zIndex={zIndex}
+      autoFocus={autoFocus}
       onMouseEnter={handleTooltipOpen}
       onMouseLeave={handleTooltipClose}
-      onClick={handleClick}
+      onClick={onClick}
     >
       <Tooltip
         title={
           <Typography noWrap variant="subtitle2">
-            {pin.name}
+            {label}
           </Typography>
         }
         open={open}
@@ -117,43 +154,35 @@ function PinMarker({ pin, milestone, onClick }: Props) {
           }
         }}
       >
-        <Avatar
+        <Badge
           role="img"
-          sx={{
-            bgcolor: 'background.paper',
-            boxShadow: 6,
-            overflow: 'visible'
-          }}
           aria-label={
             milestone
-              ? `${pin.name} — ${dictionary[`${milestone} milestone`]}`
-              : pin.name
+              ? `${label} — ${dictionary[`${milestone} milestone`]}`
+              : label
           }
-        >
-          {milestone === undefined ? (
-            avatar
-          ) : (
-            <Badge
-              badgeContent={
-                milestone === 'visited' ? (
-                  <Check sx={{ fontSize: 12 }} />
-                ) : (
-                  <Flag sx={{ fontSize: 12 }} />
-                )
+          invisible={milestone === undefined}
+          badgeContent={
+            milestone === 'visited' ? (
+              <Check sx={{ fontSize: 12 }} />
+            ) : (
+              <Flag sx={{ fontSize: 12 }} />
+            )
+          }
+          color={milestone === 'visited' ? 'success' : 'primary'}
+          overlap="circular"
+          sx={[
+            {
+              '& .MuiBadge-badge': {
+                border: '2px solid',
+                borderColor: 'background.paper'
               }
-              color={milestone === 'visited' ? 'success' : 'primary'}
-              overlap="circular"
-              sx={{
-                '& .MuiBadge-badge': {
-                  border: '2px solid',
-                  borderColor: 'background.paper'
-                }
-              }}
-            >
-              {avatar}
-            </Badge>
-          )}
-        </Avatar>
+            },
+            offset ? spreadFrom(offset, { collapsed }) : false
+          ]}
+        >
+          {avatars}
+        </Badge>
       </Tooltip>
     </MarkerView>
   );
