@@ -1,52 +1,99 @@
 'use client';
 
-import { Delete } from '@mui/icons-material';
+import { MoreVert, PersonAdd } from '@mui/icons-material';
 import {
   Avatar,
+  Box,
   Chip,
   IconButton,
   List,
   ListItem,
   ListItemAvatar,
   ListItemButton,
-  ListItemText
+  ListItemText,
+  Menu,
+  MenuItem,
+  TextField
 } from '@mui/material';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
-import type { AppMap, Coauthor } from '../../../types/index.ts';
+import type { AppMap, Coauthor, Profile } from '../../../types/index.ts';
 import { removeCoauthor } from '../../actions/coauthors.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import AppDialog from '../common/AppDialog.tsx';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import Link from '../common/Link.tsx';
+import CoauthorInviteDialog from './CoauthorInviteDialog.tsx';
+
+const SEARCHABLE_COUNT = 10;
+
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric'
+};
 
 type Props = {
   open: boolean;
   onClose: () => void;
   map: AppMap | null;
   coauthors: Coauthor[];
+  currentProfile: Profile | null;
 };
 
-function CoauthorsDialog({ open, onClose, map, coauthors }: Props) {
+function CoauthorsDialog({
+  open,
+  onClose,
+  map,
+  coauthors,
+  currentProfile
+}: Props) {
   const dictionary = useDictionary();
   const router = useRouter();
   const { lang } = useParams<{ lang: string }>();
+  const formatDateTime = useLocalDateTime();
 
-  const [confirmTarget, setConfirmTarget] = useState<Coauthor | null>(null);
+  const [query, setQuery] = useState('');
+  const [target, setTarget] = useState<Coauthor | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+
+  const isAuthor = Boolean(
+    map && currentProfile && currentProfile.id === map.author.id
+  );
+
+  const keyword = query.trim().toLocaleLowerCase();
+  const listed = keyword
+    ? coauthors.filter((coauthor) =>
+        coauthor.name.toLocaleLowerCase().includes(keyword)
+      )
+    : coauthors;
+
+  const handleInviteClick = () => {
+    onClose();
+    setInviteDialogOpen(true);
+  };
+
+  const handleMenuItemClick = () => {
+    setMenuAnchor(null);
+    setConfirmOpen(true);
+  };
 
   const handleConfirm = async () => {
-    if (!map || !confirmTarget) {
+    if (!map || !target) {
       return;
     }
 
-    const result = await removeCoauthor(map.id, confirmTarget.id);
+    const result = await removeCoauthor(map.id, target.id);
 
     if (result.success) {
       enqueueSnackbar(dictionary['remove coauthor success'], {
         variant: 'success'
       });
-      setConfirmTarget(null);
+      setConfirmOpen(false);
       router.refresh();
       return;
     }
@@ -61,54 +108,111 @@ function CoauthorsDialog({ open, onClose, map, coauthors }: Props) {
       <AppDialog
         open={open}
         onClose={onClose}
-        title={dictionary.coauthors}
+        title={dictionary['coauthors count'].replace(
+          '{count}',
+          String(coauthors.length)
+        )}
         disableContentPadding
         dividers
+        fullScreenOnMobile
         cancelLabel={dictionary.close}
+        onExited={() => setQuery('')}
       >
-        <List disablePadding>
-          {coauthors.map((coauthor) => (
-            <ListItem
-              key={coauthor.id}
-              disablePadding
-              secondaryAction={
-                coauthor.author ? (
-                  <Chip label={dictionary.owner} size="small" />
-                ) : (
-                  <IconButton
-                    edge="end"
-                    aria-label={dictionary['remove coauthor']}
-                    title={dictionary['remove coauthor']}
-                    onClick={() => setConfirmTarget(coauthor)}
-                  >
-                    <Delete color="error" />
-                  </IconButton>
-                )
-              }
-            >
-              <ListItemButton
-                component={Link}
-                href={`/${lang}/users/${coauthor.id}`}
-                onClick={onClose}
+        {(coauthors.length > SEARCHABLE_COUNT || query !== '') && (
+          <Box sx={{ px: 2, pt: 2 }}>
+            <TextField
+              type="search"
+              size="small"
+              fullWidth
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              label={dictionary['search coauthors']}
+            />
+          </Box>
+        )}
+        <List>
+          {isAuthor && (
+            <ListItemButton onClick={handleInviteClick}>
+              <ListItemAvatar>
+                <Avatar>
+                  <PersonAdd />
+                </Avatar>
+              </ListItemAvatar>
+              <ListItemText primary={dictionary['button invite']} />
+            </ListItemButton>
+          )}
+          {listed.map((coauthor) => {
+            const removable = isAuthor && !coauthor.author;
+
+            return (
+              <ListItem
+                key={coauthor.id}
+                disablePadding
+                secondaryAction={
+                  removable ? (
+                    <IconButton
+                      edge="end"
+                      aria-label={dictionary.more}
+                      onClick={(event) => {
+                        setTarget(coauthor);
+                        setMenuAnchor(event.currentTarget);
+                      }}
+                    >
+                      <MoreVert />
+                    </IconButton>
+                  ) : (
+                    coauthor.author && (
+                      <Chip label={dictionary.owner} size="small" />
+                    )
+                  )
+                }
               >
-                <ListItemAvatar>
-                  <Avatar src={coauthor.image?.avatar} alt={coauthor.name} />
-                </ListItemAvatar>
-                <ListItemText primary={coauthor.name} />
-              </ListItemButton>
-            </ListItem>
-          ))}
+                <ListItemButton
+                  component={Link}
+                  href={`/${lang}/users/${coauthor.id}`}
+                  onClick={onClose}
+                >
+                  <ListItemAvatar>
+                    <Avatar src={coauthor.image?.avatar} alt={coauthor.name} />
+                  </ListItemAvatar>
+                  <ListItemText
+                    primary={coauthor.name}
+                    secondary={dictionary['joined on'].replace(
+                      '{date}',
+                      formatDateTime(coauthor.joined_at, DATE_OPTIONS)
+                    )}
+                  />
+                </ListItemButton>
+              </ListItem>
+            );
+          })}
         </List>
       </AppDialog>
 
+      <Menu
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={() => setMenuAnchor(null)}
+      >
+        <MenuItem onClick={handleMenuItemClick} sx={{ color: 'error.main' }}>
+          {dictionary['remove coauthor']}
+        </MenuItem>
+      </Menu>
+
       <ConfirmDialog
-        open={Boolean(confirmTarget)}
+        open={confirmOpen}
         title={dictionary['sure to remove coauthor']}
         description={dictionary['remove coauthor detail']}
         confirmLabel={dictionary['remove coauthor']}
         confirmColor="error"
-        onClose={() => setConfirmTarget(null)}
+        onClose={() => setConfirmOpen(false)}
         onConfirm={handleConfirm}
+      />
+
+      <CoauthorInviteDialog
+        open={inviteDialogOpen}
+        onClose={() => setInviteDialogOpen(false)}
+        map={map}
       />
     </>
   );
