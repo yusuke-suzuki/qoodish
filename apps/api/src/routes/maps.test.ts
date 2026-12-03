@@ -143,8 +143,18 @@ describe('GET /maps/:mapId/coauthors', () => {
     const { body } = await get(`/maps/${ids.ramen}/coauthors`, 'alice');
 
     expect(body).toEqual([
-      expect.objectContaining({ id: ids.alice, author: true, editable: true }),
-      expect.objectContaining({ id: ids.carol, author: false, editable: true })
+      expect.objectContaining({
+        id: ids.alice,
+        author: true,
+        editable: true,
+        joined_at: at(10)
+      }),
+      expect.objectContaining({
+        id: ids.carol,
+        author: false,
+        editable: true,
+        joined_at: at(1)
+      })
     ]);
     expect((await get(`/maps/${ids.ramen}/coauthors`, 'carol')).body).toEqual([
       expect.objectContaining({ id: ids.alice, editable: false }),

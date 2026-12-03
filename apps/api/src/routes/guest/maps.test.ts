@@ -134,17 +134,24 @@ describe('GET /guest/maps/:id/*', () => {
     expect(await idsOf(`/guest/maps/${ids.secret}/pins`)).toEqual([]);
   });
 
-  it('lists the author before the coauthors', async () => {
+  it('lists the author, joined when the map was made, before the coauthors', async () => {
     expect(await get(`/guest/maps/${ids.ramen}/coauthors`)).toEqual({
       status: 200,
       body: [
-        { ...alice, author: true, created_at: at(1), updated_at: at(1) },
+        {
+          ...alice,
+          author: true,
+          joined_at: at(10),
+          created_at: at(1),
+          updated_at: at(1)
+        },
         {
           id: ids.carol,
           name: 'Carol',
           image: null,
           image_url: '',
           author: false,
+          joined_at: at(1),
           created_at: at(2),
           updated_at: at(3)
         }
