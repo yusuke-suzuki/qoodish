@@ -22,9 +22,8 @@ import PinCardHeader from '../pins/PinCardHeader.tsx';
 import PinImageCarousel from '../pins/PinImageCarousel.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
 import PinTags from '../pins/PinTags.tsx';
+import { MARKER_SIZE } from './constants.ts';
 import MapPopup from './MapPopup.tsx';
-
-const MARKER_HEIGHT = 40;
 
 type Props = {
   currentPin: Pin | null;
@@ -61,7 +60,7 @@ function PinPopup({
       <MapPopup
         label={pin?.name ?? ''}
         position={pin ? { lat: pin.latitude, lng: pin.longitude } : null}
-        offset={MARKER_HEIGHT}
+        offset={MARKER_SIZE}
         align={align}
         open={open}
         onClose={onClose}
