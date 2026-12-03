@@ -127,6 +127,9 @@ function BrowserMapPopup({
   });
 
   const centersOnPosition = useEffectEvent(() => align === 'anchor');
+  const anchorTransform = useEffectEvent(
+    () => `translate(-50%, calc(-100% - ${offset}px))`
+  );
 
   useEffect(() => {
     if (
@@ -139,29 +142,55 @@ function BrowserMapPopup({
     }
 
     let cancelled = false;
-    let marker: google.maps.marker.AdvancedMarkerElement | null = null;
+    let overlay: google.maps.OverlayView | null = null;
     let cancelPan: (() => void) | null = null;
     let idleListener: google.maps.MapsEventListener | null = null;
 
     const showPopup = async () => {
-      const markerLibrary = await loadLibrary('marker');
+      const [mapsLibrary, coreLibrary] = await Promise.all([
+        loadLibrary('maps'),
+        loadLibrary('core')
+      ]);
 
-      if (!markerLibrary) {
+      if (!mapsLibrary || !coreLibrary) {
         return;
       }
 
-      const { AdvancedMarkerElement } = markerLibrary;
+      const { OverlayView } = mapsLibrary;
+      const { LatLng } = coreLibrary;
 
       if (cancelled) {
         return;
       }
 
-      marker = new AdvancedMarkerElement({
-        map: googleMap,
-        position: { lat: shownLat, lng: shownLng },
-        content,
-        zIndex: Number.MAX_SAFE_INTEGER
-      });
+      const position = new LatLng(shownLat, shownLng);
+      const anchor = document.createElement('div');
+      anchor.style.position = 'absolute';
+      anchor.appendChild(content);
+
+      overlay = new OverlayView();
+      const popupOverlay = overlay;
+
+      popupOverlay.onAdd = () => {
+        popupOverlay.getPanes()?.floatPane.appendChild(anchor);
+      };
+      popupOverlay.draw = () => {
+        const point = popupOverlay
+          .getProjection()
+          .fromLatLngToDivPixel(position);
+
+        if (!point) {
+          return;
+        }
+
+        anchor.style.left = `${point.x}px`;
+        anchor.style.top = `${point.y}px`;
+        anchor.style.transform = anchorTransform();
+      };
+      popupOverlay.onRemove = () => {
+        anchor.remove();
+      };
+      popupOverlay.setMap(googleMap);
 
       const fitWhenLaidOut = () => {
         idleListener?.remove();
@@ -184,10 +213,7 @@ function BrowserMapPopup({
       cancelled = true;
       idleListener?.remove();
       cancelPan?.();
-
-      if (marker) {
-        marker.map = null;
-      }
+      overlay?.setMap(null);
     };
   }, [googleMap, loadLibrary, content, shownLat, shownLng]);
 
@@ -198,20 +224,11 @@ function BrowserMapPopup({
 
     const previouslyFocused = document.activeElement;
 
-    const focusWhenShown = new IntersectionObserver(([entry], observer) => {
-      if (entry?.isIntersecting) {
-        closeButtonRef.current?.focus({ preventScroll: true });
-        observer.disconnect();
-      }
-    });
-    focusWhenShown.observe(content);
-
     const mapClickListener = googleMap.addListener('click', () =>
       handleClose()
     );
 
     return () => {
-      focusWhenShown.disconnect();
       mapClickListener.remove();
 
       if (
@@ -230,7 +247,7 @@ function BrowserMapPopup({
   };
 
   return createPortal(
-    <Box sx={{ pb: `${ARROW_SIZE / Math.SQRT2 + offset}px` }}>
+    <Box sx={{ pb: `${ARROW_SIZE / Math.SQRT2}px` }}>
       <Grow
         key={shownKey}
         in={open && laidOut}
@@ -238,6 +255,9 @@ function BrowserMapPopup({
         style={{
           transformOrigin: `50% calc(100% + ${ARROW_SIZE / Math.SQRT2}px)`
         }}
+        onEntering={() =>
+          closeButtonRef.current?.focus({ preventScroll: true })
+        }
         onExited={() => {
           setShownPosition(null);
           setLaidOutKey(null);
