@@ -6,7 +6,7 @@ import { MAPS_TAG, mapTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
 import { revalidateTags } from '../lib/revalidate.ts';
 
-type CreateMapParams = {
+export type MapParams = {
   name: string;
   description: string;
   latitude: number;
@@ -15,8 +15,6 @@ type CreateMapParams = {
   image_ids?: number[];
 };
 
-type UpdateMapParams = CreateMapParams;
-
 type ActionResult<T = null> = {
   success: boolean;
   data?: T | null;
@@ -24,7 +22,7 @@ type ActionResult<T = null> = {
 };
 
 export async function createMap(
-  params: CreateMapParams
+  params: MapParams
 ): Promise<ActionResult<AppMap>> {
   const { data, error } = await apiFetch<AppMap>('/maps', {
     method: 'POST',
@@ -46,7 +44,7 @@ export async function createMap(
 
 export async function updateMap(
   mapId: number,
-  params: UpdateMapParams
+  params: MapParams
 ): Promise<ActionResult<AppMap>> {
   const { data, error } = await apiFetch<AppMap>(`/maps/${mapId}`, {
     method: 'PUT',
