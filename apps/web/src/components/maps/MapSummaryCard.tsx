@@ -1,5 +1,6 @@
-import { Map as MapIcon } from '@mui/icons-material';
+import { AddPhotoAlternate, Map as MapIcon } from '@mui/icons-material';
 import {
+  ButtonBase,
   Card,
   CardActions,
   CardContent,
@@ -16,6 +17,7 @@ import type {
   Pin,
   Profile
 } from '../../../types/index.ts';
+import useDictionary from '../../hooks/useDictionary.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -54,6 +56,8 @@ export default function MapSummaryCard({
   onSaved,
   onPinClick
 }: Props) {
+  const dictionary = useDictionary();
+
   return (
     // Docked against the bar and the edge of the screen rather than laid on
     // the page, so the theme's corners have nothing to round off.
@@ -76,6 +80,27 @@ export default function MapSummaryCard({
             height: 180
           }}
         />
+      ) : map && currentProfile?.id === map.author.id ? (
+        <ButtonBase
+          focusRipple
+          onClick={onEditClick}
+          sx={{
+            width: '100%',
+            height: 180,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            bgcolor: 'action.hover',
+            color: 'text.secondary',
+            transition: (theme) => theme.transitions.create('background-color'),
+            '&:hover': {
+              bgcolor: 'action.selected'
+            }
+          }}
+        >
+          <AddPhotoAlternate fontSize="large" />
+          <Typography variant="body2">{dictionary['add thumbnail']}</Typography>
+        </ButtonBase>
       ) : (
         <MediaPlaceholder
           icon={MapIcon}

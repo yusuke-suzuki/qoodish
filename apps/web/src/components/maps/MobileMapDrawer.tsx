@@ -115,7 +115,16 @@ function MobileMapDrawer({
           borderTopRightRadius: 16
         }}
       >
-        <MobileMiniMapHeader map={map} pins={pins} draggable />
+        <MobileMiniMapHeader
+          map={map}
+          pins={pins}
+          draggable
+          onAddThumbnail={
+            map && currentProfile?.id === map.author.id
+              ? onEditClick
+              : undefined
+          }
+        />
       </Box>
       <Divider />
       <Box sx={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
