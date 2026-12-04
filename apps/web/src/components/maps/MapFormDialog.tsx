@@ -72,7 +72,18 @@ export default function MapFormDialog({
     }
   }
 
+  const changed =
+    !map ||
+    name !== map.name ||
+    description !== map.description ||
+    isPrivate !== map.private ||
+    position?.lat !== map.latitude ||
+    position?.lng !== map.longitude ||
+    items.length > 0 ||
+    (thumbnailRemoved && map.image !== null);
+
   const disabled =
+    !changed ||
     textProblem(name, MAP_NAME_MAX_LENGTH) !== null ||
     textProblem(description, MAP_DESCRIPTION_MAX_LENGTH) !== null ||
     !position ||
