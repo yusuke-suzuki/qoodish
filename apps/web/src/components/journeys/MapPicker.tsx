@@ -1,7 +1,6 @@
 import { Map as MapIcon } from '@mui/icons-material';
 import {
   Autocomplete,
-  Avatar,
   ListItem,
   ListItemAvatar,
   ListItemText,
@@ -10,6 +9,7 @@ import {
 import type { CountedMap } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import DiscoverButton from '../common/DiscoverButton.tsx';
+import MapAvatar from '../common/MapAvatar.tsx';
 import NoContents from '../common/NoContents.tsx';
 
 type Props = {
@@ -55,9 +55,11 @@ export default function MapPicker({ maps, selected, onSelect }: Props) {
       renderOption={({ key, ...optionProps }, map) => (
         <ListItem key={key} {...optionProps}>
           <ListItemAvatar>
-            <Avatar variant="rounded" alt={map.name} src={map.image?.avatar}>
-              <MapIcon />
-            </Avatar>
+            <MapAvatar
+              variant="rounded"
+              alt={map.name}
+              src={map.image?.avatar}
+            />
           </ListItemAvatar>
           <ListItemText
             primary={map.name}
