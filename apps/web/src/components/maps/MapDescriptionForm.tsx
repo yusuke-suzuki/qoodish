@@ -2,6 +2,7 @@ import { TextField } from '@mui/material';
 import { type ChangeEvent, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { characterCount } from '../../utils/characterCount.ts';
+import { textProblem } from '../../utils/textProblem.ts';
 import { MAP_DESCRIPTION_MAX_LENGTH } from './constants.ts';
 
 type Props = {
@@ -15,11 +16,13 @@ export default function MapDescriptionForm({ value, onChange }: Props) {
   const [touched, setTouched] = useState(false);
   const length = characterCount(value);
 
-  const error = !touched
-    ? undefined
-    : !value
+  const problem = touched
+    ? textProblem(value, MAP_DESCRIPTION_MAX_LENGTH)
+    : null;
+  const error =
+    problem === 'blank'
       ? dictionary['description is required']
-      : length > MAP_DESCRIPTION_MAX_LENGTH
+      : problem === 'too long'
         ? dictionary['max characters 200']
         : undefined;
 
