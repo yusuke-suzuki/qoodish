@@ -91,6 +91,8 @@
   "change thumbnail": "Change thumbnail",
   "remove thumbnail": "Remove thumbnail",
   "center of map": "The center of this map",
+  "choose position": "Choose a location",
+  "choose position hint": "Start from where you are, or search for a place.",
   "map base": "Base",
   "options": "Options",
   "set this map to private": "Set this map to private.",

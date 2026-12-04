@@ -91,6 +91,8 @@
   "change thumbnail": "サムネイルを変更",
   "remove thumbnail": "サムネイルを削除",
   "center of map": "地図の中心",
+  "choose position": "位置を選ぶ",
+  "choose position hint": "現在地の周辺から、または場所を検索して選べます。",
   "map base": "拠点",
   "options": "オプション",
   "set this map to private": "この地図を非公開にする",
