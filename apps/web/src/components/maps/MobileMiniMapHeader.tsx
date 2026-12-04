@@ -1,5 +1,11 @@
-import { Lock } from '@mui/icons-material';
-import { Avatar, CardHeader, Skeleton, type SxProps } from '@mui/material';
+import { AddPhotoAlternate, Lock } from '@mui/icons-material';
+import {
+  Avatar,
+  ButtonBase,
+  CardHeader,
+  Skeleton,
+  type SxProps
+} from '@mui/material';
 import type { ReactNode } from 'react';
 import type { AppMap, Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
@@ -10,10 +16,18 @@ type Props = {
   pins: Pin[];
   draggable?: boolean;
   action?: ReactNode;
+  onAddThumbnail?: () => void;
   sx?: SxProps;
 };
 
-function MobileMiniMapHeader({ map, pins, draggable, action, sx }: Props) {
+function MobileMiniMapHeader({
+  map,
+  pins,
+  draggable,
+  action,
+  onAddThumbnail,
+  sx
+}: Props) {
   const dictionary = useDictionary();
 
   return (
@@ -22,7 +36,27 @@ function MobileMiniMapHeader({ map, pins, draggable, action, sx }: Props) {
       <CardHeader
         sx={sx}
         avatar={
-          map ? (
+          map && !map.image && onAddThumbnail ? (
+            <ButtonBase
+              focusRipple
+              onClick={onAddThumbnail}
+              title={dictionary['add thumbnail']}
+              aria-label={dictionary['add thumbnail']}
+              sx={{ borderRadius: 1 }}
+            >
+              <Avatar
+                variant="rounded"
+                sx={{
+                  width: 64,
+                  height: 64,
+                  bgcolor: 'action.hover',
+                  color: 'text.secondary'
+                }}
+              >
+                <AddPhotoAlternate fontSize="large" />
+              </Avatar>
+            </ButtonBase>
+          ) : map ? (
             <Avatar
               alt={map.name}
               src={map.image?.card}
