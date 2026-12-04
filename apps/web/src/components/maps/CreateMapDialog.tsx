@@ -1,10 +1,4 @@
-import {
-  Box,
-  CardMedia,
-  CircularProgress,
-  Skeleton,
-  Typography
-} from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useState, useTransition } from 'react';
 import type { AppMap } from '../../../types/index.ts';
@@ -12,11 +6,11 @@ import { createMap } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import usePhotoUploads from '../../hooks/usePhotoUploads.ts';
 import { uploadFailureMessage } from '../../utils/uploadImage.ts';
-import AddPhotoButton from '../common/AddPhotoButton.tsx';
 import AppDialog from '../common/AppDialog.tsx';
 import MapDescriptionForm from './MapDescriptionForm.tsx';
 import MapNameForm from './MapNameForm.tsx';
 import MapOptions from './MapOptions.tsx';
+import MapThumbnailField from './MapThumbnailField.tsx';
 import PositionForm from './PositionForm.tsx';
 
 type Props = {
@@ -141,49 +135,12 @@ export default function CreateMapDialog({ open, onClose, onSaved }: Props) {
         loading: isPending
       }}
     >
-      <Typography variant="subtitle1" color="text.secondary" gutterBottom>
-        {dictionary.thumbnail}
-      </Typography>
-
-      <Box
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        width="fit-content"
-        position="relative"
-        sx={{
-          mb: 2
-        }}
-      >
-        {thumbnailUrl ? (
-          <CardMedia
-            sx={{
-              width: 160,
-              height: 160,
-              opacity: isUploading ? 0.4 : 1
-            }}
-            image={thumbnailUrl}
-          />
-        ) : (
-          <Skeleton
-            sx={{ width: 160, height: 160 }}
-            variant="rectangular"
-            animation={false}
-          />
-        )}
-
-        <Box position="absolute">
-          {isUploading ? (
-            <CircularProgress />
-          ) : (
-            <AddPhotoButton
-              onChange={handleImagesChange}
-              color="inherit"
-              disabled={isPending}
-            />
-          )}
-        </Box>
-      </Box>
+      <MapThumbnailField
+        imageUrl={thumbnailUrl}
+        uploading={isUploading}
+        disabled={isPending}
+        onChange={handleImagesChange}
+      />
 
       <MapNameForm onChange={setName} />
       <MapDescriptionForm onChange={setDescription} />
