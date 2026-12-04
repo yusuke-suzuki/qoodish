@@ -1,43 +1,33 @@
 import { TextField } from '@mui/material';
-import { type ChangeEvent, useEffect, useEffectEvent, useState } from 'react';
+import { type ChangeEvent, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 
 const MAX_LENGTH = 30;
 
 type Props = {
+  value: string;
   onChange: (name: string) => void;
-  defaultValue?: string | null;
 };
 
-export default function MapNameForm({ onChange, defaultValue }: Props) {
+export default function MapNameForm({ value, onChange }: Props) {
   const dictionary = useDictionary();
 
-  const [name, setName] = useState(defaultValue ?? '');
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [touched, setTouched] = useState(false);
+
+  const error = !touched
+    ? undefined
+    : !value
+      ? dictionary['map name is required']
+      : value.length > MAX_LENGTH
+        ? dictionary['max characters 30']
+        : undefined;
 
   const handleNameChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    const input = e.target.value;
-
-    if (input) {
-      if (input.length > MAX_LENGTH) {
-        setError(dictionary['max characters 30']);
-      } else {
-        setError(undefined);
-      }
-    } else {
-      setError(dictionary['map name is required']);
-    }
-
-    setName(input);
+    setTouched(true);
+    onChange(e.target.value);
   };
-
-  const notifyChange = useEffectEvent(onChange);
-
-  useEffect(() => {
-    notifyChange(name);
-  }, [name]);
 
   return (
     <TextField
@@ -46,7 +36,7 @@ export default function MapNameForm({ onChange, defaultValue }: Props) {
       error={!!error}
       helperText={error}
       fullWidth
-      value={name}
+      value={value}
       margin="normal"
       variant="outlined"
     />
