@@ -5,8 +5,13 @@ import type { AppMap } from '../../../types/index.ts';
 import type { MapParams } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import usePhotoUploads from '../../hooks/usePhotoUploads.ts';
+import { textProblem } from '../../utils/textProblem.ts';
 import { uploadFailureMessage } from '../../utils/uploadImage.ts';
 import AppDialog from '../common/AppDialog.tsx';
+import {
+  MAP_DESCRIPTION_MAX_LENGTH,
+  MAP_NAME_MAX_LENGTH
+} from './constants.ts';
 import MapDescriptionForm from './MapDescriptionForm.tsx';
 import MapNameForm from './MapNameForm.tsx';
 import MapOptions from './MapOptions.tsx';
@@ -65,7 +70,11 @@ export default function MapFormDialog({
     }
   }
 
-  const disabled = !(name && description && position) || isUploading;
+  const disabled =
+    textProblem(name, MAP_NAME_MAX_LENGTH) !== null ||
+    textProblem(description, MAP_DESCRIPTION_MAX_LENGTH) !== null ||
+    !position ||
+    isUploading;
 
   const previewItem = items[0];
   const newThumbnailUrl =
