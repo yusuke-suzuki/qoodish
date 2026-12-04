@@ -1,12 +1,16 @@
+import { AddPhotoAlternate, Edit } from '@mui/icons-material';
 import {
   Box,
+  ButtonBase,
   CardMedia,
+  Chip,
   CircularProgress,
-  Skeleton,
   Typography
 } from '@mui/material';
+import { enqueueSnackbar } from 'notistack';
+import { type ChangeEvent, useRef } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
-import AddPhotoButton from '../common/AddPhotoButton.tsx';
+import { splitOversizedImages } from '../../utils/uploadImage.ts';
 
 type Props = {
   imageUrl: string | null;
@@ -22,52 +26,115 @@ export default function MapThumbnailField({
   onChange
 }: Props) {
   const dictionary = useDictionary();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const { accepted, oversized } = splitOversizedImages(
+      Array.from(event.target.files ?? [])
+    );
+    event.target.value = '';
+
+    if (oversized.length > 0) {
+      enqueueSnackbar(dictionary['image too large'], { variant: 'error' });
+    }
+
+    if (accepted.length > 0) {
+      onChange(accepted);
+    }
+  };
 
   return (
-    <>
-      <Typography variant="subtitle1" color="text.secondary" gutterBottom>
+    <Box sx={{ mb: 2 }}>
+      <Typography variant="subtitle1" color="text.secondary">
         {dictionary.thumbnail}
       </Typography>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        component="p"
+        gutterBottom
+      >
+        {dictionary['thumbnail hint']}
+      </Typography>
 
-      <Box
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        width="fit-content"
-        position="relative"
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={handleInputChange}
+      />
+
+      <ButtonBase
+        focusRipple
+        onClick={() => inputRef.current?.click()}
+        disabled={disabled || uploading}
+        aria-label={
+          imageUrl
+            ? dictionary['change thumbnail']
+            : dictionary['add thumbnail']
+        }
         sx={{
-          mb: 2
+          position: 'relative',
+          width: '100%',
+          aspectRatio: '16 / 9',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1,
+          overflow: 'hidden',
+          borderRadius: 1,
+          border: imageUrl ? 'none' : '1px dashed',
+          borderColor: 'divider',
+          color: 'text.secondary',
+          transition: (theme) => theme.transitions.create('background-color'),
+          '&:hover': {
+            bgcolor: 'action.hover'
+          }
         }}
       >
         {imageUrl ? (
-          <CardMedia
-            sx={{
-              width: 160,
-              height: 160,
-              opacity: uploading ? 0.4 : 1
-            }}
-            image={imageUrl}
-          />
+          <>
+            <CardMedia
+              component="img"
+              image={imageUrl}
+              alt=""
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                opacity: uploading ? 0.4 : 1
+              }}
+            />
+            {!uploading && (
+              <Chip
+                component="span"
+                icon={<Edit fontSize="small" />}
+                label={dictionary['change thumbnail']}
+                sx={{
+                  position: 'absolute',
+                  bottom: 8,
+                  right: 8,
+                  bgcolor: 'background.paper',
+                  pointerEvents: 'none'
+                }}
+              />
+            )}
+          </>
         ) : (
-          <Skeleton
-            sx={{ width: 160, height: 160 }}
-            variant="rectangular"
-            animation={false}
-          />
+          !uploading && (
+            <>
+              <AddPhotoAlternate fontSize="large" />
+              <Typography variant="body2">
+                {dictionary['add thumbnail']}
+              </Typography>
+            </>
+          )
         )}
 
-        <Box position="absolute">
-          {uploading ? (
-            <CircularProgress />
-          ) : (
-            <AddPhotoButton
-              onChange={onChange}
-              color="inherit"
-              disabled={disabled}
-            />
-          )}
-        </Box>
-      </Box>
-    </>
+        {uploading && <CircularProgress sx={{ position: 'absolute' }} />}
+      </ButtonBase>
+    </Box>
   );
 }
