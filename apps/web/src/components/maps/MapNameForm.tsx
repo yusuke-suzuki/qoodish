@@ -1,8 +1,8 @@
 import { TextField } from '@mui/material';
 import { type ChangeEvent, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
-
-const MAX_LENGTH = 30;
+import { characterCount } from '../../utils/characterCount.ts';
+import { MAP_NAME_MAX_LENGTH } from './constants.ts';
 
 type Props = {
   value: string;
@@ -13,12 +13,13 @@ export default function MapNameForm({ value, onChange }: Props) {
   const dictionary = useDictionary();
 
   const [touched, setTouched] = useState(false);
+  const length = characterCount(value);
 
   const error = !touched
     ? undefined
     : !value
       ? dictionary['map name is required']
-      : value.length > MAX_LENGTH
+      : length > MAP_NAME_MAX_LENGTH
         ? dictionary['max characters 30']
         : undefined;
 
@@ -34,7 +35,7 @@ export default function MapNameForm({ value, onChange }: Props) {
       label={dictionary['map name']}
       onChange={handleNameChange}
       error={!!error}
-      helperText={error}
+      helperText={error ?? `${length} / ${MAP_NAME_MAX_LENGTH}`}
       fullWidth
       value={value}
       margin="normal"
