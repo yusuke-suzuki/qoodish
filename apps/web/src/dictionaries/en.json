@@ -89,6 +89,7 @@
   "thumbnail hint": "Shown in map lists and when the map is shared.",
   "add thumbnail": "Add a thumbnail",
   "change thumbnail": "Change thumbnail",
+  "remove thumbnail": "Remove thumbnail",
   "center of map": "The center of this map",
   "map base": "Base",
   "options": "Options",

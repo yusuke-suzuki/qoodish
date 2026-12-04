@@ -55,6 +55,7 @@ export default function MapFormDialog({
   );
   const { items, isUploading, uploadedImages, upload, reset } =
     usePhotoUploads();
+  const [thumbnailRemoved, setThumbnailRemoved] = useState(false);
 
   const [wasOpen, setWasOpen] = useState(false);
 
@@ -67,6 +68,7 @@ export default function MapFormDialog({
       setIsPrivate(map?.private ?? false);
       setPosition(null);
       reset();
+      setThumbnailRemoved(false);
     }
   }
 
@@ -81,13 +83,15 @@ export default function MapFormDialog({
     previewItem?.status === 'uploading'
       ? previewItem.previewUrl
       : (previewItem?.image.card ?? null);
-  const thumbnailUrl = newThumbnailUrl ?? map?.image?.card ?? null;
+  const thumbnailUrl =
+    newThumbnailUrl ?? (thumbnailRemoved ? null : (map?.image?.card ?? null));
 
   const handleImagesChange = async (files: File[]) => {
     if (files.length < 1) {
       return;
     }
     reset();
+    setThumbnailRemoved(false);
     try {
       await upload([files[0]]);
     } catch (error) {
@@ -95,6 +99,11 @@ export default function MapFormDialog({
         variant: 'error'
       });
     }
+  };
+
+  const handleThumbnailRemove = () => {
+    reset();
+    setThumbnailRemoved(true);
   };
 
   const [isPending, startTransition] = useTransition();
@@ -118,7 +127,9 @@ export default function MapFormDialog({
           image_ids:
             uploadedImages.length > 0
               ? uploadedImages.map((image) => image.id)
-              : undefined
+              : thumbnailRemoved
+                ? []
+                : undefined
         });
 
         if (result.success) {
@@ -166,6 +177,7 @@ export default function MapFormDialog({
         uploading={isUploading}
         disabled={isPending}
         onChange={handleImagesChange}
+        onRemove={handleThumbnailRemove}
       />
 
       <MapNameForm value={name} onChange={setName} />
