@@ -34,8 +34,6 @@ type Props = {
   onSaved: (map: AppMap | null) => void;
 };
 
-const NEW_MAP_CENTER = { lat: 0, lng: 0 };
-
 export default function MapFormDialog({
   open,
   onClose,
@@ -162,9 +160,7 @@ export default function MapFormDialog({
     });
   };
 
-  const defaultCenter = map
-    ? { lat: map.latitude, lng: map.longitude }
-    : NEW_MAP_CENTER;
+  const defaultCenter = map ? { lat: map.latitude, lng: map.longitude } : null;
 
   return (
     <AppDialog
