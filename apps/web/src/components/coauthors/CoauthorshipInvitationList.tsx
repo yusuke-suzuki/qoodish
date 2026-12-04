@@ -1,14 +1,7 @@
 'use client';
 
 import { MailOutline } from '@mui/icons-material';
-import {
-  Avatar,
-  Button,
-  Card,
-  CardActions,
-  CardHeader,
-  Stack
-} from '@mui/material';
+import { Button, Card, CardActions, CardHeader, Stack } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
@@ -18,6 +11,7 @@ import {
   declineCoauthorshipInvitation
 } from '../../actions/coauthors.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import MapAvatar from '../common/MapAvatar.tsx';
 import NoContents from '../common/NoContents.tsx';
 
 type Props = {
@@ -91,7 +85,7 @@ function CoauthorshipInvitationList({ invitations }: Props) {
           <Card key={invitation.id} variant="outlined">
             <CardHeader
               avatar={
-                <Avatar
+                <MapAvatar
                   variant="rounded"
                   src={invitation.map.image?.avatar}
                   alt={invitation.map.name}

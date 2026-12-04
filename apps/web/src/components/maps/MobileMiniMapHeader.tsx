@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { AppMap, Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import DrawerPuller from '../common/DrawerPuller.tsx';
+import MapAvatar from '../common/MapAvatar.tsx';
 
 type Props = {
   map: AppMap | null;
@@ -57,7 +58,7 @@ function MobileMiniMapHeader({
               </Avatar>
             </ButtonBase>
           ) : map ? (
-            <Avatar
+            <MapAvatar
               alt={map.name}
               src={map.image?.card}
               variant="rounded"

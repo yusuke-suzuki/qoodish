@@ -1,7 +1,6 @@
 import { ArrowBack, Close, Search, SearchOff } from '@mui/icons-material';
 import {
   AppBar,
-  Avatar,
   Box,
   Dialog,
   DialogContent,
@@ -23,6 +22,7 @@ import { SEARCH_RESULT_GROUPS } from '../../utils/search.ts';
 import AutocompleteListItem from '../common/AutocompleteListItem.tsx';
 import NoContents from '../common/NoContents.tsx';
 import SlideUpTransition from '../common/SlideUpTransition.tsx';
+import SearchResultAvatar from './SearchResultAvatar.tsx';
 
 type Props = {
   open: boolean;
@@ -141,7 +141,9 @@ const SearchDialog = ({ open, onClose }: Props) => {
                 option={{ value: String(result.id), label: result.name }}
                 inputValue={inputValue}
                 secondary={result.detail}
-                avatar={<Avatar alt={result.name} src={result.avatar} />}
+                avatar={
+                  <SearchResultAvatar result={result} alt={result.name} />
+                }
               />
             ))}
           </List>

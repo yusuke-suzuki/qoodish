@@ -3,7 +3,6 @@
 import { Search } from '@mui/icons-material';
 import {
   Autocomplete,
-  Avatar,
   Box,
   InputAdornment,
   TextField,
@@ -15,6 +14,7 @@ import type { SearchResult } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useSiteSearch } from '../../hooks/useSiteSearch.ts';
 import { SEARCH_RESULT_GROUPS } from '../../utils/search.ts';
+import SearchResultAvatar from './SearchResultAvatar.tsx';
 
 function TopBarSearch() {
   const dictionary = useDictionary();
@@ -68,7 +68,11 @@ function TopBarSearch() {
       }}
       renderOption={({ key, ...props }, option) => (
         <Box key={key} component="li" {...props} sx={{ gap: 1.5 }}>
-          <Avatar alt="" src={option.avatar} sx={{ width: 32, height: 32 }} />
+          <SearchResultAvatar
+            result={option}
+            alt=""
+            sx={{ width: 32, height: 32 }}
+          />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" noWrap>
               {option.name}

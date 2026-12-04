@@ -2,7 +2,6 @@
 
 import { Drafts } from '@mui/icons-material';
 import {
-  Avatar,
   List,
   ListItemAvatar,
   ListItemButton,
@@ -13,6 +12,7 @@ import type { CoauthorshipInvitation } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import Link from '../common/Link.tsx';
+import MapAvatar from '../common/MapAvatar.tsx';
 import NoContents from '../common/NoContents.tsx';
 
 type Props = {
@@ -42,7 +42,7 @@ function AcceptedInvitationList({ invitations }: Props) {
             href={localePath(`/maps/${invitation.map.id}`)}
           >
             <ListItemAvatar>
-              <Avatar
+              <MapAvatar
                 variant="rounded"
                 src={invitation.map.image?.avatar}
                 alt={invitation.map.name}

@@ -1,6 +1,5 @@
 import { Grade } from '@mui/icons-material';
 import {
-  Avatar,
   List,
   ListItemAvatar,
   ListItemButton,
@@ -13,6 +12,7 @@ import type { AppMap } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import Link from '../common/Link.tsx';
+import MapAvatar from '../common/MapAvatar.tsx';
 import SkeletonTrendingList from './SkeletonTrendingList.tsx';
 
 type Props = {
@@ -47,7 +47,7 @@ const TrendingMaps = ({ maps }: Props) => {
           href={localePath(`/maps/${map.id}`)}
         >
           <ListItemAvatar>
-            <Avatar
+            <MapAvatar
               src={map.image?.avatar}
               alt={map.name}
               slotProps={{
