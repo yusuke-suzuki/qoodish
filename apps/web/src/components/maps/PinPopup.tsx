@@ -79,7 +79,14 @@ function PinPopup({
         onClose={onClose}
       >
         {(closeButton) => (
-          <Box sx={{ width: 360, maxHeight: '60dvh', overflowY: 'auto' }}>
+          <Box
+            sx={{
+              width: 360,
+              maxHeight: '60dvh',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
             <PinCardHeader
               pin={pin}
               hideMapLink
@@ -100,31 +107,41 @@ function PinPopup({
                 </Box>
               }
             />
-            {pin && <PinImageCarousel key={pin.id} pin={pin} />}
-            <CardContent
-              sx={{ pt: (pin?.images.length ?? 0) > 0 ? 2 : 0, pb: 0 }}
-            >
-              <Typography variant="h6" gutterBottom>
-                {pin?.name}
-              </Typography>
-              <Typography
-                variant="body2"
-                component="p"
-                sx={{ whiteSpace: 'pre-wrap' }}
+            {/* Only the details scroll, so the close button and the actions
+                stay in view however long the comment is. */}
+            <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+              {pin && <PinImageCarousel key={pin.id} pin={pin} />}
+              <CardContent
+                sx={{ pt: (pin?.images.length ?? 0) > 0 ? 2 : 0, pb: 2 }}
               >
-                {pin?.comment}
-              </Typography>
-              {pin && (
-                <PinTags
-                  key={pin.id}
-                  pin={pin}
-                  map={map}
-                  pinProperties={pinProperties}
-                  onSaved={onSaved}
-                />
-              )}
-            </CardContent>
-            <CardActions>
+                <Typography variant="h6" gutterBottom>
+                  {pin?.name}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  component="p"
+                  sx={{ whiteSpace: 'pre-wrap' }}
+                >
+                  {pin?.comment}
+                </Typography>
+                {pin && (
+                  <PinTags
+                    key={pin.id}
+                    pin={pin}
+                    map={map}
+                    pinProperties={pinProperties}
+                    onSaved={onSaved}
+                  />
+                )}
+              </CardContent>
+            </Box>
+            <CardActions
+              sx={{
+                flexShrink: 0,
+                borderTop: '1px solid',
+                borderColor: 'divider'
+              }}
+            >
               {pin && <LikePinButton pin={pin} onSaved={onSaved} />}
 
               <IconButton
