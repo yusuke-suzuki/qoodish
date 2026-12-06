@@ -31,11 +31,7 @@ async function reactablePin(db: Database, viewer: Viewer, pinId: number) {
 
   return {
     pin,
-    post: { type: 'Post', id: postId, userId: pin.userId },
-    targets: [
-      { type: 'Pin', id: pin.id },
-      { type: 'Post', id: postId }
-    ]
+    post: { type: 'Post', id: postId, userId: pin.userId }
   } as const;
 }
 
@@ -44,9 +40,10 @@ async function pinComment(
   viewer: Viewer,
   params: { pinId: number; commentId: number }
 ) {
-  const { pin, targets } = await reactablePin(db, viewer, params.pinId);
+  const { pin, post } = await reactablePin(db, viewer, params.pinId);
   const comment = await interactableComment(db, viewer, {
-    commentables: targets,
+    type: post.type,
+    commentableId: post.id,
     commentId: params.commentId
   });
 
@@ -84,9 +81,7 @@ app.post('/:pinId/like', pinParams, async (c) => {
     c.req.valid('param').pinId
   );
 
-  await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, post, [
-    { type: 'Pin', id: pin.id }
-  ]);
+  await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, post);
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
@@ -94,13 +89,13 @@ app.post('/:pinId/like', pinParams, async (c) => {
 app.delete('/:pinId/like', pinParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, targets } = await reactablePin(
+  const { pin, post } = await reactablePin(
     db,
     viewer,
     c.req.valid('param').pinId
   );
 
-  await unlike(db, viewer.id, ...targets);
+  await unlike(db, viewer.id, post);
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
@@ -132,13 +127,14 @@ app.on(
     const db = c.get('db');
     const viewer = c.get('viewer');
     const params = c.req.valid('param');
-    const { pin, targets } = await reactablePin(db, viewer, params.pinId);
+    const { pin, post } = await reactablePin(db, viewer, params.pinId);
 
     await reviseComment(
       db,
       () =>
         ownComment(db, viewer.id, {
-          commentables: targets,
+          type: post.type,
+          commentableId: post.id,
           commentId: params.id
         }),
       { editorId: viewer.id, body: c.req.valid('json').comment }
@@ -152,13 +148,14 @@ app.delete('/:pinId/comments/:id', ownCommentParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const params = c.req.valid('param');
-  const { pin, targets } = await reactablePin(db, viewer, params.pinId);
+  const { pin, post } = await reactablePin(db, viewer, params.pinId);
 
   await discardComment(
     db,
     () =>
       ownComment(db, viewer.id, {
-        commentables: targets,
+        type: post.type,
+        commentableId: post.id,
         commentId: params.id
       }),
     viewer.id

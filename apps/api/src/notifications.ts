@@ -39,7 +39,6 @@ import {
   mapRevisionImages,
   maps,
   notifications,
-  pinRevisionImages,
   pins,
   postRevisionImages,
   posts,
@@ -110,7 +109,6 @@ function displayable(db: Database): SQL | undefined {
     );
 
   return or(
-    notifiableIn('Pin', presentPins),
     notifiableIn('Post', presentPosts),
     notifiableIn('Map', present(maps)),
     notifiableIn('Chapter', presentChapters),
@@ -123,7 +121,6 @@ function displayable(db: Database): SQL | undefined {
           and(
             ne(comments.status, 'deleted'),
             or(
-              commentOn('Pin', presentPins),
               commentOn('Post', presentPosts),
               commentOn('Chapter', presentChapters)
             )
@@ -404,22 +401,6 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
   return [
     db
       .select({
-        id: pins.id,
-        status: pins.status,
-        imageUrl: firstImageUrl(
-          db
-            .select({ url: images.url })
-            .from(pinRevisionImages)
-            .innerJoin(images, eq(images.id, pinRevisionImages.imageId))
-            .where(eq(pinRevisionImages.pinRevisionId, pins.currentRevisionId))
-            .orderBy(asc(images.id))
-            .limit(1)
-        )
-      })
-      .from(pins)
-      .where(or(inIds(pins.id, idsOf('Pin')), commentable('Pin', pins.id))),
-    db
-      .select({
         id: posts.id,
         pinId: posts.pinId,
         status: posts.status,
@@ -502,7 +483,6 @@ type CommentRef = {
 };
 
 type NotifiableRows = readonly [
-  ContentRow[],
   (ContentRow & { pinId: number })[],
   ContentRow[],
   ContentRow[],
@@ -518,7 +498,6 @@ type Shown = {
 type Content = Notifiable & { shownAs: NotifiableLink };
 
 function notifiableResolver([
-  pinRows,
   postRows,
   mapRows,
   chapterRows,
@@ -531,7 +510,6 @@ function notifiableResolver([
       { ...row, shownAs: { type, id: row.id } }
     ];
   const contents = new Map<string, Content>([
-    ...pinRows.map(shownAsItself('Pin')),
     ...postRows.map((row): [string, Content] => [
       `Post:${row.id}`,
       { ...row, shownAs: { type: 'Pin', id: row.pinId } }
@@ -642,12 +620,6 @@ export async function readNotification(
     throw new ApiError('NotFound');
   }
 
-  const groups = [
-    { type: notifiableType, id: notifiableId },
-    ...(notifiableType === 'Post'
-      ? [{ type: 'Pin', id: rendered.notifiable.id }]
-      : [])
-  ];
   const updated = await db
     .update(notifications)
     .set({ read: true, updatedAt: currentTimestamp() })
@@ -656,14 +628,8 @@ export async function readNotification(
         eq(notifications.recipientType, 'User'),
         eq(notifications.recipientId, viewer.id),
         eq(notifications.key, rendered.key),
-        or(
-          ...groups.map(({ type, id }) =>
-            and(
-              eq(notifications.notifiableType, type),
-              eq(notifications.notifiableId, id)
-            )
-          )
-        ),
+        eq(notifications.notifiableType, notifiableType),
+        eq(notifications.notifiableId, notifiableId),
         lte(notifications.id, notification.id),
         or(eq(notifications.read, false), isNull(notifications.read))
       )

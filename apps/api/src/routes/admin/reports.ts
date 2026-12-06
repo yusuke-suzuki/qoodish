@@ -101,18 +101,10 @@ async function commentTarget(
   const [comment] = await db
     .select({
       currentRevisionId: comments.currentRevisionId,
-      pinId: pins.id,
-      postPinId: posts.pinId,
+      pinId: posts.pinId,
       chapterId: chapters.id
     })
     .from(comments)
-    .leftJoin(
-      pins,
-      and(
-        eq(comments.commentableType, 'Pin'),
-        eq(pins.id, comments.commentableId)
-      )
-    )
     .leftJoin(
       posts,
       and(
@@ -133,10 +125,9 @@ async function commentTarget(
     return undefined;
   }
 
-  const pinId = comment.pinId ?? comment.postPinId;
   const parent: ModeratableParent | null =
-    pinId !== null
-      ? { type: 'Pin', id: pinId }
+    comment.pinId !== null
+      ? { type: 'Pin', id: comment.pinId }
       : comment.chapterId !== null
         ? { type: 'Chapter', id: comment.chapterId }
         : null;

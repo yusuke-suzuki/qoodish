@@ -43,6 +43,7 @@ import {
   accountOf,
   chapterRevisionsOf,
   checkinImageIdsOf,
+  pinPostOf,
   pinRevisionsOf,
   postsOf
 } from '../test/records.ts';
@@ -1971,8 +1972,8 @@ describe('DELETE /me/account', () => {
     await db()
       .insert(comments)
       .values({
-        commentableType: 'Pin',
-        commentableId: ids.latte,
+        commentableType: 'Post',
+        commentableId: await pinPostOf(ids.latte),
         userId: ids.alice,
         body: 'Nice',
         ...stamp
@@ -1984,15 +1985,6 @@ describe('DELETE /me/account', () => {
         commentableId: ids.shoyuPost,
         userId: ids.bob,
         body: 'On the post',
-        ...stamp
-      });
-    await db()
-      .insert(votes)
-      .values({
-        votableType: 'Post',
-        votableId: ids.shoyuPost,
-        voterType: 'User',
-        voterId: ids.bob,
         ...stamp
       });
     await db()
@@ -2197,7 +2189,6 @@ describe('DELETE /me/account', () => {
         .from(journalBookmarks)
         .where(eq(journalBookmarks.journalId, 1)),
       db().select().from(votes).where(eq(votes.voterId, ids.alice)),
-      db().select().from(votes).where(eq(votes.votableId, ids.shoyu)),
       db()
         .select()
         .from(votes)

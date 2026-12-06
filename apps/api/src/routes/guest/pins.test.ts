@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { eq } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../../db/client.ts';
 import { votes } from '../../db/schema.ts';
@@ -80,20 +80,22 @@ describe('GET /guest/pins', () => {
     ]);
   });
 
-  it('counts the likes on a pin and on its post once per user', async () => {
+  it('ranks pins by the likes on their posts', async () => {
     const db = database(env.DB);
     const lattePost = await pinPostOf(ids.latte);
-
-    await db.insert(votes).values(
-      [ids.alice, ids.bob, ids.carol].map((voterId) => ({
-        votableType: 'Post',
-        votableId: lattePost,
-        voterType: 'User',
-        voterId,
-        createdAt: at(30),
-        updatedAt: at(30)
-      }))
-    );
+    const added = await db
+      .insert(votes)
+      .values(
+        [ids.bob, ids.carol].map((voterId) => ({
+          votableType: 'Post',
+          votableId: lattePost,
+          voterType: 'User',
+          voterId,
+          createdAt: at(30),
+          updatedAt: at(30)
+        }))
+      )
+      .returning({ id: votes.id });
 
     try {
       const { body } = await get('/guest/pins?popular=true');
@@ -110,7 +112,12 @@ describe('GET /guest/pins', () => {
         { id: ids.shoyu, likes_count: 2 }
       ]);
     } finally {
-      await db.delete(votes).where(eq(votes.votableType, 'Post'));
+      await db.delete(votes).where(
+        inArray(
+          votes.id,
+          added.map(({ id }) => id)
+        )
+      );
     }
   });
 

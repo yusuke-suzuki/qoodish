@@ -103,10 +103,6 @@ function accountDeletion(
       or(
         eq(comments.userId, userId),
         and(
-          eq(comments.commentableType, 'Pin'),
-          inArray(comments.commentableId, removedPins)
-        ),
-        and(
           eq(comments.commentableType, 'Post'),
           inArray(comments.commentableId, removedPosts)
         ),
@@ -140,8 +136,6 @@ function accountDeletion(
     notificationsOnDeletion(db, 'Comment', removedComments),
     commentsDeletion(db, removedComments),
     ...pinRevisionsDeletion(db, removedPins),
-    votesOnDeletion(db, 'Pin', removedPins),
-    notificationsOnDeletion(db, 'Pin', removedPins),
     ...detachJourneysFromPins(db, removedPins),
     votesOnDeletion(db, 'Post', removedPosts),
     notificationsOnDeletion(db, 'Post', removedPosts),

@@ -2,14 +2,13 @@ import { env } from 'cloudflare:test';
 import { eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../db/client.ts';
-import { blocks, comments, notifications, votes } from '../db/schema.ts';
+import { blocks, comments, notifications } from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
 import {
   commentNotifications,
   commentRevisionsOf,
   likedNotifications,
-  likesBy,
-  pinPostOf
+  likesBy
 } from '../test/records.ts';
 import { seedDave, seedRelations } from '../test/relations.ts';
 import { alice, bob } from '../test/serialized.ts';
@@ -95,9 +94,7 @@ describe('POST/DELETE /pins/:pinId/like', () => {
     expect(missing.status).toBe(404);
     expect(liked.body).toMatchObject({ liked: true, likes_count: 2 });
     expect(again.body).toMatchObject({ liked: true, likes_count: 2 });
-    expect(await likesBy(ids.bob, 'Pin', ids.shoyu)).toEqual([]);
     expect(await likesBy(ids.bob, 'Post', ids.shoyuPost)).toHaveLength(1);
-    expect(await likedNotifications('Pin', ids.shoyu)).toEqual([]);
     expect(await likedNotifications('Post', ids.shoyuPost)).toEqual([
       { notifierId: ids.bob, recipientId: ids.alice }
     ]);
@@ -108,40 +105,6 @@ describe('POST/DELETE /pins/:pinId/like', () => {
 
     expect(body).toMatchObject({ liked: true, likes_count: 3 });
     expect(await likedNotifications('Post', ids.shoyuPost)).toHaveLength(1);
-  });
-
-  it('keeps a like made on the pin before its post took likes', async () => {
-    const path = `/pins/${ids.latte}/like`;
-    const lattePost = await pinPostOf(ids.latte);
-    const before = await get(`/pins/${ids.latte}`, 'alice');
-
-    await send('POST', path, 'alice');
-
-    expect(before.body).toMatchObject({ liked: true, likes_count: 1 });
-    expect(await likesBy(ids.alice, 'Post', lattePost)).toEqual([]);
-    expect(await likedNotifications('Post', lattePost)).toEqual([]);
-
-    await db()
-      .insert(votes)
-      .values({
-        votableType: 'Post',
-        votableId: lattePost,
-        voterType: 'User',
-        voterId: ids.alice,
-        createdAt: at(30),
-        updatedAt: at(30)
-      });
-
-    expect((await get(`/pins/${ids.latte}`, 'alice')).body).toMatchObject({
-      liked: true,
-      likes_count: 1
-    });
-
-    const unliked = await send('DELETE', path, 'alice');
-
-    expect(unliked.body).toMatchObject({ liked: false, likes_count: 0 });
-    expect(await likesBy(ids.alice, 'Pin', ids.latte)).toEqual([]);
-    expect(await likesBy(ids.alice, 'Post', lattePost)).toEqual([]);
   });
 
   it('answers 404 on a pin the user cannot see', async () => {

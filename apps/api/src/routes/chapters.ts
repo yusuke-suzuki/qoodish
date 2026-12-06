@@ -133,7 +133,8 @@ async function ownChapterComment(
     chapterId: chapter.id,
     read: () =>
       ownComment(db, viewer.id, {
-        commentables: [{ type: 'Chapter', id: chapter.id }],
+        type: 'Chapter',
+        commentableId: chapter.id,
         commentId: params.id
       })
   };
@@ -150,7 +151,8 @@ async function chapterComment(
     params.chapterId
   );
   const comment = await interactableComment(db, viewer, {
-    commentables: [{ type: 'Chapter', id: chapter.id }],
+    type: 'Chapter',
+    commentableId: chapter.id,
     commentId: params.commentId
   });
 

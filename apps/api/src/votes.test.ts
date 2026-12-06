@@ -3,7 +3,11 @@ import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { database } from './db/client.ts';
 import { blocks, notifications, votes } from './db/schema.ts';
-import { chapterVotesBy, likedNotifications } from './test/records.ts';
+import {
+  chapterVotesBy,
+  likedNotifications,
+  pinPostOf
+} from './test/records.ts';
 import { at, ids, seedWorld } from './test/world.ts';
 import { like } from './votes.ts';
 
@@ -61,8 +65,8 @@ describe('like', () => {
 
     await likeCafeStory();
     await like(db(), env.WEB_PUSH_QUEUE, ids.bob, {
-      type: 'Pin',
-      id: ids.latte,
+      type: 'Post',
+      id: await pinPostOf(ids.latte),
       userId: ids.bob
     });
 
@@ -93,8 +97,8 @@ describe('like', () => {
       .from(votes)
       .where(
         and(
-          eq(votes.votableType, 'Pin'),
-          eq(votes.votableId, ids.shoyu),
+          eq(votes.votableType, 'Post'),
+          eq(votes.votableId, ids.shoyuPost),
           eq(votes.voterId, ids.carol)
         )
       );
@@ -102,8 +106,8 @@ describe('like', () => {
     expect(standing).toHaveLength(1);
     await expect(
       like(db(), env.WEB_PUSH_QUEUE, ids.carol, {
-        type: 'Pin',
-        id: ids.shoyu,
+        type: 'Post',
+        id: ids.shoyuPost,
         userId: ids.alice
       })
     ).rejects.toMatchObject({ status: 422 });
