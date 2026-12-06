@@ -23,8 +23,10 @@ import {
   milestones,
   moderationDecisions,
   notifications,
+  pinRevisionImages,
   pinRevisions,
   pins,
+  posts,
   reports,
   userPreferences,
   userRevisions,
@@ -38,7 +40,8 @@ import {
   accountOf,
   chapterRevisionsOf,
   checkinImageIdsOf,
-  pinRevisionsOf
+  pinRevisionsOf,
+  postsOf
 } from '../test/records.ts';
 import { alice, bob, notFound, variants } from '../test/serialized.ts';
 import {
@@ -759,6 +762,142 @@ describe('PUT /me/pins/:id', () => {
       imageIds: [ids.shoyuImage, ids.shoyuSecondImage],
       propertyOptionIds: [ids.salty, ids.sweet]
     });
+    expect((await postsOf(ids.shoyu))[0]?.revisions).toHaveLength(1);
+  });
+
+  it("revises the author's post when the words or the images change", async () => {
+    await send('PATCH', `/me/pins/${ids.shoyu}`, 'alice', {
+      comment: 'Richer broth'
+    });
+    await send('PATCH', `/me/pins/${ids.shoyu}`, 'alice', {
+      image_ids: [ids.shoyuImage]
+    });
+    await send('PATCH', `/me/pins/${ids.shoyu}`, 'alice', {
+      image_ids: [ids.shoyuImage, ids.shoyuSecondImage]
+    });
+
+    const [post, ...others] = await postsOf(ids.shoyu);
+
+    expect(others).toEqual([]);
+    expect(post).toMatchObject({
+      id: ids.shoyuPost,
+      userId: ids.alice,
+      body: 'Richer broth',
+      status: 'published',
+      currentRevisionId: post?.revisions.at(-1)?.id
+    });
+    expect(
+      post?.revisions.map(({ userId, body, imageIds }) => ({
+        userId,
+        body,
+        imageIds
+      }))
+    ).toEqual([
+      {
+        userId: ids.alice,
+        body: 'Notes on Shoyu Ramen',
+        imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
+      },
+      {
+        userId: ids.alice,
+        body: 'Richer broth',
+        imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
+      },
+      { userId: ids.alice, body: 'Richer broth', imageIds: [ids.shoyuImage] },
+      {
+        userId: ids.alice,
+        body: 'Richer broth',
+        imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
+      }
+    ]);
+  });
+
+  it('records the post of a pin that has none yet once its words change, with every earlier version', async () => {
+    const first = await db()
+      .insert(pinRevisions)
+      .values({
+        pinId: ids.latte,
+        userId: ids.bob,
+        name: 'Matcha Latte',
+        comment: 'First sip',
+        latitude: 35.7,
+        longitude: 139.7,
+        createdAt: at(24),
+        updatedAt: at(24)
+      })
+      .returning({ id: pinRevisions.id })
+      .get();
+
+    await db()
+      .insert(pinRevisionImages)
+      .values({
+        pinRevisionId: first.id,
+        imageId: ids.ramenImage,
+        createdAt: at(24),
+        updatedAt: at(24)
+      });
+    await db()
+      .update(pins)
+      .set({ comment: 'First sip', currentRevisionId: first.id })
+      .where(eq(pins.id, ids.latte));
+    await send('PATCH', `/me/pins/${ids.latte}`, 'bob', { name: 'Hojicha' });
+
+    expect(await postsOf(ids.latte)).toEqual([]);
+
+    await send('PATCH', `/me/pins/${ids.latte}`, 'bob', {
+      comment: 'Roasted'
+    });
+
+    const [post, ...others] = await postsOf(ids.latte);
+
+    expect(others).toEqual([]);
+    expect(post).toMatchObject({
+      userId: ids.bob,
+      body: 'Roasted',
+      status: 'published',
+      createdAt: at(24),
+      currentRevisionId: post?.revisions.at(-1)?.id
+    });
+    expect(
+      post?.revisions.map(({ userId, body, imageIds, createdAt }) => ({
+        userId,
+        body,
+        imageIds,
+        createdAt
+      }))
+    ).toEqual([
+      {
+        userId: ids.bob,
+        body: 'First sip',
+        imageIds: [ids.ramenImage],
+        createdAt: at(24)
+      },
+      {
+        userId: ids.bob,
+        body: 'First sip',
+        imageIds: [ids.ramenImage],
+        createdAt: expect.any(String)
+      },
+      {
+        userId: ids.bob,
+        body: 'Roasted',
+        imageIds: [ids.ramenImage],
+        createdAt: expect.any(String)
+      }
+    ]);
+  });
+
+  it('keeps the words of a pin without revisions as the first version of its post', async () => {
+    await send('PATCH', `/me/pins/${ids.feedPins + 1}`, 'bob', {
+      comment: 'Updated'
+    });
+
+    const [post] = await postsOf(ids.feedPins + 1);
+
+    expect(post?.revisions).toMatchObject([
+      { userId: ids.bob, body: 'Notes on Feed 1', imageIds: [] },
+      { userId: ids.bob, body: 'Updated', imageIds: [] }
+    ]);
   });
 
   it('appends nothing when the pin stays the same', async () => {
@@ -857,6 +996,15 @@ describe('DELETE /me/pins/:id', () => {
 
     expect(pin?.status).toBe('deleted');
     expect((await pinRevisionsOf(ids.shoyu)).at(-1)).toMatchObject({
+      status: 'deleted',
+      userId: ids.alice,
+      imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
+    });
+    const [post] = await postsOf(ids.shoyu);
+
+    expect(post?.status).toBe('deleted');
+    expect(post?.revisions.at(-1)).toMatchObject({
+      id: post?.currentRevisionId,
       status: 'deleted',
       userId: ids.alice,
       imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
@@ -1849,6 +1997,9 @@ describe('DELETE /me/account', () => {
         ...stamp
       });
     await db()
+      .insert(posts)
+      .values({ pinId: bobPin.id, userId: ids.bob, body: 'By Bob', ...stamp });
+    await db()
       .insert(mapRevisions)
       .values({
         mapId: ids.cafe,
@@ -2028,6 +2179,8 @@ describe('DELETE /me/account', () => {
 
     const owned = await db().batch([
       db().select().from(pins).where(eq(pins.userId, ids.alice)),
+      db().select().from(posts).where(eq(posts.userId, ids.alice)),
+      db().select().from(posts).where(eq(posts.pinId, fixture.bobPinOnRamen)),
       db().select().from(chapters).where(eq(chapters.userId, ids.alice)),
       db().select().from(comments).where(eq(comments.userId, ids.alice)),
       db().select().from(journeys).where(eq(journeys.userId, ids.alice)),
