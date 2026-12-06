@@ -3,17 +3,7 @@ import type {
   ReportCategory,
   ReportReceipt
 } from '@qoodish/api-contract';
-import {
-  and,
-  asc,
-  eq,
-  gte,
-  ne,
-  notExists,
-  or,
-  type SQL,
-  sql
-} from 'drizzle-orm';
+import { and, asc, eq, gte, ne, notExists, type SQL, sql } from 'drizzle-orm';
 import { commentsOn } from './comments.ts';
 import {
   currentTimestamp,
@@ -137,10 +127,7 @@ function reportableComment(db: Database, viewer: Viewer) {
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
-    or(
-      commentsOn('Pin', referenceablePins),
-      commentsOn('Post', pinAuthorPostIds(db, referenceablePins))
-    )
+    commentsOn('Post', pinAuthorPostIds(db, referenceablePins))
   );
 }
 

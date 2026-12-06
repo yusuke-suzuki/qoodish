@@ -8,11 +8,10 @@ import type {
 import {
   and,
   asc,
-  countDistinct,
+  count,
   eq,
   inArray,
   max,
-  or,
   type SQL,
   type SQLWrapper,
   sql
@@ -104,7 +103,7 @@ function pinLikesQuery(
   return db
     .select({
       votableId: sql<number>`${pins.id}`.as('votable_id'),
-      likes: countDistinct(votes.voterId).as('likes'),
+      likes: count().as('likes'),
       liked:
         voterId === undefined
           ? sql<number>`0`.as('liked')
@@ -119,10 +118,7 @@ function pinLikesQuery(
     )
     .innerJoin(
       votes,
-      or(
-        and(eq(votes.votableType, 'Pin'), eq(votes.votableId, pins.id)),
-        and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
-      )
+      and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
     )
     .where(inIds(pins.id, pinIds))
     .groupBy(pins.id);
@@ -175,10 +171,7 @@ export async function loadPins(
     pinLikesQuery(db, pinIds, options.viewerId),
     commentsQuery(
       db,
-      or(
-        commentsOn('Pin', idList(pinIds)),
-        commentsOn('Post', pinAuthorPostIds(db, idList(pinIds)))
-      ),
+      commentsOn('Post', pinAuthorPostIds(db, idList(pinIds))),
       options
     ),
     pinAuthorPostsQuery(db, pinIds)
@@ -196,9 +189,7 @@ export async function loadPins(
   const likesOf = likesByVotable(likes);
   const pinOfPost = new Map(authorPosts.map((post) => [post.id, post.pinId]));
   const commentsByPin = Map.groupBy(comments, (row) =>
-    row.commentableType === 'Post'
-      ? pinOfPost.get(row.commentableId)
-      : row.commentableId
+    pinOfPost.get(row.commentableId)
   );
 
   return rows.flatMap((row) => {

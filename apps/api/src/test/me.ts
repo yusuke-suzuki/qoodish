@@ -15,6 +15,7 @@ import {
   userPreferences,
   users
 } from '../db/schema.ts';
+import { pinAuthorPostOf } from '../posts.ts';
 import { at, IMAGE_BASE, ids } from './world.ts';
 
 const ENCODED_PATH =
@@ -163,16 +164,18 @@ export async function seedMe(binding: D1Database): Promise<void> {
     createdAt: at(10, id),
     updatedAt: at(10, id)
   });
+  const deletedPinPost = await pinAuthorPostOf(db, ids.deletedPin);
+
   for (const row of [
-    notification(1, 'liked', 'Pin', ids.shoyu, ids.bob),
-    notification(2, 'liked', 'Pin', ids.shoyu, ids.carol),
-    notification(3, 'liked', 'Pin', ids.shoyu, ids.bob),
-    notification(4, 'comment', 'Pin', ids.shoyu, ids.bob, true),
+    notification(1, 'liked', 'Post', ids.shoyuPost, ids.bob),
+    notification(2, 'liked', 'Post', ids.shoyuPost, ids.carol),
+    notification(3, 'liked', 'Post', ids.shoyuPost, ids.bob),
+    notification(4, 'comment', 'Post', ids.shoyuPost, ids.bob, true),
     notification(5, 'liked', 'Comment', ids.pinComment, ids.carol),
     notification(6, 'published', 'Chapter', ids.draft, ids.carol),
-    notification(7, 'liked', 'Pin', ids.deletedPin, ids.bob),
+    notification(7, 'liked', 'Post', deletedPinPost, ids.bob),
     notification(8, 'followed', 'Map', ids.ramen, ids.bob),
-    notification(9, 'liked', 'Pin', ids.shoyu, dave),
+    notification(9, 'liked', 'Post', ids.shoyuPost, dave),
     notification(10, 'coauthor_invited', 'Map', ids.cafe, ids.bob)
   ]) {
     await db.insert(notifications).values(row);

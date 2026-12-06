@@ -7,7 +7,6 @@ import {
   inArray,
   max,
   ne,
-  or,
   type SQL,
   type SQLWrapper,
   sql
@@ -45,9 +44,7 @@ import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
 const COMMENT_LIMIT = 500;
 
-type CommentableType = 'Pin' | 'Post' | 'Chapter';
-
-type CommentableRef = { type: CommentableType; id: number };
+type CommentableType = 'Post' | 'Chapter';
 
 export type CommentsOptions = {
   visibleOnly: boolean;
@@ -74,7 +71,6 @@ export function commentsQuery(
   return db
     .select({
       id: comments.id,
-      commentableType: comments.commentableType,
       commentableId: comments.commentableId,
       body: comments.body,
       createdAt: comments.createdAt,
@@ -234,21 +230,14 @@ export async function recordComment(
   return comment.id;
 }
 
-function onAny(commentables: readonly CommentableRef[]): SQL | undefined {
-  return or(
-    ...commentables.map(({ type, id }) =>
-      and(eq(comments.commentableType, type), eq(comments.commentableId, id))
-    )
-  );
-}
-
 export async function ownComment(
   db: Database,
   userId: number,
   {
-    commentables,
+    type,
+    commentableId,
     commentId
-  }: { commentables: readonly CommentableRef[]; commentId: number }
+  }: { type: CommentableType; commentableId: number; commentId: number }
 ): Promise<OwnComment> {
   return first(
     await db
@@ -258,7 +247,8 @@ export async function ownComment(
         and(
           eq(comments.userId, userId),
           ne(comments.status, 'deleted'),
-          onAny(commentables),
+          eq(comments.commentableType, type),
+          eq(comments.commentableId, commentableId),
           eq(comments.id, commentId)
         )
       )
@@ -336,9 +326,10 @@ export async function interactableComment(
   db: Database,
   viewer: Viewer,
   {
-    commentables,
+    type,
+    commentableId,
     commentId
-  }: { commentables: readonly CommentableRef[]; commentId: number }
+  }: { type: CommentableType; commentableId: number; commentId: number }
 ): Promise<{ id: number; userId: number }> {
   return first(
     await db
@@ -346,12 +337,11 @@ export async function interactableComment(
       .from(comments)
       .where(
         and(
-          onAny(commentables),
+          eq(comments.commentableType, type),
+          eq(comments.commentableId, commentableId),
           eq(comments.id, commentId),
           ne(comments.status, 'deleted'),
-          commentables.some(({ type }) => type !== 'Chapter')
-            ? visible(comments.id, 'Comment')
-            : undefined,
+          type === 'Post' ? visible(comments.id, 'Comment') : undefined,
           notBlocking(viewer, comments.userId),
           notBlockedBy(viewer, comments.userId)
         )

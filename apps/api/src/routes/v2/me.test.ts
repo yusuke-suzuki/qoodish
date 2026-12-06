@@ -251,7 +251,6 @@ describe('notifications on a post', () => {
     await db
       .insert(notifications)
       .values([
-        notification(200, 'Pin', ids.shoyu, ids.carol),
         notification(201, 'Post', ids.shoyuPost, ids.bob),
         notification(202, 'Comment', postComment?.id ?? 0, ids.carol),
         notification(203, 'Post', deletedPost?.id ?? 0, ids.bob)
@@ -264,7 +263,7 @@ describe('notifications on a post', () => {
         image_url: `${IMAGE_BASE}/shoyu/public`
       };
 
-      expect(body.data.slice(0, 3)).toMatchObject([
+      expect(body.data.slice(0, 2)).toMatchObject([
         {
           id: 202,
           click_action: `/pins/${ids.shoyu}`,
@@ -274,15 +273,14 @@ describe('notifications on a post', () => {
           id: 201,
           click_action: `/pins/${ids.shoyu}`,
           notifiable: { id: ids.shoyu, type: 'pin', ...image }
-        },
-        { id: 200, notifiable: { id: ids.shoyu, type: 'pin' } }
+        }
       ]);
 
       const read = await send('PUT', '/me/notifications/201', 'alice');
       const stored = await db
         .select({ id: notifications.id, read: notifications.read })
         .from(notifications)
-        .where(inArray(notifications.id, [200, 201]))
+        .where(inArray(notifications.id, [1, 2, 3, 201]))
         .orderBy(asc(notifications.id));
 
       expect(read.body).toMatchObject({
@@ -291,11 +289,17 @@ describe('notifications on a post', () => {
         notifiable: { id: ids.shoyu, type: 'pin' }
       });
       expect(stored).toEqual([
-        { id: 200, read: true },
+        { id: 1, read: true },
+        { id: 2, read: true },
+        { id: 3, read: true },
         { id: 201, read: true }
       ]);
     } finally {
       await db.delete(notifications).where(gte(notifications.id, 200));
+      await db
+        .update(notifications)
+        .set({ read: false })
+        .where(inArray(notifications.id, [1, 2, 3, 9]));
       await db.delete(comments).where(eq(comments.body, 'On the post'));
       await db.delete(posts).where(eq(posts.id, deletedPost?.id ?? 0));
     }

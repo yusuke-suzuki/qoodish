@@ -4,7 +4,6 @@ import {
   eq,
   inArray,
   notExists,
-  or,
   type SQLWrapper,
   sql
 } from 'drizzle-orm';
@@ -21,7 +20,7 @@ import { notNotifiedYet, recordNotification } from './notifications.ts';
 import { type ContentType, noBlockBetween } from './visibility.ts';
 import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
-export type VotableType = 'Pin' | 'Post' | 'Chapter' | 'Comment';
+export type VotableType = 'Post' | 'Chapter' | 'Comment';
 
 type VotableRef = { type: VotableType; id: number };
 
@@ -76,37 +75,29 @@ export async function like(
   db: Database,
   webPush: Queue<WebPushMessage>,
   voterId: number,
-  votable: Votable,
-  formerly: readonly VotableRef[] = []
+  votable: Votable
 ): Promise<void> {
   const now = currentTimestamp();
-  const refs = [votable, ...formerly];
-  const unvoted = notExists(
-    db
-      .select({ id: votes.id })
-      .from(votes)
-      .where(or(...refs.map((ref) => ownVote(ref, voterId))))
-  );
   const voter = and(
     eq(users.id, voterId),
     noBlockBetween(db, users.id, votable.userId)
   );
+  const notifiable = { type: votable.type, id: votable.id };
   const [notified, , unblocked] = await db.batch([
     recordNotification(db, {
       key: 'liked',
-      notifiable: { type: votable.type, id: votable.id },
+      notifiable,
       notifierId: voterId,
       recipientId: votable.userId,
       now,
       condition: and(
-        ...refs.map(({ type, id }) =>
-          notNotifiedYet(db, {
-            key: 'liked',
-            notifiable: { type, id },
-            notifierId: voterId
-          })
-        ),
-        unvoted
+        notNotifiedYet(db, { key: 'liked', notifiable, notifierId: voterId }),
+        notExists(
+          db
+            .select({ id: votes.id })
+            .from(votes)
+            .where(ownVote(votable, voterId))
+        )
       )
     }),
     db
@@ -126,7 +117,7 @@ export async function like(
             voterType: selected('User', 'voter_type')
           })
           .from(users)
-          .where(and(voter, unvoted))
+          .where(voter)
       )
       .onConflictDoNothing(),
     db.select({ id: users.id }).from(users).where(voter)
@@ -142,11 +133,11 @@ export async function like(
 export async function unlike(
   db: Database,
   voterId: number,
-  ...votables: [VotableRef, ...VotableRef[]]
+  votable: VotableRef
 ): Promise<void> {
   const removed = await db
     .delete(votes)
-    .where(or(...votables.map((votable) => ownVote(votable, voterId))))
+    .where(ownVote(votable, voterId))
     .returning({ id: votes.id });
 
   if (removed.length === 0) {

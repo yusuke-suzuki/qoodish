@@ -27,6 +27,7 @@ import {
   users,
   votes
 } from '../db/schema.ts';
+import { pinAuthorPostOf } from '../posts.ts';
 
 export const IMAGE_BASE = 'https://imagedelivery.net/mockhash/qoodish';
 
@@ -392,6 +393,8 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     );
   }
 
+  const lattePost = await pinAuthorPostOf(db, ids.latte);
+
   const chapter = (
     id: number,
     userId: number,
@@ -438,7 +441,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
 
   const comment = (
     id: number,
-    type: 'Pin' | 'Chapter',
+    type: 'Post' | 'Chapter',
     commentableId: number,
     userId: number,
     status = 'published'
@@ -456,9 +459,9 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   await db
     .insert(comments)
     .values([
-      comment(ids.pinComment, 'Pin', ids.shoyu, ids.bob),
-      comment(ids.deletedPinComment, 'Pin', ids.shoyu, ids.bob, 'deleted'),
-      comment(ids.removedPinComment, 'Pin', ids.shoyu, ids.carol),
+      comment(ids.pinComment, 'Post', ids.shoyuPost, ids.bob),
+      comment(ids.deletedPinComment, 'Post', ids.shoyuPost, ids.bob, 'deleted'),
+      comment(ids.removedPinComment, 'Post', ids.shoyuPost, ids.carol),
       comment(ids.chapterComment, 'Chapter', ids.noodleStory, ids.bob),
       comment(
         ids.deletedChapterComment,
@@ -482,9 +485,9 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   await db
     .insert(votes)
     .values([
-      vote('Pin', ids.shoyu, ids.bob),
-      vote('Pin', ids.shoyu, ids.carol),
-      vote('Pin', ids.latte, ids.alice),
+      vote('Post', ids.shoyuPost, ids.bob),
+      vote('Post', ids.shoyuPost, ids.carol),
+      vote('Post', lattePost, ids.alice),
       vote('Comment', ids.pinComment, ids.alice),
       vote('Chapter', ids.noodleStory, ids.bob),
       vote('Map', ids.ramen, ids.alice)

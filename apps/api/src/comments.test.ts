@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordComment } from './comments.ts';
 import { database } from './db/client.ts';
 import { blocks, comments, notifications } from './db/schema.ts';
-import { commentNotifications } from './test/records.ts';
+import { commentNotifications, pinPostOf } from './test/records.ts';
 import { at, ids, seedWorld } from './test/world.ts';
 
 beforeAll(async () => {
@@ -25,8 +25,8 @@ describe('recordComment', () => {
     const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
     await recordComment(db(), env.WEB_PUSH_QUEUE, ids.bob, {
-      type: 'Pin',
-      commentable: { id: ids.shoyu, userId: ids.alice },
+      type: 'Post',
+      commentable: { id: ids.shoyuPost, userId: ids.alice },
       body: 'Slurp'
     });
 
@@ -36,8 +36,8 @@ describe('recordComment', () => {
       .where(
         and(
           eq(notifications.key, 'comment'),
-          eq(notifications.notifiableType, 'Pin'),
-          eq(notifications.notifiableId, ids.shoyu),
+          eq(notifications.notifiableType, 'Post'),
+          eq(notifications.notifiableId, ids.shoyuPost),
           eq(notifications.notifierId, ids.bob)
         )
       );
@@ -55,19 +55,20 @@ describe('recordComment', () => {
       })
       .from(comments)
       .where(eq(comments.userId, ids.carol));
+    const lattePost = await pinPostOf(ids.latte);
     const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
     await expect(
       recordComment(db(), env.WEB_PUSH_QUEUE, ids.carol, {
-        type: 'Pin',
-        commentable: { id: ids.latte, userId: ids.bob },
+        type: 'Post',
+        commentable: { id: lattePost, userId: ids.bob },
         body: 'Sneaky'
       })
     ).rejects.toMatchObject({ status: 422 });
     expect(
       await db().select().from(comments).where(eq(comments.body, 'Sneaky'))
     ).toEqual([]);
-    expect(await commentNotifications('Pin', ids.latte)).toEqual([]);
+    expect(await commentNotifications('Post', lattePost)).toEqual([]);
     expect(sendBatch).not.toHaveBeenCalled();
     expect(
       await db()

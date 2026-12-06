@@ -1,13 +1,5 @@
 import type { GuestPin } from '@qoodish/api-contract';
-import {
-  and,
-  asc,
-  countDistinct,
-  desc,
-  eq,
-  getTableColumns,
-  or
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
@@ -89,14 +81,11 @@ app.get('/', listingQuery, async (c) => {
           )
           .innerJoin(
             votes,
-            or(
-              and(eq(votes.votableType, 'Pin'), eq(votes.votableId, pins.id)),
-              and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
-            )
+            and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
           )
           .where(publicPin())
           .groupBy(pins.id)
-          .orderBy(desc(countDistinct(votes.voterId)), asc(pins.id))
+          .orderBy(desc(count(votes.id)), asc(pins.id))
           .limit(POPULAR_PINS_LIMIT)
       )
     );
