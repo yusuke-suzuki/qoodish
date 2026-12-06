@@ -84,7 +84,7 @@ erDiagram
   pin_property_options ||..o{ pin_revision_property_options : "pin_property_option_id"
   pin_revisions ||..o{ pin_revision_property_options : "pin_revision_id"
   pins ||..o{ pin_revisions : "pin_id"
-  users ||..o{ pin_revisions : "user_id"
+  users |o..o{ pin_revisions : "user_id"
   maps ||..o{ pins : "map_id"
   pin_revisions |o..o{ pins : "current_revision_id"
   users ||..o{ pins : "user_id"

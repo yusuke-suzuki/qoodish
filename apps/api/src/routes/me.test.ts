@@ -23,7 +23,10 @@ import {
   milestones,
   moderationDecisions,
   notifications,
+  pinProperties,
+  pinPropertyOptions,
   pinRevisionImages,
+  pinRevisionPropertyOptions,
   pinRevisions,
   pins,
   posts,
@@ -1925,7 +1928,9 @@ describe('DELETE /me/account', () => {
     bobPinOnRamen: 0,
     bobJourneyOnRamen: 0,
     bobCheckinOnRamen: 0,
-    bobChapterOnRamen: 0
+    bobChapterOnRamen: 0,
+    aliceRevisionOfLatte: 0,
+    cafeOption: 0
   };
 
   beforeAll(async () => {
@@ -1999,6 +2004,47 @@ describe('DELETE /me/account', () => {
     await db()
       .insert(posts)
       .values({ pinId: bobPin.id, userId: ids.bob, body: 'By Bob', ...stamp });
+    const aliceRevisionOfLatte = await db()
+      .insert(pinRevisions)
+      .values({
+        pinId: ids.latte,
+        userId: ids.alice,
+        name: 'Matcha Latte',
+        comment: 'Edited by Alice',
+        latitude: 35.7,
+        longitude: 139.7,
+        ...stamp
+      })
+      .returning({ id: pinRevisions.id })
+      .get();
+    const cafeProperty = await db()
+      .insert(pinProperties)
+      .values({ mapId: ids.cafe, name: 'Mood', ...stamp })
+      .returning({ id: pinProperties.id })
+      .get();
+    const cafeOption = await db()
+      .insert(pinPropertyOptions)
+      .values({ pinPropertyId: cafeProperty.id, name: 'Calm', ...stamp })
+      .returning({ id: pinPropertyOptions.id })
+      .get();
+
+    fixture.aliceRevisionOfLatte = aliceRevisionOfLatte.id;
+    fixture.cafeOption = cafeOption.id;
+
+    await db()
+      .insert(pinRevisionImages)
+      .values({
+        pinRevisionId: aliceRevisionOfLatte.id,
+        imageId: bobImage.id,
+        ...stamp
+      });
+    await db()
+      .insert(pinRevisionPropertyOptions)
+      .values({
+        pinRevisionId: aliceRevisionOfLatte.id,
+        pinPropertyOptionId: cafeOption.id,
+        ...stamp
+      });
     await db()
       .insert(mapRevisions)
       .values({
@@ -2239,6 +2285,9 @@ describe('DELETE /me/account', () => {
       [bobCheckin],
       [bobChapter],
       [aliceEditOfCafe],
+      [aliceEditOfLatte],
+      imagesOfAliceEdit,
+      optionsOfAliceEdit,
       [aliceReport],
       [authoredDecision],
       bobsMaps,
@@ -2267,6 +2316,27 @@ describe('DELETE /me/account', () => {
         .from(mapRevisions)
         .where(eq(mapRevisions.description, 'Edited by Alice')),
       db()
+        .select({ userId: pinRevisions.userId })
+        .from(pinRevisions)
+        .where(eq(pinRevisions.comment, 'Edited by Alice')),
+      db()
+        .select({ imageId: pinRevisionImages.imageId })
+        .from(pinRevisionImages)
+        .where(
+          eq(pinRevisionImages.pinRevisionId, fixture.aliceRevisionOfLatte)
+        ),
+      db()
+        .select({
+          pinPropertyOptionId: pinRevisionPropertyOptions.pinPropertyOptionId
+        })
+        .from(pinRevisionPropertyOptions)
+        .where(
+          eq(
+            pinRevisionPropertyOptions.pinRevisionId,
+            fixture.aliceRevisionOfLatte
+          )
+        ),
+      db()
         .select({ reporterId: reports.reporterId })
         .from(reports)
         .where(eq(reports.moderatableId, ids.latte)),
@@ -2286,6 +2356,11 @@ describe('DELETE /me/account', () => {
     expect(bobCheckin).toEqual({ pinId: null, name: 'Bob Stall' });
     expect(bobChapter).toEqual({ mapId: null });
     expect(aliceEditOfCafe).toEqual({ userId: null });
+    expect(aliceEditOfLatte).toEqual({ userId: null });
+    expect(imagesOfAliceEdit).toEqual([{ imageId: fixture.bobImage }]);
+    expect(optionsOfAliceEdit).toEqual([
+      { pinPropertyOptionId: fixture.cafeOption }
+    ]);
     expect(aliceReport).toEqual({ reporterId: null });
     expect(authoredDecision).toEqual({ authorId: null });
     expect(bobsMaps.map((map) => map.id).sort()).toEqual(

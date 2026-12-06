@@ -363,9 +363,7 @@ export const pinRevisions = sqliteTable(
       .references(() => pins.id),
     status: text('status').notNull().default('published'),
     updatedAt: text('updated_at').notNull(),
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id)
+    userId: integer('user_id').references(() => users.id)
   },
   (t) => [
     index('index_pin_revisions_on_pin_id_and_id').on(t.pinId, t.id),
