@@ -388,7 +388,6 @@ erDiagram
     real longitude
     integer map_id FK
     text name
-    integer spot_id
     text status
     text updated_at
     integer user_id FK
