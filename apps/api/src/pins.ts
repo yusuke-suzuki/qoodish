@@ -715,6 +715,13 @@ export function pinRevisionsDeletion(db: Database, pinIds: SQLWrapper) {
   ] as const;
 }
 
+export function detachPinRevisionsFromUser(db: Database, userId: number) {
+  return db
+    .update(pinRevisions)
+    .set({ userId: null })
+    .where(eq(pinRevisions.userId, userId));
+}
+
 export function pinRevisionImagesOfImagesDeletion(
   db: Database,
   imageIds: SQLWrapper

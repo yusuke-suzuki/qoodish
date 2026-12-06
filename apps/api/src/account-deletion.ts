@@ -57,6 +57,7 @@ import {
 } from './notifications.ts';
 import { pinPropertiesDeletion } from './pin-properties.ts';
 import {
+  detachPinRevisionsFromUser,
   pinRevisionImagesOfImagesDeletion,
   pinRevisionsDeletion,
   pinsDeletion
@@ -135,6 +136,7 @@ function accountDeletion(
     ...detachJourneysFromPins(db, removedPins),
     ...postsOfPinsDeletion(db, removedPins),
     pinsDeletion(db, removedPins),
+    detachPinRevisionsFromUser(db, userId),
     ...pinPropertiesDeletion(db, removedProperties),
     ...mapRevisionsDeletion(db, ownedMaps),
     votesOnDeletion(db, 'Map', ownedMaps),
