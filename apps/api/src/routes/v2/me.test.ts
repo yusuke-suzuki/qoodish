@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:test';
-import { gt } from 'drizzle-orm';
+import { asc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chunks, database } from '../../db/client.ts';
-import { notifications } from '../../db/schema.ts';
-import { get, idsOf } from '../../test/client.ts';
+import { comments, notifications, posts } from '../../db/schema.ts';
+import { get, idsOf, send } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
 import { bob, carol, variants } from '../../test/serialized.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
@@ -200,6 +200,104 @@ describe('GET /v2/me/notifications', () => {
       ]);
     } finally {
       await db.delete(notifications).where(gt(notifications.id, 100));
+    }
+  });
+});
+
+describe('notifications on a post', () => {
+  it('shows them as notifications on its pin and reads them', async () => {
+    const db = database(env.DB);
+    const [postComment] = await db
+      .insert(comments)
+      .values({
+        commentableType: 'Post',
+        commentableId: ids.shoyuPost,
+        userId: ids.alice,
+        body: 'On the post',
+        createdAt: at(12),
+        updatedAt: at(12)
+      })
+      .returning({ id: comments.id });
+    const [deletedPost] = await db
+      .insert(posts)
+      .values({
+        pinId: ids.shoyu,
+        userId: ids.carol,
+        body: 'Gone',
+        status: 'deleted',
+        createdAt: at(12),
+        updatedAt: at(12)
+      })
+      .returning({ id: posts.id });
+    const notification = (
+      id: number,
+      notifiableType: string,
+      notifiableId: number,
+      notifierId: number
+    ) => ({
+      id,
+      key: 'liked',
+      notifiableType,
+      notifiableId,
+      notifierType: 'User',
+      notifierId,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(12, id),
+      updatedAt: at(12, id)
+    });
+
+    await db
+      .insert(notifications)
+      .values([
+        notification(200, 'Pin', ids.shoyu, ids.carol),
+        notification(201, 'Post', ids.shoyuPost, ids.bob),
+        notification(202, 'Comment', postComment?.id ?? 0, ids.carol),
+        notification(203, 'Post', deletedPost?.id ?? 0, ids.bob)
+      ]);
+
+    try {
+      const { body } = await get('/v2/me/notifications', 'alice');
+      const image = {
+        image: variants('shoyu'),
+        image_url: `${IMAGE_BASE}/shoyu/public`
+      };
+
+      expect(body.data.slice(0, 3)).toMatchObject([
+        {
+          id: 202,
+          click_action: `/pins/${ids.shoyu}`,
+          notifiable: { id: postComment?.id, type: 'comment', ...image }
+        },
+        {
+          id: 201,
+          click_action: `/pins/${ids.shoyu}`,
+          notifiable: { id: ids.shoyu, type: 'pin', ...image }
+        },
+        { id: 200, notifiable: { id: ids.shoyu, type: 'pin' } }
+      ]);
+
+      const read = await send('PUT', '/me/notifications/201', 'alice');
+      const stored = await db
+        .select({ id: notifications.id, read: notifications.read })
+        .from(notifications)
+        .where(inArray(notifications.id, [200, 201]))
+        .orderBy(asc(notifications.id));
+
+      expect(read.body).toMatchObject({
+        id: 201,
+        read: true,
+        notifiable: { id: ids.shoyu, type: 'pin' }
+      });
+      expect(stored).toEqual([
+        { id: 200, read: true },
+        { id: 201, read: true }
+      ]);
+    } finally {
+      await db.delete(notifications).where(gte(notifications.id, 200));
+      await db.delete(comments).where(eq(comments.body, 'On the post'));
+      await db.delete(posts).where(eq(posts.id, deletedPost?.id ?? 0));
     }
   });
 });

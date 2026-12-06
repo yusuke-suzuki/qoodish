@@ -7,6 +7,7 @@ import {
   inArray,
   max,
   ne,
+  or,
   type SQL,
   type SQLWrapper,
   sql
@@ -16,7 +17,6 @@ import {
   currentTimestamp,
   type Database,
   generatedId,
-  inIds,
   reviseUntilCurrent,
   scalar,
   selected,
@@ -45,7 +45,9 @@ import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
 const COMMENT_LIMIT = 500;
 
-type CommentableType = 'Pin' | 'Chapter';
+type CommentableType = 'Pin' | 'Post' | 'Chapter';
+
+type CommentableRef = { type: CommentableType; id: number };
 
 export type CommentsOptions = {
   visibleOnly: boolean;
@@ -54,15 +56,25 @@ export type CommentsOptions = {
   includeDeleted?: boolean;
 };
 
+export function commentsOn(
+  type: CommentableType,
+  commentableIds: SQLWrapper
+): SQL | undefined {
+  return and(
+    eq(comments.commentableType, type),
+    inArray(comments.commentableId, commentableIds)
+  );
+}
+
 export function commentsQuery(
   db: Database,
-  type: CommentableType,
-  commentableIds: readonly number[],
+  commentables: SQL | undefined,
   { visibleOnly, condition, viewerId, includeDeleted = false }: CommentsOptions
 ) {
   return db
     .select({
       id: comments.id,
+      commentableType: comments.commentableType,
       commentableId: comments.commentableId,
       body: comments.body,
       createdAt: comments.createdAt,
@@ -102,8 +114,7 @@ export function commentsQuery(
     .leftJoin(images, eq(images.id, users.imageId))
     .where(
       and(
-        eq(comments.commentableType, type),
-        inIds(comments.commentableId, commentableIds),
+        commentables,
         includeDeleted ? undefined : ne(comments.status, 'deleted'),
         visibleOnly ? visible(comments.id, 'Comment') : undefined,
         condition
@@ -223,14 +234,21 @@ export async function recordComment(
   return comment.id;
 }
 
+function onAny(commentables: readonly CommentableRef[]): SQL | undefined {
+  return or(
+    ...commentables.map(({ type, id }) =>
+      and(eq(comments.commentableType, type), eq(comments.commentableId, id))
+    )
+  );
+}
+
 export async function ownComment(
   db: Database,
   userId: number,
   {
-    type,
-    commentableId,
+    commentables,
     commentId
-  }: { type: CommentableType; commentableId: number; commentId: number }
+  }: { commentables: readonly CommentableRef[]; commentId: number }
 ): Promise<OwnComment> {
   return first(
     await db
@@ -240,8 +258,7 @@ export async function ownComment(
         and(
           eq(comments.userId, userId),
           ne(comments.status, 'deleted'),
-          eq(comments.commentableType, type),
-          eq(comments.commentableId, commentableId),
+          onAny(commentables),
           eq(comments.id, commentId)
         )
       )
@@ -319,10 +336,9 @@ export async function interactableComment(
   db: Database,
   viewer: Viewer,
   {
-    type,
-    commentableId,
+    commentables,
     commentId
-  }: { type: CommentableType; commentableId: number; commentId: number }
+  }: { commentables: readonly CommentableRef[]; commentId: number }
 ): Promise<{ id: number; userId: number }> {
   return first(
     await db
@@ -330,11 +346,12 @@ export async function interactableComment(
       .from(comments)
       .where(
         and(
-          eq(comments.commentableType, type),
-          eq(comments.commentableId, commentableId),
+          onAny(commentables),
           eq(comments.id, commentId),
           ne(comments.status, 'deleted'),
-          type === 'Pin' ? visible(comments.id, 'Comment') : undefined,
+          commentables.some(({ type }) => type !== 'Chapter')
+            ? visible(comments.id, 'Comment')
+            : undefined,
           notBlocking(viewer, comments.userId),
           notBlockedBy(viewer, comments.userId)
         )

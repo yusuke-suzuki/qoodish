@@ -24,6 +24,10 @@ export function inIds(column: SQLWrapper, ids: readonly number[]): SQL {
   return sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 }
 
+export function idList(ids: readonly number[]): SQL {
+  return sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
+}
+
 export function scalar(query: SQLWrapper): SQL<number> {
   return sql<number>`(${query})`;
 }

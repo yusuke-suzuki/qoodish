@@ -2,7 +2,12 @@ import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../../db/client.ts';
-import { moderationDecisions, reports, users } from '../../db/schema.ts';
+import {
+  comments,
+  moderationDecisions,
+  reports,
+  users
+} from '../../db/schema.ts';
 import { sendAsStaff } from '../../test/client.ts';
 import { STAFF, seedStaff } from '../../test/staff.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
@@ -339,6 +344,37 @@ describe('GET /admin/reports/:id', () => {
       type: 'User',
       id: ids.alice
     });
+  });
+
+  it('names the pin of a comment on its post', async () => {
+    const [comment] = await db()
+      .insert(comments)
+      .values({
+        commentableType: 'Post',
+        commentableId: ids.shoyuPost,
+        userId: ids.bob,
+        body: 'On the post',
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning({ id: comments.id });
+
+    await file([report(100, 'Comment', comment?.id ?? 0, ids.carol, at(30))]);
+
+    try {
+      const { body } = await sendAsStaff(
+        'GET',
+        '/admin/reports/100',
+        STAFF.reader.email
+      );
+
+      expect(body.moderatable_parent).toEqual({ type: 'Pin', id: ids.shoyu });
+    } finally {
+      await db().delete(reports).where(eq(reports.id, 100));
+      await db()
+        .delete(comments)
+        .where(eq(comments.id, comment?.id ?? 0));
+    }
   });
 
   it('tells a gone target and an edit since the report', async () => {

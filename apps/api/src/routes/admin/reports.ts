@@ -18,6 +18,7 @@ import {
   maps,
   moderationDecisions,
   pins,
+  posts,
   reports,
   staffMembers,
   users
@@ -101,6 +102,7 @@ async function commentTarget(
     .select({
       currentRevisionId: comments.currentRevisionId,
       pinId: pins.id,
+      postPinId: posts.pinId,
       chapterId: chapters.id
     })
     .from(comments)
@@ -109,6 +111,13 @@ async function commentTarget(
       and(
         eq(comments.commentableType, 'Pin'),
         eq(pins.id, comments.commentableId)
+      )
+    )
+    .leftJoin(
+      posts,
+      and(
+        eq(comments.commentableType, 'Post'),
+        eq(posts.id, comments.commentableId)
       )
     )
     .leftJoin(
@@ -124,9 +133,10 @@ async function commentTarget(
     return undefined;
   }
 
+  const pinId = comment.pinId ?? comment.postPinId;
   const parent: ModeratableParent | null =
-    comment.pinId !== null
-      ? { type: 'Pin', id: comment.pinId }
+    pinId !== null
+      ? { type: 'Pin', id: pinId }
       : comment.chapterId !== null
         ? { type: 'Chapter', id: comment.chapterId }
         : null;

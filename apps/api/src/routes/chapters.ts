@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { viewerChapterDetails, viewerChapters } from '../chapters.ts';
 import {
   commentInput,
+  commentsOn,
   commentsQuery,
   discardComment,
   interactableComment,
@@ -18,7 +19,7 @@ import {
   viewerComment
 } from '../comments.ts';
 import { before, FEED_PER_PAGE, normalizeTimestamp } from '../cursor.ts';
-import type { Database } from '../db/client.ts';
+import { type Database, idList } from '../db/client.ts';
 import { chapters, comments } from '../db/schema.ts';
 import {
   authenticateUser,
@@ -84,12 +85,16 @@ async function chapterComments(
   condition: SQL | undefined,
   includeDeleted = false
 ): Promise<ChapterComment[]> {
-  const rows = await commentsQuery(db, 'Chapter', [chapterId], {
-    visibleOnly: false,
-    condition,
-    viewerId: viewer.id,
-    includeDeleted
-  });
+  const rows = await commentsQuery(
+    db,
+    commentsOn('Chapter', idList([chapterId])),
+    {
+      visibleOnly: false,
+      condition,
+      viewerId: viewer.id,
+      includeDeleted
+    }
+  );
 
   return rows.map((row) => ({
     ...viewerComment(row),
@@ -128,8 +133,7 @@ async function ownChapterComment(
     chapterId: chapter.id,
     read: () =>
       ownComment(db, viewer.id, {
-        type: 'Chapter',
-        commentableId: chapter.id,
+        commentables: [{ type: 'Chapter', id: chapter.id }],
         commentId: params.id
       })
   };
@@ -146,8 +150,7 @@ async function chapterComment(
     params.chapterId
   );
   const comment = await interactableComment(db, viewer, {
-    type: 'Chapter',
-    commentableId: chapter.id,
+    commentables: [{ type: 'Chapter', id: chapter.id }],
     commentId: params.commentId
   });
 

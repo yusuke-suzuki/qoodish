@@ -2,9 +2,10 @@ import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../db/client.ts';
-import { moderationDecisions, reports } from '../db/schema.ts';
+import { comments, moderationDecisions, reports } from '../db/schema.ts';
 import { send } from '../test/client.ts';
-import { IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
+import { pinPostOf } from '../test/records.ts';
+import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
 
 const db = () => database(env.DB);
 
@@ -100,6 +101,36 @@ describe('POST /reports', () => {
       expect(status, type).toBe(201);
       expect((await filed(body.id))?.contentSnapshot, type).toBe(snapshot);
     }
+  });
+
+  it('files a report on a comment on the post of a pin the user can see', async () => {
+    const comment = async (pinId: number, body: string) => {
+      const [row] = await db()
+        .insert(comments)
+        .values({
+          commentableType: 'Post',
+          commentableId: await pinPostOf(pinId),
+          userId: ids.alice,
+          body,
+          createdAt: at(30),
+          updatedAt: at(30)
+        })
+        .returning({ id: comments.id });
+
+      return row?.id ?? 0;
+    };
+    const reportOn = (id: number) =>
+      send('POST', '/reports', 'bob', {
+        moderatable_type: 'Comment',
+        moderatable_id: String(id),
+        category: 'spam'
+      });
+    const shown = await reportOn(await comment(ids.shoyu, 'On the post'));
+    const hidden = await reportOn(await comment(ids.secretPin, 'In secret'));
+
+    expect(shown.status).toBe(201);
+    expect((await filed(shown.body.id))?.contentSnapshot).toBe('On the post');
+    expect(hidden.status).toBe(404);
   });
 
   it('records the locale of the request', async () => {

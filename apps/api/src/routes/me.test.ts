@@ -1978,6 +1978,36 @@ describe('DELETE /me/account', () => {
         ...stamp
       });
     await db()
+      .insert(comments)
+      .values({
+        commentableType: 'Post',
+        commentableId: ids.shoyuPost,
+        userId: ids.bob,
+        body: 'On the post',
+        ...stamp
+      });
+    await db()
+      .insert(votes)
+      .values({
+        votableType: 'Post',
+        votableId: ids.shoyuPost,
+        voterType: 'User',
+        voterId: ids.bob,
+        ...stamp
+      });
+    await db()
+      .insert(notifications)
+      .values({
+        key: 'liked',
+        notifiableType: 'Post',
+        notifiableId: ids.shoyuPost,
+        notifierType: 'User',
+        notifierId: ids.bob,
+        recipientType: 'User',
+        recipientId: ids.carol,
+        ...stamp
+      });
+    await db()
       .insert(devices)
       .values({
         userId: ids.alice,
@@ -2168,6 +2198,30 @@ describe('DELETE /me/account', () => {
         .where(eq(journalBookmarks.journalId, 1)),
       db().select().from(votes).where(eq(votes.voterId, ids.alice)),
       db().select().from(votes).where(eq(votes.votableId, ids.shoyu)),
+      db()
+        .select()
+        .from(votes)
+        .where(
+          and(eq(votes.votableType, 'Post'), eq(votes.votableId, ids.shoyuPost))
+        ),
+      db()
+        .select()
+        .from(comments)
+        .where(
+          and(
+            eq(comments.commentableType, 'Post'),
+            eq(comments.commentableId, ids.shoyuPost)
+          )
+        ),
+      db()
+        .select()
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.notifiableType, 'Post'),
+            eq(notifications.notifiableId, ids.shoyuPost)
+          )
+        ),
       db()
         .select()
         .from(notifications)

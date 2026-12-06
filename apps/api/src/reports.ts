@@ -8,12 +8,13 @@ import {
   asc,
   eq,
   gte,
-  inArray,
   ne,
   notExists,
+  or,
   type SQL,
   sql
 } from 'drizzle-orm';
+import { commentsOn } from './comments.ts';
 import {
   currentTimestamp,
   type Database,
@@ -37,6 +38,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
+import { pinAuthorPostIds } from './posts.ts';
 import { present } from './routing.ts';
 import { truncate } from './text.ts';
 import {
@@ -127,13 +129,17 @@ async function moderatablePin(
 }
 
 function reportableComment(db: Database, viewer: Viewer) {
+  const referenceablePins = db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(referenceablePin(viewer));
+
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
-    eq(comments.commentableType, 'Pin'),
-    inArray(
-      comments.commentableId,
-      db.select({ id: pins.id }).from(pins).where(referenceablePin(viewer))
+    or(
+      commentsOn('Pin', referenceablePins),
+      commentsOn('Post', pinAuthorPostIds(db, referenceablePins))
     )
   );
 }

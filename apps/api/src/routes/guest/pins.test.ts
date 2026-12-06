@@ -1,6 +1,10 @@
 import { env } from 'cloudflare:test';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { database } from '../../db/client.ts';
+import { votes } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
+import { pinPostOf } from '../../test/records.ts';
 import { alice, bob, variants } from '../../test/serialized.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
 
@@ -74,6 +78,40 @@ describe('GET /guest/pins', () => {
       ids.shoyu,
       ids.latte
     ]);
+  });
+
+  it('counts the likes on a pin and on its post once per user', async () => {
+    const db = database(env.DB);
+    const lattePost = await pinPostOf(ids.latte);
+
+    await db.insert(votes).values(
+      [ids.alice, ids.bob, ids.carol].map((voterId) => ({
+        votableType: 'Post',
+        votableId: lattePost,
+        voterType: 'User',
+        voterId,
+        createdAt: at(30),
+        updatedAt: at(30)
+      }))
+    );
+
+    try {
+      const { body } = await get('/guest/pins?popular=true');
+
+      expect(
+        body.map(
+          ({ id, likes_count }: { id: number; likes_count: number }) => ({
+            id,
+            likes_count
+          })
+        )
+      ).toEqual([
+        { id: ids.latte, likes_count: 3 },
+        { id: ids.shoyu, likes_count: 2 }
+      ]);
+    } finally {
+      await db.delete(votes).where(eq(votes.votableType, 'Post'));
+    }
   });
 
   it('answers 400 without a listing parameter', async () => {

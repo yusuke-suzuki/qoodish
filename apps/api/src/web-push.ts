@@ -1,5 +1,5 @@
 import type { WebPushPreferences } from '@qoodish/api-contract';
-import { and, eq, notExists, sql } from 'drizzle-orm';
+import { and, eq, notExists, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   devicesQuery,
@@ -19,7 +19,14 @@ import {
   inIds,
   uniqueIds
 } from './db/client.ts';
-import { comments, images, mutes, notifications, users } from './db/schema.ts';
+import {
+  comments,
+  images,
+  mutes,
+  notifications,
+  posts,
+  users
+} from './db/schema.ts';
 import type { Env } from './env.ts';
 import { variantUrl } from './images.ts';
 import { clickAction } from './notifications.ts';
@@ -80,38 +87,51 @@ type PushedNotification = {
   notifierImageUrl: string | null;
   commentableType: string | null;
   commentableId: number | null;
+  postPinId: number | null;
 };
 
-function linkedOf(row: PushedNotification) {
+type Link = { type: string; id: number };
+
+function shownAs(row: PushedNotification, link: Link): Link {
+  return link.type === 'Post' && row.postPinId !== null
+    ? { type: 'Pin', id: row.postPinId }
+    : link;
+}
+
+function subjectOf(row: PushedNotification): Link {
+  return row.notifiableType === 'Comment'
+    ? { type: row.notifiableType, id: row.notifiableId }
+    : shownAs(row, { type: row.notifiableType, id: row.notifiableId });
+}
+
+function linkedOf(row: PushedNotification): Link | null {
   if (row.notifiableType !== 'Comment') {
-    return { type: row.notifiableType, id: row.notifiableId };
+    return subjectOf(row);
   }
 
   return row.commentableType === null || row.commentableId === null
     ? null
-    : { type: row.commentableType, id: row.commentableId };
+    : shownAs(row, { type: row.commentableType, id: row.commentableId });
 }
 
 function pushData(
   row: PushedNotification,
   webEndpoint: string
 ): Record<string, string> {
+  const subject = subjectOf(row);
+
   return {
     icon:
       row.notifierImageUrl === null
         ? ''
         : variantUrl(row.notifierImageUrl, 'avatar'),
-    click_action: `${webEndpoint}${clickAction(
-      row.key,
-      { type: row.notifiableType, id: row.notifiableId },
-      linkedOf(row)
-    )}`,
+    click_action: `${webEndpoint}${clickAction(row.key, subject, linkedOf(row))}`,
     notification_id: String(row.id),
     key: row.key,
     notifier_id: String(row.notifierId),
     notifier_name: row.notifierName ?? '',
-    notifiable_id: String(row.notifiableId),
-    notifiable_type: row.notifiableType.toLowerCase()
+    notifiable_id: String(subject.id),
+    notifiable_type: subject.type.toLowerCase()
   };
 }
 
@@ -130,7 +150,8 @@ async function pushedNotifications(
       notifierName: users.name,
       notifierImageUrl: images.url,
       commentableType: comments.commentableType,
-      commentableId: comments.commentableId
+      commentableId: comments.commentableId,
+      postPinId: posts.pinId
     })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.notifierId))
@@ -140,6 +161,19 @@ async function pushedNotifications(
       and(
         eq(notifications.notifiableType, 'Comment'),
         eq(comments.id, notifications.notifiableId)
+      )
+    )
+    .leftJoin(
+      posts,
+      or(
+        and(
+          eq(notifications.notifiableType, 'Post'),
+          eq(posts.id, notifications.notifiableId)
+        ),
+        and(
+          eq(comments.commentableType, 'Post'),
+          eq(posts.id, comments.commentableId)
+        )
       )
     )
     .where(

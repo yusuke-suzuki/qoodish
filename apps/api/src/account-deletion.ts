@@ -31,7 +31,8 @@ import {
   journeys,
   maps,
   pinProperties,
-  pins
+  pins,
+  posts
 } from './db/schema.ts';
 import type { Env } from './env.ts';
 import { imagesDeletion } from './images.ts';
@@ -87,6 +88,10 @@ function accountDeletion(
     .select({ id: pins.id })
     .from(pins)
     .where(or(eq(pins.userId, userId), inArray(pins.mapId, ownedMaps)));
+  const removedPosts = db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(inArray(posts.pinId, removedPins));
   const ownedChapters = db
     .select({ id: chapters.id })
     .from(chapters)
@@ -100,6 +105,10 @@ function accountDeletion(
         and(
           eq(comments.commentableType, 'Pin'),
           inArray(comments.commentableId, removedPins)
+        ),
+        and(
+          eq(comments.commentableType, 'Post'),
+          inArray(comments.commentableId, removedPosts)
         ),
         and(
           eq(comments.commentableType, 'Chapter'),
@@ -134,6 +143,8 @@ function accountDeletion(
     votesOnDeletion(db, 'Pin', removedPins),
     notificationsOnDeletion(db, 'Pin', removedPins),
     ...detachJourneysFromPins(db, removedPins),
+    votesOnDeletion(db, 'Post', removedPosts),
+    notificationsOnDeletion(db, 'Post', removedPosts),
     ...postsOfPinsDeletion(db, removedPins),
     pinsDeletion(db, removedPins),
     detachPinRevisionsFromUser(db, userId),

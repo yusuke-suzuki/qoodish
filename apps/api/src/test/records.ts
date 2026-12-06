@@ -19,6 +19,7 @@ import {
   users,
   votes
 } from '../db/schema.ts';
+import { pinAuthorPostOf } from '../posts.ts';
 import { ids } from './world.ts';
 
 const db = () => database(env.DB);
@@ -179,6 +180,23 @@ export async function chapterVotesBy(voterId: number) {
       and(
         eq(votes.votableType, 'Chapter'),
         eq(votes.votableId, ids.noodleStory),
+        eq(votes.voterId, voterId)
+      )
+    );
+}
+
+export function pinPostOf(pinId: number): Promise<number> {
+  return pinAuthorPostOf(db(), pinId);
+}
+
+export function likesBy(voterId: number, type: string, votableId: number) {
+  return db()
+    .select({ id: votes.id })
+    .from(votes)
+    .where(
+      and(
+        eq(votes.votableType, type),
+        eq(votes.votableId, votableId),
         eq(votes.voterId, voterId)
       )
     );
