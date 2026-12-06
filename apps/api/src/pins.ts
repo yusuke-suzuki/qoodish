@@ -42,13 +42,12 @@ import {
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
-  pins,
-  posts
+  pins
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
-import { type PostVersion, pinPostStatements } from './posts.ts';
+import { pinPostStatements } from './posts.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userSummary, usersQuery } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
@@ -522,67 +521,6 @@ function currentPinContent(pin: PinRow): PinContent {
   };
 }
 
-async function unpostedHistory(
-  db: Database,
-  pin: PinRow
-): Promise<PostVersion[]> {
-  const post = await db
-    .select({ id: posts.id })
-    .from(posts)
-    .where(and(eq(posts.pinId, pin.id), eq(posts.userId, pin.userId)))
-    .limit(1);
-
-  if (post.length > 0) {
-    return [];
-  }
-
-  const [revisions, revisionImages] = await db.batch([
-    db
-      .select()
-      .from(pinRevisions)
-      .where(eq(pinRevisions.pinId, pin.id))
-      .orderBy(asc(pinRevisions.id)),
-    db
-      .select({
-        revisionId: pinRevisionImages.pinRevisionId,
-        imageId: pinRevisionImages.imageId
-      })
-      .from(pinRevisionImages)
-      .innerJoin(
-        pinRevisions,
-        eq(pinRevisions.id, pinRevisionImages.pinRevisionId)
-      )
-      .where(eq(pinRevisions.pinId, pin.id))
-      .orderBy(asc(pinRevisionImages.imageId))
-  ]);
-
-  if (revisions.length === 0) {
-    const current = currentPinContent(pin);
-
-    return [
-      {
-        body: current.comment,
-        status: current.status,
-        imageIds: [],
-        createdAt: pin.updatedAt,
-        updatedAt: pin.updatedAt
-      }
-    ];
-  }
-
-  const imagesByRevision = Map.groupBy(revisionImages, (row) => row.revisionId);
-
-  return revisions.map((revision) => ({
-    body: revision.comment,
-    status: revision.status === 'deleted' ? 'deleted' : 'published',
-    imageIds: (imagesByRevision.get(revision.id) ?? []).map(
-      (row) => row.imageId
-    ),
-    createdAt: revision.createdAt,
-    updatedAt: revision.updatedAt
-  }));
-}
-
 async function writePinRevision(
   db: Database,
   pin: PinRow,
@@ -624,7 +562,6 @@ async function writePinRevision(
     mapId: pin.mapId
   });
 
-  const history = postChanged ? await unpostedHistory(db, pin) : [];
   const now = currentTimestamp();
 
   await db.batch([
@@ -645,7 +582,6 @@ async function writePinRevision(
           authorId: pin.userId,
           content: { body: content.comment, status: content.status },
           imageIds: choices.imageIds,
-          history,
           createdAt: pin.createdAt,
           now
         })
