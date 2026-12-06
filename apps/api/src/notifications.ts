@@ -84,13 +84,52 @@ function groupKey(row: {
   return JSON.stringify([row.key, row.notifiableType, row.notifiableId]);
 }
 
+function displayable(db: Database): SQL | undefined {
+  const present = (table: typeof pins | typeof maps | typeof chapters) =>
+    db.select({ id: table.id }).from(table).where(ne(table.status, 'deleted'));
+  const presentPins = present(pins);
+  const presentChapters = present(chapters);
+  const notifiableIn = (type: string, ids: SQLWrapper) =>
+    and(
+      eq(notifications.notifiableType, type),
+      inArray(notifications.notifiableId, ids)
+    );
+  const commentOn = (type: string, ids: SQLWrapper) =>
+    and(
+      eq(comments.commentableType, type),
+      inArray(comments.commentableId, ids)
+    );
+
+  return or(
+    notifiableIn('Pin', presentPins),
+    notifiableIn('Map', present(maps)),
+    notifiableIn('Chapter', presentChapters),
+    notifiableIn(
+      'Comment',
+      db
+        .select({ id: comments.id })
+        .from(comments)
+        .where(
+          and(
+            ne(comments.status, 'deleted'),
+            or(
+              commentOn('Pin', presentPins),
+              commentOn('Chapter', presentChapters)
+            )
+          )
+        )
+    )
+  );
+}
+
 function received(db: Database, viewer: Viewer): SQL | undefined {
   return and(
     eq(notifications.recipientType, 'User'),
     eq(notifications.recipientId, viewer.id),
     inArray(notifications.key, [...KEYS]),
     inArray(notifications.notifierId, db.select({ id: users.id }).from(users)),
-    shownTo(viewer, notifications.notifierId)
+    shownTo(viewer, notifications.notifierId),
+    displayable(db)
   );
 }
 

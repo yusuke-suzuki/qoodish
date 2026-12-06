@@ -1,5 +1,8 @@
 import { env } from 'cloudflare:test';
+import { gt } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { chunks, database } from '../../db/client.ts';
+import { notifications } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
 import { bob, carol, variants } from '../../test/serialized.ts';
@@ -152,6 +155,51 @@ describe('GET /v2/me/notifications', () => {
       expect(
         await get(`/v2/me/notifications?cursor=${cursor}`, 'alice')
       ).toEqual({ status: 200, body: { data: [], next_cursor: null } });
+    }
+  });
+  it('leaves out notifications on missing or deleted content before paging', async () => {
+    const db = database(env.DB);
+    const missing = 9000;
+    const hidden: [string, number][] = [
+      ['Pin', ids.deletedPin],
+      ['Map', ids.deletedMap],
+      ['Comment', ids.deletedPinComment],
+      ['Comment', ids.deletedChapterComment],
+      ...['Pin', 'Map', 'Chapter', 'Comment'].flatMap((type) =>
+        Array.from({ length: 4 }, (_, index): [string, number] => [
+          type,
+          missing + index
+        ])
+      )
+    ];
+
+    const rows = hidden.map(([notifiableType, notifiableId], index) => ({
+      id: 101 + index,
+      key: 'liked',
+      notifiableType,
+      notifiableId,
+      notifierType: 'User',
+      notifierId: ids.bob,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(11, index),
+      updatedAt: at(11, index)
+    }));
+
+    for (const group of chunks(rows, 5)) {
+      await db.insert(notifications).values(group);
+    }
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([
+        10, 6, 5, 4, 3
+      ]);
+      expect(await idsOf('/v2/me/notifications?read=false', 'alice')).toEqual([
+        10, 6, 5, 3
+      ]);
+    } finally {
+      await db.delete(notifications).where(gt(notifications.id, 100));
     }
   });
 });
