@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { type Database, database } from '../db/client.ts';
+import { chunks, type Database, database } from '../db/client.ts';
 import {
   bookmarks,
   chapterRevisionImages,
@@ -375,6 +375,22 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     { postRevisionId: 1, imageId: ids.shoyuImage, ...stamp }
   ]);
   await linkRevision(db, posts, ids.shoyuPost, 1);
+
+  for (const group of chunks(
+    pinRows.filter((row) => row.id !== ids.shoyu),
+    10
+  )) {
+    await db.insert(posts).values(
+      group.map((row) => ({
+        pinId: row.id,
+        userId: row.userId,
+        body: row.comment,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt
+      }))
+    );
+  }
 
   const chapter = (
     id: number,
