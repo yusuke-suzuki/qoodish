@@ -11,7 +11,6 @@ import {
   currentTimestamp,
   type Database,
   generatedId,
-  inIds,
   selected
 } from './db/client.ts';
 import { users, votes } from './db/schema.ts';
@@ -29,7 +28,7 @@ type Votable = VotableRef & { userId: number };
 export function likesQuery(
   db: Database,
   type: VotableType,
-  votableIds: readonly number[],
+  votableIds: SQLWrapper,
   voterId?: number
 ) {
   return db
@@ -44,7 +43,9 @@ export function likesQuery(
             )
     })
     .from(votes)
-    .where(and(eq(votes.votableType, type), inIds(votes.votableId, votableIds)))
+    .where(
+      and(eq(votes.votableType, type), inArray(votes.votableId, votableIds))
+    )
     .groupBy(votes.votableId);
 }
 

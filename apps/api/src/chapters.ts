@@ -26,6 +26,7 @@ import {
   constraintViolated,
   currentTimestamp,
   type Database,
+  idList,
   inIds,
   reviseUntilCurrent,
   scalar,
@@ -126,12 +127,7 @@ export async function loadChapters(
         db,
         uniqueIds(rows.map((row) => row.currentRevisionId))
       ),
-      likesQuery(
-        db,
-        'Chapter',
-        rows.map((row) => row.id),
-        viewerId
-      )
+      likesQuery(db, 'Chapter', idList(rows.map((row) => row.id)), viewerId)
     ]
   );
 
