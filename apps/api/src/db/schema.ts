@@ -334,7 +334,6 @@ export const pins = sqliteTable(
       .notNull()
       .references(() => maps.id),
     name: text('name').notNull(),
-    spotId: integer('spot_id'),
     status: text('status').notNull().default('published'),
     updatedAt: text('updated_at').notNull(),
     userId: integer('user_id')
