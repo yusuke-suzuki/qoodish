@@ -22,7 +22,7 @@ describe('GET /guest/users', () => {
         image_url: `${IMAGE_BASE}/alice/public`,
         maps_count: 2,
         bookmarked_maps_count: 1,
-        pins_count: 3,
+        pins_count: 2,
         likes_count: 3
       })
     );

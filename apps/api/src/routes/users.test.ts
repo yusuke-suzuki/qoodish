@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../db/client.ts';
 import {
@@ -10,7 +10,8 @@ import {
   journalBookmarks,
   journalRevisions,
   mapRevisions,
-  mutes
+  mutes,
+  posts
 } from '../db/schema.ts';
 import { get, idsOf, send } from '../test/client.ts';
 import { accountOf } from '../test/records.ts';
@@ -372,6 +373,41 @@ describe('users', () => {
       blocked_by: false,
       muting: true
     });
+  });
+
+  it('counts the visible pins the user has a published post on', async () => {
+    const db = database(env.DB);
+    const added = await db
+      .insert(posts)
+      .values(
+        [
+          { pinId: ids.shoyu, status: 'published' },
+          { pinId: ids.latte, status: 'deleted' },
+          { pinId: ids.deletedPin, status: 'published' },
+          { pinId: ids.removedPin, status: 'published' }
+        ].map(({ pinId, status }) => ({
+          pinId,
+          userId: dave.id,
+          body: 'Dave was here',
+          status,
+          createdAt: at(40),
+          updatedAt: at(40)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    try {
+      expect((await get(`/users/${dave.id}`, 'bob')).body).toMatchObject({
+        pins_count: 2
+      });
+    } finally {
+      await db.delete(posts).where(
+        inArray(
+          posts.id,
+          added.map(({ id }) => id)
+        )
+      );
+    }
   });
 
   it('searches users except those who block the viewer', async () => {

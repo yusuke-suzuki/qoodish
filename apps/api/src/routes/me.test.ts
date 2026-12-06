@@ -89,7 +89,7 @@ describe('GET /me/profile', () => {
         biography: 'Ramen walker',
         maps_count: 2,
         bookmarked_maps_count: 1,
-        pins_count: 3,
+        pins_count: 2,
         push_notification: {
           coauthor_invited: true,
           liked: true,

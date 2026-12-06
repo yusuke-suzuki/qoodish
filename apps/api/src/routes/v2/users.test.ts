@@ -1,8 +1,11 @@
 import { env } from 'cloudflare:test';
+import { eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { database } from '../../db/client.ts';
+import { posts } from '../../db/schema.ts';
 import { get } from '../../test/client.ts';
-import { seedDave, seedRelations } from '../../test/relations.ts';
-import { ids, seedWorld } from '../../test/world.ts';
+import { dave, seedDave, seedRelations } from '../../test/relations.ts';
+import { at, ids, seedWorld } from '../../test/world.ts';
 
 beforeAll(async () => {
   await seedWorld(env.DB);
@@ -10,12 +13,91 @@ beforeAll(async () => {
   await seedRelations(env.DB);
 });
 
+async function allPinIds(path: string): Promise<number[]> {
+  const pinIds: number[] = [];
+  let cursor: string | null = '';
+
+  do {
+    const { status, body } = await get(`${path}?cursor=${cursor}`, 'carol');
+
+    expect(status).toBe(200);
+    pinIds.push(...body.data.map(({ id }: { id: number }) => id));
+    cursor = body.next_cursor;
+  } while (cursor);
+
+  return pinIds;
+}
+
 describe('GET /v2/users/:userId/pins', () => {
   it('lists the pins of a user the viewer may see', async () => {
     expect(
       (await get(`/v2/users/${ids.alice}/pins`, 'bob')).body
     ).toMatchObject({ data: [{ id: ids.shoyu }], next_cursor: null });
     expect((await get('/v2/users/999/pins', 'bob')).status).toBe(404);
+  });
+
+  it('lists the pins a user posted on the viewer may see, newest post first', async () => {
+    const path = `/v2/users/${ids.bob}/pins`;
+    const before = await allPinIds(path);
+    const db = database(env.DB);
+    const added = await db
+      .insert(posts)
+      .values(
+        [
+          { pinId: ids.shoyu, minute: 40, status: 'published' },
+          { pinId: ids.secretPin, minute: 41, status: 'published' },
+          { pinId: ids.removedPin, minute: 42, status: 'published' },
+          { pinId: ids.shoyu, minute: 43, status: 'deleted' }
+        ].map(({ pinId, minute, status }) => ({
+          pinId,
+          userId: ids.bob,
+          body: `Post ${minute}`,
+          status,
+          createdAt: at(minute),
+          updatedAt: at(minute)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    try {
+      expect(before.length).toBeGreaterThan(12);
+      expect(await allPinIds(path)).toEqual([ids.shoyu, ...before]);
+    } finally {
+      await db.delete(posts).where(
+        inArray(
+          posts.id,
+          added.map(({ id }) => id)
+        )
+      );
+    }
+  });
+
+  it('leaves out the pins by authors the viewer blocks', async () => {
+    const db = database(env.DB);
+    const [added] = await db
+      .insert(posts)
+      .values({
+        pinId: ids.shoyu,
+        userId: ids.bob,
+        body: 'Bob was here',
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: posts.id });
+
+    try {
+      const path = `/v2/users/${ids.bob}/pins`;
+      const first = async (caller: 'carol' | 'dave') =>
+        (await get(path, caller)).body.data[0].id;
+
+      expect(await first('carol')).toBe(ids.shoyu);
+      expect(await first('dave')).not.toBe(ids.shoyu);
+      expect(
+        (await get(`/v2/users/${dave.id}/pins`, 'dave')).body
+      ).toMatchObject({ data: [{ id: dave.pin }] });
+    } finally {
+      await db.delete(posts).where(eq(posts.id, added?.id ?? 0));
+    }
   });
 
   it('reads the first of repeated cursors and rejects a malformed one', async () => {
