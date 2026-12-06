@@ -2,7 +2,14 @@ import { env } from 'cloudflare:test';
 import { eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../db/client.ts';
-import { blocks, comments, notifications } from '../db/schema.ts';
+import {
+  blocks,
+  comments,
+  mutes,
+  notifications,
+  posts,
+  votes
+} from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
 import {
   commentNotifications,
@@ -10,8 +17,8 @@ import {
   likedNotifications,
   likesBy
 } from '../test/records.ts';
-import { seedDave, seedRelations } from '../test/relations.ts';
-import { alice, bob } from '../test/serialized.ts';
+import { dave, seedDave, seedRelations } from '../test/relations.ts';
+import { alice, bob, carol } from '../test/serialized.ts';
 import { at, ids, seedWorld } from '../test/world.ts';
 
 beforeAll(async () => {
@@ -48,6 +55,101 @@ describe('pins', () => {
       liked: true,
       likes_count: 2
     });
+  });
+
+  it('lists the posts on a pin the viewer may see, oldest first', async () => {
+    const post = (userId: number, minute: number, status = 'published') => ({
+      pinId: ids.shoyu,
+      userId,
+      body: `Post ${minute}`,
+      status,
+      createdAt: at(minute),
+      updatedAt: at(minute)
+    });
+    const added = await db()
+      .insert(posts)
+      .values([
+        post(ids.bob, 40),
+        post(dave.id, 41),
+        post(ids.carol, 42, 'deleted'),
+        post(ids.carol, 43)
+      ])
+      .returning({ id: posts.id });
+    const [bobPost, davePost, , carolPost] = added.map(({ id }) => id);
+    const [like] = await db()
+      .insert(votes)
+      .values({
+        votableType: 'Post',
+        votableId: bobPost ?? 0,
+        voterType: 'User',
+        voterId: ids.carol,
+        createdAt: at(44),
+        updatedAt: at(44)
+      })
+      .returning({ id: votes.id });
+
+    try {
+      const asCarol = await get(`/pins/${ids.shoyu}`, 'carol');
+
+      expect(asCarol.body.posts).toMatchObject([
+        {
+          id: ids.shoyuPost,
+          author: { ...alice, blocking: false, muting: false },
+          body: 'Notes on Shoyu Ramen',
+          comments: [{ id: ids.pinComment, pin_id: ids.shoyu }],
+          editable: false,
+          liked: true,
+          likes_count: 2
+        },
+        {
+          id: bobPost,
+          author: bob,
+          body: 'Post 40',
+          images: [],
+          comments: [],
+          editable: false,
+          liked: true,
+          likes_count: 1,
+          created_at: at(40)
+        },
+        { id: davePost, author: { id: dave.id } },
+        { id: carolPost, author: carol, editable: true, liked: false }
+      ]);
+      expect(asCarol.body).toMatchObject({ liked: true, likes_count: 2 });
+      expect(
+        (await get(`/pins/${ids.shoyu}`, 'alice')).body.posts.map(
+          ({ id }: { id: number }) => id
+        )
+      ).toEqual([ids.shoyuPost, carolPost]);
+    } finally {
+      await db()
+        .delete(votes)
+        .where(eq(votes.id, like?.id ?? 0));
+      await db()
+        .delete(posts)
+        .where(
+          inArray(
+            posts.id,
+            added.map(({ id }) => id)
+          )
+        );
+    }
+  });
+
+  it('keeps the post of the pin author whom the viewer mutes', async () => {
+    await db()
+      .insert(mutes)
+      .values({ muterId: ids.carol, mutedId: ids.alice, createdAt: at(45) });
+
+    try {
+      expect(
+        (await get(`/pins/${ids.shoyu}`, 'carol')).body.posts.map(
+          ({ id }: { id: number }) => id
+        )
+      ).toEqual([ids.shoyuPost]);
+    } finally {
+      await db().delete(mutes).where(eq(mutes.muterId, ids.carol));
+    }
   });
 
   it('hides comments by users the viewer mutes', async () => {

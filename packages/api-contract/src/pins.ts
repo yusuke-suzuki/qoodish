@@ -18,14 +18,37 @@ type PinAttributes = {
   updated_at: IsoTimestamp;
 };
 
-export type Pin = PinAttributes & {
+type PostAttributes = {
+  id: number;
+  body: string;
+  images: Image[];
+  likes_count: number;
+  created_at: IsoTimestamp;
+  updated_at: IsoTimestamp;
+};
+
+export type Post = PostAttributes & {
   author: PostAuthor;
   comments: PinComment[];
   editable: boolean;
   liked: boolean;
 };
 
+export type GuestPost = PostAttributes & {
+  author: UserSummary;
+  comments: GuestPinComment[];
+};
+
+export type Pin = PinAttributes & {
+  author: PostAuthor;
+  comments: PinComment[];
+  editable: boolean;
+  liked: boolean;
+  posts: Post[];
+};
+
 export type GuestPin = PinAttributes & {
   author: UserSummary;
   comments: GuestPinComment[];
+  posts: GuestPost[];
 };
