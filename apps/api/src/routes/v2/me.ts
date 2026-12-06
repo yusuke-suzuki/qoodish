@@ -4,11 +4,11 @@ import type {
   NotificationGroup,
   Pin
 } from '@qoodish/api-contract';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { blockedAccounts, mutedAccounts } from '../../accounts.ts';
-import { FEED_PER_PAGE, nextCursor } from '../../cursor.ts';
+import { nextCursor } from '../../cursor.ts';
 import { pins } from '../../db/schema.ts';
 import {
   authenticateUser,
@@ -16,9 +16,10 @@ import {
 } from '../../middleware/authenticate-user.ts';
 import { notificationGroups } from '../../notifications.ts';
 import { viewerPins } from '../../pins.ts';
-import { feedPage, present } from '../../routing.ts';
+import { postedPinsPage } from '../../posts.ts';
+import { present } from '../../routing.ts';
 import { feedCursorQuery, optionalId, queryParams } from '../../validation.ts';
-import { visible } from '../../visibility.ts';
+import { referenceablePin, visible } from '../../visibility.ts';
 
 const FALSE_PARAMS = new Set(['0', 'f', 'F', 'false', 'FALSE', 'off', 'OFF']);
 
@@ -56,26 +57,23 @@ app.get(
 app.get('/pins', feedCursorQuery, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const rows = await db
-    .select()
-    .from(pins)
-    .where(
-      feedPage(
-        c.req.valid('query').cursor,
-        pins.createdAt,
-        pins.id,
-        and(
-          eq(pins.userId, viewer.id),
-          eq(pins.status, 'published'),
-          visible(pins.id, 'Pin')
-        )
-      )
+  const rows = await postedPinsPage(
+    db,
+    viewer.id,
+    c.req.valid('query').cursor,
+    and(
+      eq(pins.status, 'published'),
+      visible(pins.id, 'Pin'),
+      or(eq(pins.userId, viewer.id), referenceablePin(viewer))
     )
-    .orderBy(desc(pins.createdAt), desc(pins.id))
-    .limit(FEED_PER_PAGE);
+  );
 
   return c.json<ApiCursorPage<Pin>>({
-    data: await viewerPins(db, viewer, rows),
+    data: await viewerPins(
+      db,
+      viewer,
+      rows.map((row) => row.pin)
+    ),
     next_cursor: nextCursor(rows)
   });
 });

@@ -7,6 +7,7 @@ import {
   maps,
   mutes,
   pins,
+  posts,
   users
 } from '../db/schema.ts';
 import { at, CHAPTER_CONTENT, ids, MAP_FEATURES } from './world.ts';
@@ -46,6 +47,12 @@ export async function seedDave(binding: D1Database): Promise<void> {
     latitude: 35,
     longitude: 139,
     status: 'published',
+    ...stamp
+  });
+  await db.insert(posts).values({
+    pinId: dave.pin,
+    userId: dave.id,
+    body: 'Notes on Dave Burger',
     ...stamp
   });
   await db.insert(chapters).values({

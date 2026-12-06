@@ -1,7 +1,10 @@
 import { env } from 'cloudflare:test';
+import { inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { database } from '../../../db/client.ts';
+import { posts } from '../../../db/schema.ts';
 import { get, idsOf } from '../../../test/client.ts';
-import { ids, seedWorld } from '../../../test/world.ts';
+import { at, ids, seedWorld } from '../../../test/world.ts';
 
 beforeAll(async () => {
   await seedWorld(env.DB);
@@ -19,6 +22,42 @@ describe('GET /guest/v2/users/:userId/pins', () => {
 
     expect(first.data).toHaveLength(12);
     expect(second.data.map((pin) => pin.id)).toEqual([100, ids.latte]);
+  });
+
+  it('lists the public pins a user posted on, newest post first', async () => {
+    const path = `/guest/v2/users/${ids.bob}/pins`;
+    const db = database(env.DB);
+    const added = await db
+      .insert(posts)
+      .values(
+        [ids.shoyu, ids.secretPin].map((pinId, index) => ({
+          pinId,
+          userId: ids.bob,
+          body: 'Bob was here',
+          createdAt: at(40 + index),
+          updatedAt: at(40 + index)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    try {
+      const { body } = await get(path);
+      const second = await idsOf(`${path}?cursor=${body.next_cursor}`);
+
+      expect(body.data[0]).toMatchObject({
+        id: ids.shoyu,
+        posts: [{ author: { id: ids.alice } }, { author: { id: ids.bob } }]
+      });
+      expect(body.data).toHaveLength(12);
+      expect(second).toEqual([101, 100, ids.latte]);
+    } finally {
+      await db.delete(posts).where(
+        inArray(
+          posts.id,
+          added.map(({ id }) => id)
+        )
+      );
+    }
   });
 
   it('reads the first of repeated cursors and rejects a malformed one', async () => {

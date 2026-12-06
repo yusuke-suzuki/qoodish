@@ -1,8 +1,8 @@
 import type { ApiCursorPage, Pin } from '@qoodish/api-contract';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { FEED_PER_PAGE, nextCursor } from '../../cursor.ts';
+import { nextCursor } from '../../cursor.ts';
 import { pins } from '../../db/schema.ts';
 import {
   authenticateUser,
@@ -10,9 +10,9 @@ import {
 } from '../../middleware/authenticate-user.ts';
 import { requireUser } from '../../middleware/require-user.ts';
 import { viewerPins } from '../../pins.ts';
-import { feedPage } from '../../routing.ts';
+import { postedPinsPage } from '../../posts.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
-import { referenceablePin } from '../../visibility.ts';
+import { notBlockedBy, referenceablePin } from '../../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
 
@@ -26,25 +26,23 @@ app.get(
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
-    const rows = await db
-      .select()
-      .from(pins)
-      .where(
-        feedPage(
-          c.req.valid('query').cursor,
-          pins.createdAt,
-          pins.id,
-          and(
-            referenceablePin(viewer),
-            eq(pins.userId, c.req.valid('param').userId)
-          )
-        )
+    const { userId } = c.req.valid('param');
+    const rows = await postedPinsPage(
+      db,
+      userId,
+      c.req.valid('query').cursor,
+      and(
+        referenceablePin(viewer),
+        or(eq(pins.userId, userId), notBlockedBy(viewer, pins.userId))
       )
-      .orderBy(desc(pins.createdAt), desc(pins.id))
-      .limit(FEED_PER_PAGE);
+    );
 
     return c.json<ApiCursorPage<Pin>>({
-      data: await viewerPins(db, viewer, rows),
+      data: await viewerPins(
+        db,
+        viewer,
+        rows.map((row) => row.pin)
+      ),
       next_cursor: nextCursor(rows)
     });
   }

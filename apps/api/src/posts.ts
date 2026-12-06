@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   inArray,
   max,
@@ -8,6 +9,7 @@ import {
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
+import { FEED_PER_PAGE, type FeedCursor } from './cursor.ts';
 import {
   type Database,
   generatedId,
@@ -22,7 +24,7 @@ import {
   postRevisions,
   posts
 } from './db/schema.ts';
-import { first } from './routing.ts';
+import { feedPage, first } from './routing.ts';
 
 export type PostContent = {
   body: string;
@@ -227,4 +229,30 @@ export function postRevisionImagesOfImagesDeletion(
   return db
     .delete(postRevisionImages)
     .where(inArray(postRevisionImages.imageId, imageIds));
+}
+
+export function postedPinsPage(
+  db: Database,
+  authorId: number,
+  cursor: FeedCursor | undefined,
+  pinCondition: SQL | undefined
+) {
+  return db
+    .select({ pin: pins, createdAt: posts.createdAt, id: posts.id })
+    .from(posts)
+    .innerJoin(pins, eq(pins.id, posts.pinId))
+    .where(
+      feedPage(
+        cursor,
+        posts.createdAt,
+        posts.id,
+        and(
+          eq(posts.userId, authorId),
+          eq(posts.status, 'published'),
+          pinCondition
+        )
+      )
+    )
+    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .limit(FEED_PER_PAGE);
 }

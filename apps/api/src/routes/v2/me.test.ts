@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { asc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chunks, database } from '../../db/client.ts';
-import { comments, notifications, posts } from '../../db/schema.ts';
+import { comments, notifications, pins, posts } from '../../db/schema.ts';
 import { get, idsOf, send } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
 import { bob, carol, variants } from '../../test/serialized.ts';
@@ -307,6 +307,52 @@ describe('notifications on a post', () => {
 });
 
 describe('GET /v2/me/pins', () => {
+  it('lists the pins the viewer posted on and may see, newest post first', async () => {
+    const before = await idsOf('/v2/me/pins', 'alice');
+    const db = database(env.DB);
+    const [hidden] = await db
+      .insert(pins)
+      .values({
+        mapId: ids.removedMap,
+        userId: ids.bob,
+        name: 'On a removed map',
+        comment: '',
+        latitude: 35,
+        longitude: 139,
+        status: 'published',
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: pins.id });
+    const added = await db
+      .insert(posts)
+      .values(
+        [ids.latte, hidden?.id ?? 0].map((pinId, index) => ({
+          pinId,
+          userId: ids.alice,
+          body: 'Alice was here',
+          createdAt: at(41 + index),
+          updatedAt: at(41 + index)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    try {
+      expect(await idsOf('/v2/me/pins', 'alice')).toEqual([
+        ids.latte,
+        ...before
+      ]);
+    } finally {
+      await db.delete(posts).where(
+        inArray(
+          posts.id,
+          added.map(({ id }) => id)
+        )
+      );
+      await db.delete(pins).where(eq(pins.id, hidden?.id ?? 0));
+    }
+  });
+
   it('reads the first of repeated cursors and rejects a malformed one', async () => {
     const first = await get('/v2/me/pins', 'alice');
 
