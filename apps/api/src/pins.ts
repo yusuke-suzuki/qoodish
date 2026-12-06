@@ -8,17 +8,21 @@ import type {
 import {
   and,
   asc,
+  countDistinct,
   eq,
   inArray,
   max,
+  or,
   type SQL,
-  type SQLWrapper
+  type SQLWrapper,
+  sql
 } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   type CommentRow,
   type CommentsOptions,
   commentBody,
+  commentsOn,
   commentsQuery,
   guestComment,
   viewerComment
@@ -27,6 +31,7 @@ import {
   chunks,
   currentTimestamp,
   type Database,
+  idList,
   inIds,
   reviseUntilCurrent,
   scalar,
@@ -42,17 +47,23 @@ import {
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
-  pins
+  pins,
+  posts,
+  votes
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
-import { pinPostStatements } from './posts.ts';
+import {
+  pinAuthorPostIds,
+  pinAuthorPostsQuery,
+  pinPostStatements
+} from './posts.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userSummary, usersQuery } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
 import { referenceablePin, shownTo, type Viewer } from './visibility.ts';
-import { type Likes, likesByVotable, likesQuery } from './votes.ts';
+import { type Likes, likesByVotable } from './votes.ts';
 
 export type PinRow = typeof pins.$inferSelect;
 
@@ -85,6 +96,38 @@ export type PinParts = {
   comments: CommentRow[];
 };
 
+function pinLikesQuery(
+  db: Database,
+  pinIds: readonly number[],
+  voterId?: number
+) {
+  return db
+    .select({
+      votableId: sql<number>`${pins.id}`.as('votable_id'),
+      likes: countDistinct(votes.voterId).as('likes'),
+      liked:
+        voterId === undefined
+          ? sql<number>`0`.as('liked')
+          : sql<number>`coalesce(max(${votes.voterId} = ${voterId}), 0)`.as(
+              'liked'
+            )
+    })
+    .from(pins)
+    .innerJoin(
+      posts,
+      and(eq(posts.pinId, pins.id), eq(posts.userId, pins.userId))
+    )
+    .innerJoin(
+      votes,
+      or(
+        and(eq(votes.votableType, 'Pin'), eq(votes.votableId, pins.id)),
+        and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
+      )
+    )
+    .where(inIds(pins.id, pinIds))
+    .groupBy(pins.id);
+}
+
 export async function loadPins(
   db: Database,
   rows: readonly PinRow[],
@@ -97,34 +140,49 @@ export async function loadPins(
   const pinIds = rows.map((row) => row.id);
   const revisionIds = uniqueIds(rows.map((row) => row.currentRevisionId));
 
-  const [authors, mapRefs, revisionImages, propertyOptions, likes, comments] =
-    await db.batch([
-      usersQuery(db, uniqueIds(rows.map((row) => row.userId))),
-      db
-        .select({ id: maps.id, name: maps.name, private: maps.private })
-        .from(maps)
-        .where(inIds(maps.id, uniqueIds(rows.map((row) => row.mapId)))),
-      db
-        .select({
-          revisionId: pinRevisionImages.pinRevisionId,
-          id: images.id,
-          url: images.url
-        })
-        .from(pinRevisionImages)
-        .innerJoin(images, eq(images.id, pinRevisionImages.imageId))
-        .where(inIds(pinRevisionImages.pinRevisionId, revisionIds))
-        .orderBy(asc(images.id)),
-      db
-        .select({
-          revisionId: pinRevisionPropertyOptions.pinRevisionId,
-          optionId: pinRevisionPropertyOptions.pinPropertyOptionId
-        })
-        .from(pinRevisionPropertyOptions)
-        .where(inIds(pinRevisionPropertyOptions.pinRevisionId, revisionIds))
-        .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId)),
-      likesQuery(db, 'Pin', pinIds, options.viewerId),
-      commentsQuery(db, 'Pin', pinIds, options)
-    ]);
+  const [
+    authors,
+    mapRefs,
+    revisionImages,
+    propertyOptions,
+    likes,
+    comments,
+    authorPosts
+  ] = await db.batch([
+    usersQuery(db, uniqueIds(rows.map((row) => row.userId))),
+    db
+      .select({ id: maps.id, name: maps.name, private: maps.private })
+      .from(maps)
+      .where(inIds(maps.id, uniqueIds(rows.map((row) => row.mapId)))),
+    db
+      .select({
+        revisionId: pinRevisionImages.pinRevisionId,
+        id: images.id,
+        url: images.url
+      })
+      .from(pinRevisionImages)
+      .innerJoin(images, eq(images.id, pinRevisionImages.imageId))
+      .where(inIds(pinRevisionImages.pinRevisionId, revisionIds))
+      .orderBy(asc(images.id)),
+    db
+      .select({
+        revisionId: pinRevisionPropertyOptions.pinRevisionId,
+        optionId: pinRevisionPropertyOptions.pinPropertyOptionId
+      })
+      .from(pinRevisionPropertyOptions)
+      .where(inIds(pinRevisionPropertyOptions.pinRevisionId, revisionIds))
+      .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId)),
+    pinLikesQuery(db, pinIds, options.viewerId),
+    commentsQuery(
+      db,
+      or(
+        commentsOn('Pin', idList(pinIds)),
+        commentsOn('Post', pinAuthorPostIds(db, idList(pinIds)))
+      ),
+      options
+    ),
+    pinAuthorPostsQuery(db, pinIds)
+  ]);
 
   const authorsById = new Map<number, UserRow>(
     authors.map((author) => [author.id, author])
@@ -136,7 +194,12 @@ export async function loadPins(
     (row) => row.revisionId
   );
   const likesOf = likesByVotable(likes);
-  const commentsByPin = Map.groupBy(comments, (row) => row.commentableId);
+  const pinOfPost = new Map(authorPosts.map((post) => [post.id, post.pinId]));
+  const commentsByPin = Map.groupBy(comments, (row) =>
+    row.commentableType === 'Post'
+      ? pinOfPost.get(row.commentableId)
+      : row.commentableId
+  );
 
   return rows.flatMap((row) => {
     const author = authorsById.get(row.userId);

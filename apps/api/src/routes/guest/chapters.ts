@@ -12,8 +12,9 @@ import {
   chapterSearchResults,
   guestChapters
 } from '../../chapters.ts';
-import { commentsQuery, guestComment } from '../../comments.ts';
+import { commentsOn, commentsQuery, guestComment } from '../../comments.ts';
 import { FEED_PER_PAGE } from '../../cursor.ts';
+import { idList } from '../../db/client.ts';
 import { chapters, comments } from '../../db/schema.ts';
 import { first } from '../../routing.ts';
 import { SEARCH_LIMIT, searchCondition } from '../../search.ts';
@@ -103,9 +104,13 @@ app.get(
           and(publicChapter(), eq(chapters.id, c.req.valid('param').chapterId))
         )
     );
-    const rows = await commentsQuery(db, 'Chapter', [chapter.id], {
-      visibleOnly: false
-    });
+    const rows = await commentsQuery(
+      db,
+      commentsOn('Chapter', idList([chapter.id])),
+      {
+        visibleOnly: false
+      }
+    );
 
     return c.json<GuestComment[]>(rows.map(guestComment));
   }

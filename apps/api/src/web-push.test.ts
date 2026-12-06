@@ -12,6 +12,7 @@ import { GOOGLE_TOKEN_URL } from './auth/service-account.ts';
 import { database } from './db/client.ts';
 import {
   blocks,
+  comments,
   devices,
   mutes,
   notifications,
@@ -169,6 +170,31 @@ beforeAll(async () => {
     notifierId: ids.alice,
     recipientId: erin
   });
+  const [postComment] = await db()
+    .insert(comments)
+    .values({
+      commentableType: 'Post',
+      commentableId: ids.shoyuPost,
+      userId: ids.bob,
+      body: 'On the post',
+      ...stamp
+    })
+    .returning({ id: comments.id });
+
+  await recordNotification('likedPost', {
+    key: 'liked',
+    notifiableType: 'Post',
+    notifiableId: ids.shoyuPost,
+    notifierId: ids.bob,
+    recipientId: ids.alice
+  });
+  await recordNotification('likedPostComment', {
+    key: 'liked',
+    notifiableType: 'Comment',
+    notifiableId: postComment?.id ?? 0,
+    notifierId: ids.alice,
+    recipientId: ids.bob
+  });
 });
 
 type Sent = { token: string; data: Record<string, string> };
@@ -319,6 +345,34 @@ describe('deliverWebPush', () => {
       'likedComment'
     ]);
     expect(result.retryMessages).toEqual([]);
+  });
+
+  it('sends a notification on a post as one on its pin', async () => {
+    const { sent } = mockGoogle();
+
+    await deliver(['likedPost', 'likedPostComment']);
+
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        {
+          token: 'alice-device',
+          data: expect.objectContaining({
+            click_action: `${env.WEB_ENDPOINT}/pins/${ids.shoyu}`,
+            notification_id: String(notificationIds.likedPost),
+            notifiable_id: String(ids.shoyu),
+            notifiable_type: 'pin'
+          })
+        },
+        {
+          token: 'bob-phone',
+          data: expect.objectContaining({
+            click_action: `${env.WEB_ENDPOINT}/pins/${ids.shoyu}`,
+            notification_id: String(notificationIds.likedPostComment),
+            notifiable_type: 'comment'
+          })
+        }
+      ])
+    );
   });
 
   it.each([

@@ -1,9 +1,17 @@
 import type { GuestPin } from '@qoodish/api-contract';
-import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  countDistinct,
+  desc,
+  eq,
+  getTableColumns,
+  or
+} from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
-import { pins, votes } from '../../db/schema.ts';
+import { pins, posts, votes } from '../../db/schema.ts';
 import { ApiError } from '../../errors.ts';
 import { guestPins } from '../../pins.ts';
 import { first } from '../../routing.ts';
@@ -76,12 +84,19 @@ app.get('/', listingQuery, async (c) => {
           .select(getTableColumns(pins))
           .from(pins)
           .innerJoin(
+            posts,
+            and(eq(posts.pinId, pins.id), eq(posts.userId, pins.userId))
+          )
+          .innerJoin(
             votes,
-            and(eq(votes.votableType, 'Pin'), eq(votes.votableId, pins.id))
+            or(
+              and(eq(votes.votableType, 'Pin'), eq(votes.votableId, pins.id)),
+              and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
+            )
           )
           .where(publicPin())
           .groupBy(pins.id)
-          .orderBy(desc(count(votes.id)), asc(pins.id))
+          .orderBy(desc(countDistinct(votes.voterId)), asc(pins.id))
           .limit(POPULAR_PINS_LIMIT)
       )
     );

@@ -41,6 +41,8 @@ import {
   notifications,
   pinRevisionImages,
   pins,
+  postRevisionImages,
+  posts,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
@@ -48,7 +50,7 @@ import { primaryImage } from './images.ts';
 import { first } from './routing.ts';
 import { type UserRow, userSummary, usersQuery } from './users.ts';
 import {
-  type ModeratableType,
+  type ContentType,
   noBlockBetween,
   shownTo,
   type Viewer
@@ -85,9 +87,16 @@ function groupKey(row: {
 }
 
 function displayable(db: Database): SQL | undefined {
-  const present = (table: typeof pins | typeof maps | typeof chapters) =>
-    db.select({ id: table.id }).from(table).where(ne(table.status, 'deleted'));
+  const present = (
+    table: typeof pins | typeof posts | typeof maps | typeof chapters,
+    condition?: SQL
+  ) =>
+    db
+      .select({ id: table.id })
+      .from(table)
+      .where(and(ne(table.status, 'deleted'), condition));
   const presentPins = present(pins);
+  const presentPosts = present(posts, inArray(posts.pinId, presentPins));
   const presentChapters = present(chapters);
   const notifiableIn = (type: string, ids: SQLWrapper) =>
     and(
@@ -102,6 +111,7 @@ function displayable(db: Database): SQL | undefined {
 
   return or(
     notifiableIn('Pin', presentPins),
+    notifiableIn('Post', presentPosts),
     notifiableIn('Map', present(maps)),
     notifiableIn('Chapter', presentChapters),
     notifiableIn(
@@ -114,6 +124,7 @@ function displayable(db: Database): SQL | undefined {
             ne(comments.status, 'deleted'),
             or(
               commentOn('Pin', presentPins),
+              commentOn('Post', presentPosts),
               commentOn('Chapter', presentChapters)
             )
           )
@@ -300,7 +311,7 @@ export function recordNotification(
     acrossBlocks = false
   }: {
     key: NotificationKey;
-    notifiable: { type: ModeratableType; id: number };
+    notifiable: { type: ContentType; id: number };
     notifierId: number;
     recipientId: number;
     now: string;
@@ -346,7 +357,7 @@ export function notNotifiedYet(
     notifierId
   }: {
     key: NotificationKey;
-    notifiable: { type: ModeratableType; id: number };
+    notifiable: { type: ContentType; id: number };
     notifierId?: number;
   }
 ): SQL {
@@ -409,6 +420,25 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
       .where(or(inIds(pins.id, idsOf('Pin')), commentable('Pin', pins.id))),
     db
       .select({
+        id: posts.id,
+        pinId: posts.pinId,
+        status: posts.status,
+        imageUrl: firstImageUrl(
+          db
+            .select({ url: images.url })
+            .from(postRevisionImages)
+            .innerJoin(images, eq(images.id, postRevisionImages.imageId))
+            .where(
+              eq(postRevisionImages.postRevisionId, posts.currentRevisionId)
+            )
+            .orderBy(asc(images.id))
+            .limit(1)
+        )
+      })
+      .from(posts)
+      .where(or(inIds(posts.id, idsOf('Post')), commentable('Post', posts.id))),
+    db
+      .select({
         id: maps.id,
         status: maps.status,
         imageUrl: firstImageUrl(
@@ -462,7 +492,7 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
   ] as const;
 }
 
-type PostRow = Notifiable & { id: number };
+type ContentRow = Notifiable & { id: number };
 
 type CommentRef = {
   id: number;
@@ -471,37 +501,64 @@ type CommentRef = {
   commentableId: number;
 };
 
-type NotifiableRows = readonly [PostRow[], PostRow[], PostRow[], CommentRef[]];
+type NotifiableRows = readonly [
+  ContentRow[],
+  (ContentRow & { pinId: number })[],
+  ContentRow[],
+  ContentRow[],
+  CommentRef[]
+];
 
-type Shown = { imageUrl: string | null; linked: NotifiableLink };
+type Shown = {
+  imageUrl: string | null;
+  subject: NotifiableLink;
+  linked: NotifiableLink;
+};
+
+type Content = Notifiable & { shownAs: NotifiableLink };
 
 function notifiableResolver([
   pinRows,
+  postRows,
   mapRows,
   chapterRows,
   commentRows
 ]: NotifiableRows) {
-  const posts = new Map<string, Notifiable>([
-    ...pinRows.map((row) => [`Pin:${row.id}`, row] as const),
-    ...mapRows.map((row) => [`Map:${row.id}`, row] as const),
-    ...chapterRows.map((row) => [`Chapter:${row.id}`, row] as const)
+  const shownAsItself =
+    (type: string) =>
+    (row: ContentRow): [string, Content] => [
+      `${type}:${row.id}`,
+      { ...row, shownAs: { type, id: row.id } }
+    ];
+  const contents = new Map<string, Content>([
+    ...pinRows.map(shownAsItself('Pin')),
+    ...postRows.map((row): [string, Content] => [
+      `Post:${row.id}`,
+      { ...row, shownAs: { type: 'Pin', id: row.pinId } }
+    ]),
+    ...mapRows.map(shownAsItself('Map')),
+    ...chapterRows.map(shownAsItself('Chapter'))
   ]);
   const commentsById = new Map(commentRows.map((row) => [row.id, row]));
-  const present = (post: Notifiable | undefined): post is Notifiable =>
-    post !== undefined && post.status !== 'deleted';
+  const present = (content: Content | undefined): content is Content =>
+    content !== undefined && content.status !== 'deleted';
 
   return (type: string, id: number): Shown | null => {
     if (type !== 'Comment') {
-      const post = posts.get(`${type}:${id}`);
+      const content = contents.get(`${type}:${id}`);
 
-      return present(post)
-        ? { imageUrl: post.imageUrl, linked: { type, id } }
+      return present(content)
+        ? {
+            imageUrl: content.imageUrl,
+            subject: content.shownAs,
+            linked: content.shownAs
+          }
         : null;
     }
 
     const comment = commentsById.get(id);
     const parent = comment
-      ? posts.get(`${comment.commentableType}:${comment.commentableId}`)
+      ? contents.get(`${comment.commentableType}:${comment.commentableId}`)
       : undefined;
 
     if (!comment || comment.status === 'deleted' || !present(parent)) {
@@ -510,7 +567,8 @@ function notifiableResolver([
 
     return {
       imageUrl: parent.imageUrl,
-      linked: { type: comment.commentableType, id: comment.commentableId }
+      subject: { type, id },
+      linked: parent.shownAs
     };
   };
 }
@@ -537,10 +595,10 @@ function renderNotification(
   return {
     id: notification.id,
     key,
-    click_action: clickAction(key, { type, id }, shown.linked),
+    click_action: clickAction(key, shown.subject, shown.linked),
     notifiable: {
-      id,
-      type: type.toLowerCase() as NotifiableType,
+      id: shown.subject.id,
+      type: shown.subject.type.toLowerCase() as NotifiableType,
       ...primaryImage(shown.imageUrl ?? undefined)
     },
     notifier: userSummary(notifier),
@@ -568,9 +626,9 @@ export async function readNotification(
     ])
   ]);
   const [notifier] = notifiers;
-  const { notifiableType } = notification;
+  const { notifiableType, notifiableId } = notification;
 
-  if (!notifier || notifiableType === null) {
+  if (!notifier || notifiableType === null || notifiableId === null) {
     throw new ApiError('NotFound');
   }
 
@@ -584,6 +642,12 @@ export async function readNotification(
     throw new ApiError('NotFound');
   }
 
+  const groups = [
+    { type: notifiableType, id: notifiableId },
+    ...(notifiableType === 'Post'
+      ? [{ type: 'Pin', id: rendered.notifiable.id }]
+      : [])
+  ];
   const updated = await db
     .update(notifications)
     .set({ read: true, updatedAt: currentTimestamp() })
@@ -592,8 +656,14 @@ export async function readNotification(
         eq(notifications.recipientType, 'User'),
         eq(notifications.recipientId, viewer.id),
         eq(notifications.key, rendered.key),
-        eq(notifications.notifiableType, notifiableType),
-        eq(notifications.notifiableId, rendered.notifiable.id),
+        or(
+          ...groups.map(({ type, id }) =>
+            and(
+              eq(notifications.notifiableType, type),
+              eq(notifications.notifiableId, id)
+            )
+          )
+        ),
         lte(notifications.id, notification.id),
         or(eq(notifications.read, false), isNull(notifications.read))
       )
@@ -610,7 +680,7 @@ export async function readNotification(
 
 export function notificationsOnDeletion(
   db: Database,
-  type: ModeratableType,
+  type: ContentType,
   notifiableIds: SQLWrapper
 ) {
   return db

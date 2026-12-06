@@ -7,8 +7,15 @@ import {
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
-import { type Database, generatedId, scalar, selected } from './db/client.ts';
+import {
+  type Database,
+  generatedId,
+  inIds,
+  scalar,
+  selected
+} from './db/client.ts';
 import { pins, postRevisionImages, postRevisions, posts } from './db/schema.ts';
+import { first } from './routing.ts';
 
 export type PostContent = {
   body: string;
@@ -25,6 +32,33 @@ function postOf(
       .from(posts)
       .where(and(eq(posts.pinId, pinId), eq(posts.userId, authorId)))
   );
+}
+
+function byPinAuthor() {
+  return and(eq(pins.id, posts.pinId), eq(pins.userId, posts.userId));
+}
+
+export function pinAuthorPostIds(db: Database, pinIds: SQLWrapper) {
+  return db
+    .select({ id: posts.id })
+    .from(posts)
+    .innerJoin(pins, byPinAuthor())
+    .where(inArray(pins.id, pinIds));
+}
+
+export function pinAuthorPostsQuery(db: Database, pinIds: readonly number[]) {
+  return db
+    .select({ id: posts.id, pinId: posts.pinId })
+    .from(posts)
+    .innerJoin(pins, byPinAuthor())
+    .where(inIds(pins.id, pinIds));
+}
+
+export async function pinAuthorPostOf(
+  db: Database,
+  pinId: number
+): Promise<number> {
+  return first(await pinAuthorPostsQuery(db, [pinId])).id;
 }
 
 export function pinPostStatements(

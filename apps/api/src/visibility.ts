@@ -25,6 +25,8 @@ import {
 
 export type ModeratableType = 'Map' | 'Pin' | 'Chapter' | 'Comment';
 
+export type ContentType = ModeratableType | 'Post';
+
 export type Viewer = {
   id: number;
   blocking: ReadonlySet<number>;
