@@ -12,6 +12,9 @@ import {
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
+  postRevisionImages,
+  postRevisions,
+  posts,
   userRevisions,
   users,
   votes
@@ -63,6 +66,33 @@ export async function pinRevisionsOf(pinId: number) {
     propertyOptionIds: revisionOptions
       .filter((option) => option.pinRevisionId === revision.id)
       .map((option) => option.pinPropertyOptionId)
+  }));
+}
+
+export async function postsOf(pinId: number) {
+  const [rows, revisions, revisionImages] = await db().batch([
+    db()
+      .select()
+      .from(posts)
+      .where(eq(posts.pinId, pinId))
+      .orderBy(asc(posts.id)),
+    db().select().from(postRevisions).orderBy(asc(postRevisions.id)),
+    db()
+      .select()
+      .from(postRevisionImages)
+      .orderBy(asc(postRevisionImages.imageId))
+  ]);
+
+  return rows.map((post) => ({
+    ...post,
+    revisions: revisions
+      .filter((revision) => revision.postId === post.id)
+      .map((revision) => ({
+        ...revision,
+        imageIds: revisionImages
+          .filter((image) => image.postRevisionId === revision.id)
+          .map((image) => image.imageId)
+      }))
   }));
 }
 

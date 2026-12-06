@@ -61,6 +61,10 @@ import {
   pinRevisionsDeletion,
   pinsDeletion
 } from './pins.ts';
+import {
+  postRevisionImagesOfImagesDeletion,
+  postsOfPinsDeletion
+} from './posts.ts';
 import { detachReportsFromUser } from './reports.ts';
 import { userDeletion, userRevisionsDeletion } from './users.ts';
 import { votesByUserDeletion, votesOnDeletion } from './votes.ts';
@@ -129,6 +133,7 @@ function accountDeletion(
     votesOnDeletion(db, 'Pin', removedPins),
     notificationsOnDeletion(db, 'Pin', removedPins),
     ...detachJourneysFromPins(db, removedPins),
+    ...postsOfPinsDeletion(db, removedPins),
     pinsDeletion(db, removedPins),
     ...pinPropertiesDeletion(db, removedProperties),
     ...mapRevisionsDeletion(db, ownedMaps),
@@ -154,6 +159,7 @@ function accountDeletion(
     userRevisionsDeletion(db, userId),
     mapRevisionImagesOfImagesDeletion(db, ownedImages),
     pinRevisionImagesOfImagesDeletion(db, ownedImages),
+    postRevisionImagesOfImagesDeletion(db, ownedImages),
     chapterRevisionImagesOfImagesDeletion(db, ownedImages),
     checkinImagesOfImagesDeletion(db, ownedImages),
     imagesDeletion(db, ownedImages, deletedImageIds),

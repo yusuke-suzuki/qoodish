@@ -20,6 +20,9 @@ import {
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
+  postRevisionImages,
+  postRevisions,
+  posts,
   staffMembers,
   users,
   votes
@@ -72,6 +75,7 @@ export const ids = {
   secretPin: 4,
   latte: 5,
   feedPins: 100,
+  shoyuPost: 1,
   taste: 1,
   retiredProperty: 2,
   salty: 1,
@@ -108,7 +112,7 @@ function decision(
 
 async function linkRevision(
   db: Database,
-  table: typeof maps | typeof pins | typeof chapters,
+  table: typeof maps | typeof pins | typeof posts | typeof chapters,
   id: number,
   revisionId: number
 ) {
@@ -351,6 +355,26 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     { pinRevisionId: 1, pinPropertyOptionId: ids.salty, ...stamp }
   ]);
   await linkRevision(db, pins, ids.shoyu, 1);
+  await db.insert(posts).values({
+    id: ids.shoyuPost,
+    pinId: ids.shoyu,
+    userId: ids.alice,
+    body: 'Notes on Shoyu Ramen',
+    createdAt: at(20),
+    updatedAt: at(20)
+  });
+  await db.insert(postRevisions).values({
+    id: 1,
+    postId: ids.shoyuPost,
+    userId: ids.alice,
+    body: 'Notes on Shoyu Ramen',
+    ...stamp
+  });
+  await db.insert(postRevisionImages).values([
+    { postRevisionId: 1, imageId: ids.shoyuSecondImage, ...stamp },
+    { postRevisionId: 1, imageId: ids.shoyuImage, ...stamp }
+  ]);
+  await linkRevision(db, posts, ids.shoyuPost, 1);
 
   const chapter = (
     id: number,

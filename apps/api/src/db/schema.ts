@@ -462,6 +462,77 @@ export const pinRevisionPropertyOptions = sqliteTable(
   ]
 );
 
+export const posts = sqliteTable(
+  'posts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    body: text('body').notNull(),
+    createdAt: text('created_at').notNull(),
+    currentRevisionId: integer('current_revision_id').references(
+      (): AnySQLiteColumn => postRevisions.id,
+      { onDelete: 'set null' }
+    ),
+    pinId: integer('pin_id')
+      .notNull()
+      .references(() => pins.id),
+    status: text('status').notNull().default('published'),
+    updatedAt: text('updated_at').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id)
+  },
+  (t) => [
+    uniqueIndex('index_posts_on_pin_id_and_user_id_published')
+      .on(t.pinId, t.userId)
+      .where(sql`status = 'published'`),
+    index('index_posts_on_current_revision_id').on(t.currentRevisionId),
+    index('index_posts_on_pin_id').on(t.pinId),
+    index('index_posts_on_user_id_and_created_at').on(t.userId, t.createdAt)
+  ]
+);
+
+export const postRevisions = sqliteTable(
+  'post_revisions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    body: text('body').notNull(),
+    createdAt: text('created_at').notNull(),
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id),
+    status: text('status').notNull().default('published'),
+    updatedAt: text('updated_at').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id)
+  },
+  (t) => [
+    index('index_post_revisions_on_post_id_and_id').on(t.postId, t.id),
+    index('index_post_revisions_on_user_id').on(t.userId)
+  ]
+);
+
+export const postRevisionImages = sqliteTable(
+  'post_revision_images',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    imageId: integer('image_id')
+      .notNull()
+      .references(() => images.id),
+    postRevisionId: integer('post_revision_id')
+      .notNull()
+      .references(() => postRevisions.id),
+    updatedAt: text('updated_at').notNull()
+  },
+  (t) => [
+    uniqueIndex(
+      'index_post_revision_images_on_post_revision_id_and_image_id'
+    ).on(t.postRevisionId, t.imageId),
+    index('index_post_revision_images_on_image_id').on(t.imageId)
+  ]
+);
+
 export const journeys = sqliteTable(
   'journeys',
   {

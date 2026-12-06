@@ -88,6 +88,13 @@ erDiagram
   maps ||..o{ pins : "map_id"
   pin_revisions |o..o{ pins : "current_revision_id"
   users ||..o{ pins : "user_id"
+  images ||..o{ post_revision_images : "image_id"
+  post_revisions ||..o{ post_revision_images : "post_revision_id"
+  posts ||..o{ post_revisions : "post_id"
+  users ||..o{ post_revisions : "user_id"
+  pins ||..o{ posts : "pin_id"
+  post_revisions |o..o{ posts : "current_revision_id"
+  users ||..o{ posts : "user_id"
   users |o..o{ reports : "reporter_id"
   roles ||..o{ role_permissions : "role_id"
   roles ||..o{ staff_member_roles : "role_id"
@@ -388,6 +395,32 @@ erDiagram
     real longitude
     integer map_id FK
     text name
+    text status
+    text updated_at
+    integer user_id FK
+  }
+  post_revision_images {
+    integer id PK
+    text created_at
+    integer image_id FK
+    integer post_revision_id FK
+    text updated_at
+  }
+  post_revisions {
+    integer id PK
+    text body
+    text created_at
+    integer post_id FK
+    text status
+    text updated_at
+    integer user_id FK
+  }
+  posts {
+    integer id PK
+    text body
+    text created_at
+    integer current_revision_id FK
+    integer pin_id FK
     text status
     text updated_at
     integer user_id FK
