@@ -72,6 +72,14 @@ export function shownTo(viewer: Viewer, userId: SQLWrapper): SQL | undefined {
   );
 }
 
+export function isShownTo(viewer: Viewer, userId: number): boolean {
+  return (
+    !viewer.blockedBy.has(userId) &&
+    !viewer.blocking.has(userId) &&
+    !viewer.muting.has(userId)
+  );
+}
+
 const qb = new QueryBuilder();
 
 function removedIds(type: ModeratableType) {

@@ -12,6 +12,31 @@ beforeAll(async () => {
   await seedWorld(env.DB);
 });
 
+const pinComments = [
+  {
+    id: ids.pinComment,
+    author: bob,
+    body: `Comment ${ids.pinComment}`,
+    likes_count: 1,
+    created_at: at(26, ids.pinComment),
+    updated_at: at(26, ids.pinComment),
+    pin_id: ids.shoyu
+  }
+];
+
+const shoyuImages = [
+  {
+    id: ids.shoyuImage,
+    url: `${IMAGE_BASE}/shoyu/public`,
+    ...withoutUrl(variants('shoyu'))
+  },
+  {
+    id: ids.shoyuSecondImage,
+    url: `${IMAGE_BASE}/shoyu-2/public`,
+    ...withoutUrl(variants('shoyu-2'))
+  }
+];
+
 const shoyuPin = {
   id: ids.shoyu,
   name: 'Shoyu Ramen',
@@ -19,32 +44,23 @@ const shoyuPin = {
   longitude: 139.7,
   author: alice,
   comment: 'Notes on Shoyu Ramen',
-  comments: [
-    {
-      id: ids.pinComment,
-      author: bob,
-      body: `Comment ${ids.pinComment}`,
-      likes_count: 1,
-      created_at: at(26, ids.pinComment),
-      updated_at: at(26, ids.pinComment),
-      pin_id: ids.shoyu
-    }
-  ],
-  images: [
-    {
-      id: ids.shoyuImage,
-      url: `${IMAGE_BASE}/shoyu/public`,
-      ...withoutUrl(variants('shoyu'))
-    },
-    {
-      id: ids.shoyuSecondImage,
-      url: `${IMAGE_BASE}/shoyu-2/public`,
-      ...withoutUrl(variants('shoyu-2'))
-    }
-  ],
+  comments: pinComments,
+  images: shoyuImages,
   property_option_ids: [ids.salty, ids.sweet],
   map: { id: ids.ramen, name: 'Tokyo Ramen', private: false },
   likes_count: 2,
+  posts: [
+    {
+      id: ids.shoyuPost,
+      author: alice,
+      body: 'Notes on Shoyu Ramen',
+      images: shoyuImages,
+      comments: pinComments,
+      likes_count: 2,
+      created_at: at(20),
+      updated_at: at(20)
+    }
+  ],
   created_at: at(20),
   updated_at: at(20)
 };

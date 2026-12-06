@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   eq,
   inArray,
   max,
@@ -14,7 +15,13 @@ import {
   scalar,
   selected
 } from './db/client.ts';
-import { pins, postRevisionImages, postRevisions, posts } from './db/schema.ts';
+import {
+  images,
+  pins,
+  postRevisionImages,
+  postRevisions,
+  posts
+} from './db/schema.ts';
 import { first } from './routing.ts';
 
 export type PostContent = {
@@ -59,6 +66,55 @@ export async function pinAuthorPostOf(
   pinId: number
 ): Promise<number> {
   return first(await pinAuthorPostsQuery(db, [pinId])).id;
+}
+
+function postsOn(pinIds: SQLWrapper): SQL | undefined {
+  return and(inArray(posts.pinId, pinIds), eq(posts.status, 'published'));
+}
+
+export function postIdsOn(db: Database, pinIds: SQLWrapper) {
+  return db.select({ id: posts.id }).from(posts).where(postsOn(pinIds));
+}
+
+export function postsOnQuery(db: Database, pinIds: SQLWrapper) {
+  return db
+    .select({
+      id: posts.id,
+      pinId: posts.pinId,
+      authorId: posts.userId,
+      revisionId: posts.currentRevisionId,
+      body: posts.body,
+      createdAt: posts.createdAt,
+      updatedAt: posts.updatedAt
+    })
+    .from(posts)
+    .where(postsOn(pinIds))
+    .orderBy(asc(posts.createdAt), asc(posts.id));
+}
+
+export function postAuthorIdsOn(db: Database, pinIds: SQLWrapper) {
+  return db.select({ id: posts.userId }).from(posts).where(postsOn(pinIds));
+}
+
+export function postImagesOnQuery(db: Database, pinIds: SQLWrapper) {
+  return db
+    .select({
+      revisionId: postRevisionImages.postRevisionId,
+      id: images.id,
+      url: images.url
+    })
+    .from(postRevisionImages)
+    .innerJoin(images, eq(images.id, postRevisionImages.imageId))
+    .where(
+      inArray(
+        postRevisionImages.postRevisionId,
+        db
+          .select({ id: posts.currentRevisionId })
+          .from(posts)
+          .where(postsOn(pinIds))
+      )
+    )
+    .orderBy(asc(images.id));
 }
 
 export function pinPostStatements(
