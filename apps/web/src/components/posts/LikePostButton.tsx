@@ -1,7 +1,7 @@
 import { Favorite, FavoriteBorder } from '@mui/icons-material';
 import { Checkbox, Tooltip } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
-import { type ChangeEvent, useContext, useState, useTransition } from 'react';
+import { type ChangeEvent, useContext, useTransition } from 'react';
 import type { PostItem } from '../../../types/index.ts';
 import { likePost, unlikePost } from '../../actions/posts.ts';
 import AuthContext from '../../context/AuthContext.ts';
@@ -9,13 +9,18 @@ import useDictionary from '../../hooks/useDictionary.ts';
 
 type Props = {
   post: PostItem;
+  liked: boolean;
+  onLikedChange: (liked: boolean) => void;
 };
 
-export default function LikePostButton({ post }: Props) {
+export default function LikePostButton({
+  post,
+  liked: checked,
+  onLikedChange: setChecked
+}: Props) {
   const { authenticated, setSignInRequired } = useContext(AuthContext);
   const dictionary = useDictionary();
 
-  const [checked, setChecked] = useState(post.liked ?? false);
   const [isPending, startTransition] = useTransition();
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {

@@ -9,12 +9,15 @@ import {
   Link as MuiLink,
   Typography
 } from '@mui/material';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { PostItem } from '../../../types/index.ts';
+import type { ContentRef, PostItem } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import LikePostButton from '../posts/LikePostButton.tsx';
 import PostMenuButton from '../posts/PostMenuButton.tsx';
+import CommentForm from './CommentForm.tsx';
+import CommentList from './CommentList.tsx';
 import ContentCardHeader from './ContentCardHeader.tsx';
 import Link from './Link.tsx';
 import PhotoGrid from './PhotoGrid.tsx';
@@ -27,6 +30,7 @@ type Props = {
   onDeleted: (post: PostItem) => void;
   onMuted?: (authorId: number) => void;
   onBlocked?: (authorId: number) => void;
+  detail?: boolean;
 };
 
 export default function PostCard({
@@ -34,17 +38,29 @@ export default function PostCard({
   onEdited,
   onDeleted,
   onMuted,
-  onBlocked
+  onBlocked,
+  detail
 }: Props) {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
+  const router = useRouter();
 
   const [dialog, setDialog] = useState<PostDialog>(null);
+  const [liked, setLiked] = useState(post.liked ?? false);
 
   const { pin } = post;
   const postPath = `/posts/${post.id}`;
 
+  const subject: ContentRef = { type: 'post', id: post.id, pinId: pin.id };
+
   const closeDialog = () => setDialog(null);
+
+  const likeAndShare = (
+    <>
+      <LikePostButton post={post} liked={liked} onLikedChange={setLiked} />
+      <ShareButton title={pin.name} path={postPath} />
+    </>
+  );
 
   return (
     <Card>
@@ -60,6 +76,7 @@ export default function PostCard({
             onReportClick={() => setDialog('report')}
             onMuted={onMuted}
             onBlocked={onBlocked}
+            hideDetail={detail}
           />
         }
       />
@@ -83,20 +100,41 @@ export default function PostCard({
           <PhotoGrid images={post.images} title={pin.name} />
         )}
       </CardContent>
-      <CardActions>
-        <LikePostButton post={post} />
+      {detail ? (
+        <CardActions sx={{ p: 2 }}>
+          <CommentForm
+            subject={subject}
+            onCommentAdded={router.refresh}
+            collapsedAction={likeAndShare}
+          />
+        </CardActions>
+      ) : (
+        <CardActions>
+          <LikePostButton post={post} liked={liked} onLikedChange={setLiked} />
 
-        <IconButton
-          LinkComponent={Link}
-          href={localePath(postPath)}
-          title={dictionary.comment}
-          aria-label={dictionary.comment}
-        >
-          <Comment />
-        </IconButton>
+          <IconButton
+            LinkComponent={Link}
+            href={localePath(postPath)}
+            title={dictionary.comment}
+            aria-label={dictionary.comment}
+          >
+            <Comment />
+          </IconButton>
 
-        <ShareButton title={pin.name} path={postPath} />
-      </CardActions>
+          <ShareButton title={pin.name} path={postPath} />
+        </CardActions>
+      )}
+
+      {detail && post.comments.length > 0 && (
+        <CardContent>
+          <CommentList
+            subject={subject}
+            comments={post.comments}
+            onDeleted={router.refresh}
+            onLiked={router.refresh}
+          />
+        </CardContent>
+      )}
 
       <PostDialogs
         post={post}
