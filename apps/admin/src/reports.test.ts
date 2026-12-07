@@ -58,6 +58,17 @@ describe('publicPath', () => {
     );
   });
 
+  it('links a post to the pin it was posted on', () => {
+    assert.equal(
+      publicPath({
+        moderatable_type: 'Post',
+        moderatable_id: 8,
+        moderatable_parent: { type: 'Pin', id: 5 }
+      }),
+      '/pins/5'
+    );
+  });
+
   it('links a journal to the user it belongs to', () => {
     assert.equal(
       publicPath({

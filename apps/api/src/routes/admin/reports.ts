@@ -135,6 +135,23 @@ async function commentTarget(
   return { currentRevisionId: comment.currentRevisionId, parent };
 }
 
+async function postTarget(
+  db: Database,
+  targetId: number
+): Promise<ModerationTarget | undefined> {
+  const [post] = await db
+    .select({ currentRevisionId: posts.currentRevisionId, pinId: posts.pinId })
+    .from(posts)
+    .where(eq(posts.id, targetId));
+
+  return (
+    post && {
+      currentRevisionId: post.currentRevisionId,
+      parent: { type: 'Pin', id: post.pinId }
+    }
+  );
+}
+
 async function journalTarget(
   db: Database,
   targetId: number
@@ -163,6 +180,8 @@ function moderationTarget(
   switch (moderatableType(type)) {
     case 'Pin':
       return revisionOf(db, pins, targetId);
+    case 'Post':
+      return postTarget(db, targetId);
     case 'Map':
       return revisionOf(db, maps, targetId);
     case 'Chapter':

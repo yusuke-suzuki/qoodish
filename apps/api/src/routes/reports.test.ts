@@ -1,8 +1,13 @@
 import { env } from 'cloudflare:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../db/client.ts';
-import { comments, moderationDecisions, reports } from '../db/schema.ts';
+import {
+  blocks,
+  comments,
+  moderationDecisions,
+  reports
+} from '../db/schema.ts';
 import { send } from '../test/client.ts';
 import { pinPostOf } from '../test/records.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
@@ -67,8 +72,18 @@ describe('POST /reports', () => {
     ]);
   });
 
-  it('files reports on a comment, a map, a chapter, a journal and a user', async () => {
+  it('files reports on a post, a comment, a map, a chapter, a journal and a user', async () => {
     const targets = [
+      [
+        'Post',
+        ids.shoyuPost,
+        'bob',
+        [
+          'Notes on Shoyu Ramen',
+          `${IMAGE_BASE}/shoyu/public`,
+          `${IMAGE_BASE}/shoyu-2/public`
+        ].join('\n')
+      ],
       ['Comment', ids.pinComment, 'alice', 'Comment 1'],
       [
         'Map',
@@ -158,6 +173,65 @@ describe('POST /reports', () => {
     expect((await filed(body.id))?.contentSnapshot).toBe(
       'On the post of Carol'
     );
+  });
+
+  it('answers 404 on a post the reporter cannot reference', async () => {
+    const created = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Ramen to Share',
+      comment: 'Alice first',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+    const posted = await send(
+      'POST',
+      `/pins/${created.body.id}/posts`,
+      'carol',
+      {
+        body: 'Carol next'
+      }
+    );
+    const carolPost = posted.body.posts.at(-1).id as number;
+    const report = (reporter: string, id: number) =>
+      send('POST', '/reports', reporter, {
+        moderatable_type: 'Post',
+        moderatable_id: id,
+        category: 'spam'
+      });
+
+    await db()
+      .insert(blocks)
+      .values({ blockerId: ids.carol, blockedId: ids.bob, createdAt: at(30) });
+
+    try {
+      const before = await reportCount();
+
+      expect((await report('bob', carolPost)).status).toBe(404);
+      expect((await report('bob', await pinPostOf(ids.secretPin))).status).toBe(
+        404
+      );
+
+      await db().insert(moderationDecisions).values({
+        moderatableType: 'Post',
+        moderatableId: carolPost,
+        outcome: 'removed',
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: currentTimestamp()
+      });
+
+      expect((await report('alice', carolPost)).status).toBe(404);
+      expect(await reportCount()).toBe(before);
+    } finally {
+      await db().delete(blocks).where(eq(blocks.blockerId, ids.carol));
+      await db()
+        .delete(moderationDecisions)
+        .where(
+          and(
+            eq(moderationDecisions.moderatableType, 'Post'),
+            eq(moderationDecisions.moderatableId, carolPost)
+          )
+        );
+    }
   });
 
   it('records the locale of the request', async () => {
