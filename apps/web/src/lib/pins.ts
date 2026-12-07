@@ -59,9 +59,3 @@ export async function getPinFeed(
   await cachePublic(cursor ? 300 : 900, [PINS_TAG]);
   return apiFetchPage<Pin>('/v2/pins', { lang, guest: true, cursor });
 }
-
-export function getTimelinePins(cursor?: string): Promise<CursorPage<Pin>> {
-  return apiFetchPage<Pin>('/v2/pins', {
-    cursor
-  });
-}

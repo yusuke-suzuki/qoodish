@@ -1,9 +1,10 @@
 'use server';
 
-import type { Pin } from '../../types/index.ts';
+import type { CursorPage, NoteWithPin, Pin } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
+import { getTimelineNotes } from '../lib/notes.ts';
 import { revalidateTags } from '../lib/revalidate.ts';
 
 type NoteParams = {
@@ -16,6 +17,12 @@ type ActionResult<T = null> = {
   data?: T | null;
   error?: string;
 };
+
+export async function fetchMoreTimelineNotes(
+  cursor: string
+): Promise<CursorPage<NoteWithPin>> {
+  return getTimelineNotes(cursor);
+}
 
 function pinTags(pinId: number, pin: Pin | null): (string | null)[] {
   return [pinTag(pinId), PINS_TAG, pin && mapTag(pin.map.id)];

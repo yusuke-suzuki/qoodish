@@ -4,15 +4,9 @@ import type { CursorPage, Pin } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
-import { getPinFeed, getTimelinePins } from '../lib/pins.ts';
+import { getPinFeed } from '../lib/pins.ts';
 import { revalidateTags } from '../lib/revalidate.ts';
 import { getMyPins, getUserPins } from '../lib/users.ts';
-
-export async function fetchMoreTimelinePins(
-  cursor: string
-): Promise<CursorPage<Pin>> {
-  return getTimelinePins(cursor);
-}
 
 export async function fetchMorePinFeed(
   lang: string,

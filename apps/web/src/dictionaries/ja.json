@@ -549,5 +549,10 @@
   "emoji category activities": "遊び・趣味",
   "emoji category travel": "移動",
   "emoji category symbols": "記号",
-  "custom color": "その他の色"
+  "custom color": "その他の色",
+  "edit a note": "ノートを編集する",
+  "edit note success": "ノートを更新しました",
+  "sure to delete note": "このノートを削除してもよろしいですか？",
+  "delete note success": "ノートを削除しました",
+  "delete note failed": "ノートの削除に失敗しました"
 }
