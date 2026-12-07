@@ -8,7 +8,7 @@ type Props = {
   pin: Pin | null;
   open: boolean;
   onClose: () => void;
-  onDeleted: () => void;
+  onDeleted: (pin: Pin) => void;
 };
 
 const DeletePinDialog = ({ pin, open, onClose, onDeleted }: Props) => {
@@ -29,7 +29,7 @@ const DeletePinDialog = ({ pin, open, onClose, onDeleted }: Props) => {
         });
 
         onClose();
-        onDeleted();
+        onDeleted(pin);
         return;
       }
 

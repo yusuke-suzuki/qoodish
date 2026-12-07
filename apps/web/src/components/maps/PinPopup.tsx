@@ -39,7 +39,7 @@ type Props = {
   align: PopupAlign;
   onClose: () => void;
   onSaved: () => void;
-  onDeleted: () => void;
+  onDeleted: (pin: Pin) => void;
 };
 
 function PinPopup({
@@ -59,6 +59,16 @@ function PinPopup({
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
+  const selectedPinId = open ? currentPin?.id : undefined;
+  const [dialogsPinId, setDialogsPinId] = useState(selectedPinId);
+
+  if (selectedPinId !== dialogsPinId) {
+    setDialogsPinId(selectedPinId);
+    setReportDialogOpen(false);
+    setEditDialogOpen(false);
+    setDeleteDialogOpen(false);
+  }
 
   const pin = currentPin;
 
@@ -97,6 +107,7 @@ function PinPopup({
                   <ProfileBoundary>
                     {(profile) => (
                       <PinMenuButton
+                        key={selectedPinId}
                         pin={pin}
                         currentProfile={profile}
                         onReportClick={() => setReportDialogOpen(true)}

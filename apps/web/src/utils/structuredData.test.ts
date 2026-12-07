@@ -130,7 +130,7 @@ describe('pinStructuredData', () => {
     assert.ok(data);
     assert.equal(data['@type'], 'Article');
     assert.equal(data.headline, 'Kinkaku-ji');
-    assert.equal(data.url, 'https://qoodish.com/en/pins/12');
+    assert.equal(data.url, 'https://qoodish.com/en/maps/5/pins/12');
     assert.deepEqual(data.about, {
       '@type': 'Place',
       name: 'Kinkaku-ji',
@@ -253,7 +253,7 @@ describe('mapStructuredData', () => {
         '@type': 'ListItem',
         position: 1,
         name: 'Kinkaku-ji',
-        url: 'https://qoodish.com/ja/pins/12'
+        url: 'https://qoodish.com/ja/maps/5/pins/12'
       }
     ]);
   });
