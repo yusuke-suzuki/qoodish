@@ -3,7 +3,17 @@ import type {
   ReportCategory,
   ReportReceipt
 } from '@qoodish/api-contract';
-import { and, asc, eq, gte, ne, notExists, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  ne,
+  notExists,
+  type SQL,
+  sql
+} from 'drizzle-orm';
 import { commentsOn } from './comments.ts';
 import {
   currentTimestamp,
@@ -22,6 +32,8 @@ import {
   moderationDecisions,
   pinRevisionImages,
   pins,
+  postRevisionImages,
+  posts,
   reports,
   users
 } from './db/schema.ts';
@@ -32,11 +44,13 @@ import { postIdsOn } from './posts.ts';
 import { present } from './routing.ts';
 import { truncate } from './text.ts';
 import {
+  notBlocking,
   referenceableChapter,
   referenceableMap,
   referenceablePin,
   type Viewer,
-  visible
+  visible,
+  visiblePost
 } from './visibility.ts';
 
 export const REPORT_CATEGORIES = [
@@ -64,6 +78,7 @@ const MAX_CONTENT_SNAPSHOT_LENGTH = 1000;
 
 export const MODERATABLE_TYPES = [
   'Pin',
+  'Post',
   'Comment',
   'Map',
   'Chapter',
@@ -116,6 +131,46 @@ async function moderatablePin(
       imageUrls: urls(pinImages)
     }
   );
+}
+
+function reportablePost(db: Database, viewer: Viewer) {
+  return and(
+    visiblePost(),
+    inArray(
+      posts.pinId,
+      db.select({ id: pins.id }).from(pins).where(referenceablePin(viewer))
+    ),
+    notBlocking(viewer, posts.userId)
+  );
+}
+
+async function moderatablePost(
+  db: Database,
+  id: number,
+  viewer: Viewer | undefined
+): Promise<ModeratableContent | undefined> {
+  const [[post], postImages] = await db.batch([
+    db
+      .select({
+        authorId: posts.userId,
+        currentRevisionId: posts.currentRevisionId,
+        body: posts.body
+      })
+      .from(posts)
+      .where(and(eq(posts.id, id), viewer && reportablePost(db, viewer))),
+    db
+      .select({ url: images.url })
+      .from(posts)
+      .innerJoin(
+        postRevisionImages,
+        eq(postRevisionImages.postRevisionId, posts.currentRevisionId)
+      )
+      .innerJoin(images, eq(images.id, postRevisionImages.imageId))
+      .where(eq(posts.id, id))
+      .orderBy(asc(images.id))
+  ]);
+
+  return post && { ...post, imageUrls: urls(postImages) };
 }
 
 function reportableComment(db: Database, viewer: Viewer) {
@@ -283,6 +338,8 @@ export function moderatableContent(
   switch (type) {
     case 'Pin':
       return moderatablePin(db, id, viewer);
+    case 'Post':
+      return moderatablePost(db, id, viewer);
     case 'Comment':
       return moderatableComment(db, id, viewer);
     case 'Map':

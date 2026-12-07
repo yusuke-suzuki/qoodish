@@ -377,6 +377,26 @@ describe('GET /admin/reports/:id', () => {
     }
   });
 
+  it('names the pin of a post', async () => {
+    await file([report(104, 'Post', ids.shoyuPost, ids.carol, at(30))]);
+
+    try {
+      const { body } = await sendAsStaff(
+        'GET',
+        '/admin/reports/104',
+        STAFF.reader.email
+      );
+
+      expect(body).toMatchObject({
+        moderatable_type: 'Post',
+        moderatable_parent: { type: 'Pin', id: ids.shoyu },
+        target_available: true
+      });
+    } finally {
+      await db().delete(reports).where(eq(reports.id, 104));
+    }
+  });
+
   it('tells a gone target and an edit since the report', async () => {
     const show = async (reportId: number) =>
       (
@@ -481,6 +501,48 @@ describe('POST /admin/reports/:report_id/decision', () => {
       (await sendAsStaff('GET', '/admin/reports/102', STAFF.reader.email)).body
         .status
     ).toBe('removed');
+  });
+
+  it('removes a post and tells its author', async () => {
+    await file([report(105, 'Post', ids.shoyuPost, ids.bob, at(30))]);
+
+    const sendBatch = vi.spyOn(env.MAIL_QUEUE, 'sendBatch');
+
+    try {
+      const { status, body } = await decide(105, {
+        outcome: 'removed',
+        reason: 'Spam.'
+      });
+
+      expect(status).toBe(201);
+      expect(await recorded(body.id)).toMatchObject({
+        moderatableType: 'Post',
+        moderatableId: ids.shoyuPost,
+        authorId: ids.alice,
+        outcome: 'removed',
+        contentSnapshot: [
+          'Notes on Shoyu Ramen',
+          `${IMAGE_BASE}/shoyu/public`,
+          `${IMAGE_BASE}/shoyu-2/public`
+        ].join('\n'),
+        reviewedRevisionId: 1
+      });
+      expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
+        {
+          body: {
+            mail: 'decision_notified',
+            reportId: 105,
+            decisionId: body.id
+          }
+        },
+        { body: { mail: 'content_removed', decisionId: body.id } }
+      ]);
+    } finally {
+      await db()
+        .delete(moderationDecisions)
+        .where(eq(moderationDecisions.moderatableType, 'Post'));
+      await db().delete(reports).where(eq(reports.id, 105));
+    }
   });
 
   it('answers only the reports filed since the previous decision', async () => {
