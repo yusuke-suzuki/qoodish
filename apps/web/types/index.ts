@@ -55,6 +55,7 @@ export type {
   PinComment,
   PinProperty,
   PinPropertyOption,
+  PinRef,
   PointGeometry,
   Post,
   PostAuthor,
