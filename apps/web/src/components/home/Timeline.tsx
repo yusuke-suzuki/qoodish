@@ -4,49 +4,38 @@ import { Reviews } from '@mui/icons-material';
 import { Box, Button, Stack } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { Pin } from '../../../types/index.ts';
-import { fetchMoreTimelinePins } from '../../actions/pins.ts';
+import type { NoteItem } from '../../../types/index.ts';
+import { fetchMoreTimelineNotes } from '../../actions/notes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';
 import CreateMapButton from '../common/CreateMapButton.tsx';
 import DiscoverButton from '../common/DiscoverButton.tsx';
 import LoadingStatus from '../common/LoadingStatus.tsx';
 import NoContents from '../common/NoContents.tsx';
-import ReportDialog from '../common/ReportDialog.tsx';
-import TimelinePinCard from './TimelinePinCard.tsx';
+import NoteCard from '../common/NoteCard.tsx';
 import TimelinePinCardSkeleton from './TimelinePinCardSkeleton.tsx';
 
 type Props = {
-  initialPins: Pin[];
+  initialNotes: NoteItem[];
   nextCursor: string | null;
-};
-
-type ReportTarget = {
-  pinId: number | null;
-  dialogOpen: boolean;
 };
 
 const skeletonKeys = ['skeleton-1', 'skeleton-2'];
 
-export default function Timeline({ initialPins, nextCursor }: Props) {
+export default function Timeline({ initialNotes, nextCursor }: Props) {
   const dictionary = useDictionary();
 
-  const [pins, setPins] = useState(initialPins);
+  const [notes, setNotes] = useState(initialNotes);
   const [cursor, setCursor] = useState(nextCursor);
   const [isPending, startTransition] = useTransition();
-
-  const [reportTarget, setReportTarget] = useState<ReportTarget>({
-    pinId: null,
-    dialogOpen: false
-  });
 
   const loadMore = () => {
     if (!cursor || isPending) return;
 
     startTransition(async () => {
       try {
-        const page = await fetchMoreTimelinePins(cursor);
-        setPins((prev) => [...prev, ...page.items]);
+        const page = await fetchMoreTimelineNotes(cursor);
+        setNotes((prev) => [...prev, ...page.items]);
         setCursor(page.nextCursor);
       } catch {
         enqueueSnackbar(dictionary['load more failed'], { variant: 'error' });
@@ -54,34 +43,30 @@ export default function Timeline({ initialPins, nextCursor }: Props) {
     });
   };
 
-  const canLoadMore = !isPending && !!cursor && pins.length > 0;
+  const canLoadMore = !isPending && !!cursor;
   const loadMoreRef = useLoadMoreOnVisible<HTMLButtonElement>(
     loadMore,
     canLoadMore,
     cursor
   );
 
-  const handleReportClick = (pin: Pin) => {
-    setReportTarget({
-      pinId: pin.id,
-      dialogOpen: true
-    });
+  const replaceNote = (edited: NoteItem) => {
+    setNotes((prev) =>
+      prev.map((note) => (note.id === edited.id ? edited : note))
+    );
   };
 
-  const removePinsByAuthor = (authorId: number) => {
-    setPins((prev) => prev.filter((pin) => pin.author.id !== authorId));
+  const removeNote = (removed: NoteItem) => {
+    setNotes((prev) => prev.filter((note) => note.id !== removed.id));
   };
 
-  const handleReportDialogClose = () => {
-    setReportTarget({
-      pinId: null,
-      dialogOpen: false
-    });
+  const removeNotesByAuthor = (authorId: number) => {
+    setNotes((prev) => prev.filter((note) => note.author.id !== authorId));
   };
 
   return (
     <>
-      {pins.length < 1 && !isPending && (
+      {notes.length < 1 && !isPending && !cursor && (
         <NoContents
           message={dictionary['empty timeline']}
           icon={Reviews}
@@ -97,13 +82,14 @@ export default function Timeline({ initialPins, nextCursor }: Props) {
       <LoadingStatus loading={isPending} />
 
       <Box sx={{ display: 'grid', gap: 3 }} aria-busy={isPending}>
-        {pins.map((pin) => (
-          <TimelinePinCard
-            key={pin.id}
-            pin={pin}
-            onReportClick={handleReportClick}
-            onMuted={removePinsByAuthor}
-            onBlocked={removePinsByAuthor}
+        {notes.map((note) => (
+          <NoteCard
+            key={note.id}
+            note={note}
+            onEdited={replaceNote}
+            onDeleted={removeNote}
+            onMuted={removeNotesByAuthor}
+            onBlocked={removeNotesByAuthor}
           />
         ))}
 
@@ -118,13 +104,6 @@ export default function Timeline({ initialPins, nextCursor }: Props) {
           </Button>
         )}
       </Stack>
-
-      <ReportDialog
-        open={reportTarget.dialogOpen}
-        onClose={handleReportDialogClose}
-        moderatableType="Pin"
-        moderatableId={reportTarget.pinId}
-      />
     </>
   );
 }

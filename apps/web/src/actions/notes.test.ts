@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it, mock } from 'node:test';
+import type { CursorPage, NoteWithPin } from '../../types/index.ts';
 import {
   apiRequests,
   failWith,
@@ -8,6 +9,19 @@ import {
   respondWith,
   revalidatedTags
 } from '../test/serverActionMocks.ts';
+
+const page: CursorPage<NoteWithPin> = {
+  items: [{ id: 12 }] as NoteWithPin[],
+  nextCursor: 'c2'
+};
+
+const getTimelineNotes = mock.fn<
+  (cursor: string) => Promise<CursorPage<NoteWithPin>>
+>(async () => page);
+
+mock.module(new URL('../lib/notes.ts', import.meta.url).href, {
+  namedExports: { getTimelineNotes }
+});
 
 const actions = () => import('./notes.ts');
 
@@ -22,6 +36,15 @@ const pin = {
 };
 
 beforeEach(resetServerActionMocks);
+
+describe('fetchMoreTimelineNotes', () => {
+  it('pages the timeline from the cursor', async () => {
+    const { fetchMoreTimelineNotes } = await actions();
+
+    assert.equal(await fetchMoreTimelineNotes('c1'), page);
+    assert.deepEqual(getTimelineNotes.mock.calls.at(-1)?.arguments, ['c1']);
+  });
+});
 
 describe('createNote', () => {
   it('notes on the pin, refreshes it and the writer, not a newer note’s writer, and records the note', async () => {

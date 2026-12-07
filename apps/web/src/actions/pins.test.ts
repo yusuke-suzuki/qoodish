@@ -15,9 +15,6 @@ const page: CursorPage<Pin> = {
   nextCursor: 'c2'
 };
 
-const getTimelinePins = mock.fn<(cursor: string) => Promise<CursorPage<Pin>>>(
-  async () => page
-);
 const getPinFeed = mock.fn<
   (lang: string, cursor: string) => Promise<CursorPage<Pin>>
 >(async () => page);
@@ -29,7 +26,7 @@ const getMyPins = mock.fn<
 >(async () => page);
 
 mock.module(new URL('../lib/pins.ts', import.meta.url).href, {
-  namedExports: { getTimelinePins, getPinFeed }
+  namedExports: { getPinFeed }
 });
 mock.module(new URL('../lib/users.ts', import.meta.url).href, {
   namedExports: { getUserPins, getMyPins }
@@ -51,13 +48,6 @@ const pin = { id: 3, map: { id: 2 }, author: { id: 9 } };
 beforeEach(resetServerActionMocks);
 
 describe('pin pagination', () => {
-  it('pages the timeline from the cursor', async () => {
-    const { fetchMoreTimelinePins } = await actions();
-
-    assert.equal(await fetchMoreTimelinePins('c1'), page);
-    assert.deepEqual(getTimelinePins.mock.calls.at(-1)?.arguments, ['c1']);
-  });
-
   it('pages the pin feed in the reader’s language', async () => {
     const { fetchMorePinFeed } = await actions();
 
