@@ -73,7 +73,13 @@ import {
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
 import { readNotification } from '../notifications.ts';
-import { discardPin, pinInput, revisePin, viewerPins } from '../pins.ts';
+import {
+  ownPostOnPin,
+  pinInput,
+  revisePin,
+  viewerPins,
+  withdrawPost
+} from '../pins.ts';
 import { first } from '../routing.ts';
 import { profileInput, updateProfile } from '../users.ts';
 import { id, jsonBody, pathParams, queryParams } from '../validation.ts';
@@ -223,9 +229,10 @@ app.delete('/pins/:id', idParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
 
-  const pinId = c.req.valid('param').id;
-
-  await discardPin(db, () => ownPin(db, viewer, pinId), viewer.id);
+  await withdrawPost(
+    db,
+    await ownPostOnPin(db, viewer.id, { pinId: c.req.valid('param').id })
+  );
 
   return c.body(null, 204);
 });

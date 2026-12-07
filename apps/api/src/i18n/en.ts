@@ -28,6 +28,7 @@ export const en = {
   pin_name_required: 'Pin name is required.',
   pin_name_exceed: 'Pin name is too long. (Max: 100)',
   pin_location_required: 'Please choose where the pin is.',
+  duplicate_post: 'You have already posted on this pin.',
   pin_images_exceed: 'Up to 4 images can be attached to a pin.',
   pin_property_options_invalid:
     'Some of the tags chosen cannot be used on this pin.',

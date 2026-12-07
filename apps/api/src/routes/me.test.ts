@@ -1,5 +1,5 @@
 import { env, introspectWorkflow } from 'cloudflare:test';
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DELETE_ACCOUNT_URL } from '../auth/identity-platform.ts';
 import { GOOGLE_TOKEN_URL } from '../auth/service-account.ts';
@@ -901,6 +901,37 @@ describe('PUT /me/pins/:id', () => {
 });
 
 describe('DELETE /me/pins/:id', () => {
+  it('withdraws the own post and the pin only with its last post', async () => {
+    const { body: created } = await send(
+      'POST',
+      `/maps/${ids.ramen}/pins`,
+      'alice',
+      { name: 'Miso', comment: 'Alice on miso', latitude: 35, longitude: 139 }
+    );
+    const path = `/me/pins/${created.id}`;
+    const posted = async () =>
+      (await get(`/pins/${created.id}`, 'carol')).body.posts?.map(
+        ({ body }: { body: string }) => body
+      );
+
+    await send('POST', `/pins/${created.id}/posts`, 'carol', {
+      body: 'Carol on miso'
+    });
+    expect((await send('DELETE', path, 'bob')).status).toBe(404);
+    expect((await send('DELETE', path, 'carol')).status).toBe(204);
+    expect(await posted()).toEqual(['Alice on miso']);
+
+    await send('POST', `/pins/${created.id}/posts`, 'carol', {
+      body: 'Carol is back'
+    });
+    expect((await send('DELETE', path, 'alice')).status).toBe(204);
+    expect(await posted()).toEqual(['Carol is back']);
+    expect((await get(`/pins/${created.id}`, 'carol')).body.comment).toBe('');
+    expect((await send('DELETE', path, 'alice')).status).toBe(404);
+    expect((await send('DELETE', path, 'carol')).status).toBe(204);
+    expect((await get(`/pins/${created.id}`, 'carol')).status).toBe(404);
+  });
+
   it('discards the pin as a revision, once', async () => {
     const path = `/me/pins/${ids.shoyu}`;
 
@@ -1843,7 +1874,9 @@ describe('DELETE /me/account', () => {
     bobCheckinOnRamen: 0,
     bobChapterOnRamen: 0,
     aliceRevisionOfLatte: 0,
-    cafeOption: 0
+    cafeOption: 0,
+    bobPinLeftToAlice: 0,
+    alicePinOnCafe: 0
   };
 
   beforeAll(async () => {
@@ -1917,6 +1950,85 @@ describe('DELETE /me/account', () => {
     await db()
       .insert(posts)
       .values({ pinId: bobPin.id, userId: ids.bob, body: 'By Bob', ...stamp });
+    const bobPinLeftToAlice = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.cafe,
+        userId: ids.bob,
+        name: 'Left to Alice',
+        comment: '',
+        latitude: 35,
+        longitude: 135.5,
+        ...stamp
+      })
+      .returning({ id: pins.id })
+      .get();
+
+    fixture.bobPinLeftToAlice = bobPinLeftToAlice.id;
+    await db()
+      .insert(posts)
+      .values([
+        {
+          pinId: bobPinLeftToAlice.id,
+          userId: ids.bob,
+          body: 'Withdrawn by Bob',
+          status: 'deleted',
+          ...stamp
+        },
+        {
+          pinId: bobPinLeftToAlice.id,
+          userId: ids.alice,
+          body: 'Alice alone',
+          ...stamp
+        },
+        { pinId: ids.latte, userId: ids.alice, body: 'Alice too', ...stamp }
+      ]);
+    const alicePinOnCafe = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.cafe,
+        userId: ids.alice,
+        name: 'Handed over',
+        comment: 'By Alice',
+        latitude: 35,
+        longitude: 135.6,
+        ...stamp
+      })
+      .returning({ id: pins.id })
+      .get();
+
+    fixture.alicePinOnCafe = alicePinOnCafe.id;
+    await db()
+      .insert(posts)
+      .values([
+        {
+          pinId: alicePinOnCafe.id,
+          userId: ids.alice,
+          body: 'By Alice',
+          ...stamp
+        },
+        {
+          pinId: alicePinOnCafe.id,
+          userId: ids.bob,
+          body: 'Withdrawn by Bob',
+          status: 'deleted',
+          ...stamp
+        },
+        {
+          pinId: alicePinOnCafe.id,
+          userId: ids.carol,
+          body: 'Carol first',
+          createdAt: at(2),
+          updatedAt: at(2)
+        },
+        {
+          pinId: alicePinOnCafe.id,
+          userId: ids.bob,
+          body: 'Bob later',
+          createdAt: at(3),
+          updatedAt: at(3)
+        }
+      ]);
     const aliceRevisionOfLatte = await db()
       .insert(pinRevisions)
       .values({
@@ -2324,6 +2436,74 @@ describe('DELETE /me/account', () => {
       [ids.removedMap, ids.cafe, ids.reinstatedMap].sort()
     );
     expect(bobsImage).toEqual({ id: fixture.bobImage });
+
+    const [pinsOnCafe, postsOnCafe, [leftPinRevision]] = await db().batch([
+      db()
+        .select({ id: pins.id, status: pins.status })
+        .from(pins)
+        .where(inArray(pins.id, [ids.latte, fixture.bobPinLeftToAlice]))
+        .orderBy(asc(pins.id)),
+      db()
+        .select({ pinId: posts.pinId, userId: posts.userId })
+        .from(posts)
+        .where(inArray(posts.pinId, [ids.latte, fixture.bobPinLeftToAlice]))
+        .orderBy(asc(posts.id)),
+      db()
+        .select({ status: pinRevisions.status, userId: pinRevisions.userId })
+        .from(pinRevisions)
+        .where(eq(pinRevisions.pinId, fixture.bobPinLeftToAlice))
+    ]);
+
+    expect(pinsOnCafe).toEqual([
+      { id: ids.latte, status: 'published' },
+      { id: fixture.bobPinLeftToAlice, status: 'deleted' }
+    ]);
+    expect(postsOnCafe).toEqual([
+      { pinId: ids.latte, userId: ids.bob },
+      { pinId: fixture.bobPinLeftToAlice, userId: ids.bob }
+    ]);
+    expect(leftPinRevision).toEqual({ status: 'deleted', userId: null });
+
+    const [[handedOver], postsOnHandedOver, [handedOverRevision]] =
+      await db().batch([
+        db()
+          .select({
+            userId: pins.userId,
+            status: pins.status,
+            comment: pins.comment
+          })
+          .from(pins)
+          .where(eq(pins.id, fixture.alicePinOnCafe)),
+        db()
+          .select({ userId: posts.userId, status: posts.status })
+          .from(posts)
+          .where(eq(posts.pinId, fixture.alicePinOnCafe))
+          .orderBy(asc(posts.id)),
+        db()
+          .select({
+            userId: pinRevisions.userId,
+            comment: pinRevisions.comment
+          })
+          .from(pinRevisions)
+          .where(eq(pinRevisions.pinId, fixture.alicePinOnCafe))
+          .orderBy(desc(pinRevisions.id))
+          .limit(1)
+      ]);
+
+    expect(handedOver).toEqual({
+      userId: ids.carol,
+      status: 'published',
+      comment: 'Carol first'
+    });
+    expect(postsOnHandedOver).toEqual([
+      { userId: ids.bob, status: 'deleted' },
+      { userId: ids.carol, status: 'published' },
+      { userId: ids.bob, status: 'published' }
+    ]);
+    expect(handedOverRevision).toEqual({
+      userId: ids.carol,
+      comment: 'Carol first'
+    });
     expect((await send('GET', '/me/profile', 'alice')).status).toBe(401);
   });
 

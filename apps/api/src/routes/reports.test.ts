@@ -133,6 +133,33 @@ describe('POST /reports', () => {
     expect(hidden.status).toBe(404);
   });
 
+  it('files a report on a comment on a post besides the pin author one', async () => {
+    const posted = await send('POST', `/pins/${ids.shoyu}/posts`, 'carol', {
+      body: 'Carol on Shoyu'
+    });
+    const [comment] = await db()
+      .insert(comments)
+      .values({
+        commentableType: 'Post',
+        commentableId: posted.body.posts[1].id,
+        userId: ids.alice,
+        body: 'On the post of Carol',
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning({ id: comments.id });
+    const { status, body } = await send('POST', '/reports', 'bob', {
+      moderatable_type: 'Comment',
+      moderatable_id: String(comment?.id),
+      category: 'spam'
+    });
+
+    expect(status).toBe(201);
+    expect((await filed(body.id))?.contentSnapshot).toBe(
+      'On the post of Carol'
+    );
+  });
+
   it('records the locale of the request', async () => {
     const { body } = await send(
       'POST',

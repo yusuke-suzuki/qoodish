@@ -137,11 +137,11 @@ export function publicChapter(): SQL | undefined {
   );
 }
 
-function coauthoredBy(viewer: Viewer) {
+function coauthoredBy(userId: number) {
   return qb
     .select({ id: coauthorships.mapId })
     .from(coauthorships)
-    .where(eq(coauthorships.userId, viewer.id));
+    .where(eq(coauthorships.userId, userId));
 }
 
 export function bookmarkedBy(viewer: Viewer) {
@@ -156,7 +156,7 @@ export function referenceableMap(viewer: Viewer): SQL | undefined {
     or(
       eq(maps.private, false),
       eq(maps.userId, viewer.id),
-      inArray(maps.id, coauthoredBy(viewer))
+      inArray(maps.id, coauthoredBy(viewer.id))
     ),
     eq(maps.status, 'published'),
     visible(maps.id, 'Map'),
@@ -165,10 +165,30 @@ export function referenceableMap(viewer: Viewer): SQL | undefined {
 }
 
 export function editableMap(viewer: Viewer): SQL | undefined {
+  return editableMapBy(viewer.id);
+}
+
+export function editableMapBy(userId: number): SQL | undefined {
   return and(
-    or(eq(maps.userId, viewer.id), inArray(maps.id, coauthoredBy(viewer))),
+    or(eq(maps.userId, userId), inArray(maps.id, coauthoredBy(userId))),
     eq(maps.status, 'published'),
     visible(maps.id, 'Map')
+  );
+}
+
+export function postablePinBy(userId: number): SQL | undefined {
+  return and(
+    eq(pins.status, 'published'),
+    visible(pins.id, 'Pin'),
+    onMap(pins.mapId, editableMapBy(userId)),
+    notExists(
+      qb
+        .select({ id: blocks.id })
+        .from(blocks)
+        .where(
+          and(eq(blocks.blockerId, pins.userId), eq(blocks.blockedId, userId))
+        )
+    )
   );
 }
 
@@ -176,7 +196,7 @@ export function relatedMap(viewer: Viewer): SQL | undefined {
   return and(
     or(
       eq(maps.userId, viewer.id),
-      inArray(maps.id, coauthoredBy(viewer)),
+      inArray(maps.id, coauthoredBy(viewer.id)),
       and(eq(maps.private, false), inArray(maps.id, bookmarkedBy(viewer)))
     ),
     eq(maps.status, 'published'),

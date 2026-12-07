@@ -11,12 +11,20 @@ import {
   and,
   asc,
   eq,
+  exists,
   inArray,
+  lt,
   max,
+  ne,
+  notExists,
+  notInArray,
   or,
   type SQL,
-  type SQLWrapper
+  type SQLWrapper,
+  sql
 } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import {
   type CommentRow,
@@ -48,25 +56,36 @@ import {
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
+  postRevisions,
+  posts,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
 import {
+  createPost,
+  currentPostImageIds,
   newPostStatements,
+  POST_IMAGE_LIMIT,
+  type PostRow,
   postAuthorIdsOn,
+  postDiscardStatements,
   postIdsOn,
   postImagesOnQuery,
   postRevisionStatements,
+  postRevisionWrites,
   postsOnQuery,
-  publishedPostOf
+  publishedPostOf,
+  publishedPostsCount
 } from './posts.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
 import {
+  editableMap,
   isShownTo,
+  postablePinBy,
   referenceablePin,
   shownTo,
   type Viewer
@@ -92,6 +111,52 @@ export async function referenceablePinOf(
   pinId: number
 ): Promise<PinRow> {
   return first(await referenceablePinQuery(db, viewer, pinId));
+}
+
+export async function postablePinOf(
+  db: Database,
+  viewer: Viewer,
+  pinId: number
+): Promise<PinRow> {
+  return first(
+    await db
+      .select()
+      .from(pins)
+      .where(
+        and(
+          referenceablePin(viewer),
+          eq(pins.id, pinId),
+          inArray(
+            pins.mapId,
+            db.select({ id: maps.id }).from(maps).where(editableMap(viewer))
+          )
+        )
+      )
+  );
+}
+
+export async function ownPostOnPin(
+  db: Database,
+  authorId: number,
+  { pinId, postId }: { pinId: number; postId?: number }
+): Promise<{ pin: PinRow; post: PostRow }> {
+  const { pin, post } = first(
+    await db
+      .select({ pin: pins, post: posts })
+      .from(posts)
+      .innerJoin(pins, eq(pins.id, posts.pinId))
+      .where(
+        and(
+          eq(pins.id, pinId),
+          eq(pins.status, 'published'),
+          eq(posts.userId, authorId),
+          eq(posts.status, 'published'),
+          postId === undefined ? undefined : eq(posts.id, postId)
+        )
+      )
+  );
+
+  return { pin, post };
 }
 
 type PostParts = {
@@ -349,7 +414,6 @@ export async function viewerPins(
 }
 
 const PIN_NAME_LIMIT = 100;
-const PIN_IMAGE_LIMIT = 4;
 const OPTIONS_PER_INSERT = 20;
 
 type PinContent = {
@@ -374,7 +438,7 @@ const pinCoordinate = coordinate('pin_location_required');
 
 const pinChoices = {
   image_ids: imageIds({
-    max: PIN_IMAGE_LIMIT,
+    max: POST_IMAGE_LIMIT,
     error: 'pin_images_exceed'
   }).optional(),
   property_option_ids: z
@@ -497,12 +561,14 @@ function pinRevisionStatements(
   db: Database,
   {
     pinId,
+    revisionParent = pinId,
     editorId,
     content,
     choices,
     now
   }: {
     pinId: number | SQL;
+    revisionParent?: number | SQL;
     editorId: number;
     content: PinContent;
     choices: PinChoices;
@@ -519,7 +585,7 @@ function pinRevisionStatements(
   return [
     db.insert(pinRevisions).values({
       ...content,
-      pinId,
+      pinId: revisionParent,
       userId: editorId,
       createdAt: now,
       updatedAt: now
@@ -640,39 +706,96 @@ function currentPinContent(pin: PinRow): PinContent {
   };
 }
 
-async function writePinRevision(
+const PIN_REVISION_PARENTS = [
+  pinRevisions.pinId,
+  postRevisions.postId,
+  posts.pinId
+];
+
+async function pinPostableBy(
+  db: Database,
+  pinId: number,
+  userId: number
+): Promise<boolean> {
+  return (
+    (await db.$count(pins, and(eq(pins.id, pinId), postablePinBy(userId)))) > 0
+  );
+}
+
+async function pinRevisionWrites(
   db: Database,
   pin: PinRow,
   {
     editorId,
-    content,
-    submitted
+    content: requested,
+    submitted,
+    mirrorsPost,
+    authorPostId,
+    createsPost = false
   }: {
     editorId: number;
     content: PinContent;
     submitted: Partial<PinChoices>;
+    mirrorsPost: boolean;
+    authorPostId?: number;
+    createsPost?: boolean;
   }
-): Promise<void> {
+): Promise<BatchItem<'sqlite'>[]> {
   const current = currentPinContent(pin);
-  const carried = await currentPinChoices(db, pin);
+  const [carried, authorPost] = await Promise.all([
+    currentPinChoices(db, pin),
+    mirrorsPost
+      ? publishedPostOf(db, { pinId: pin.id, authorId: pin.userId })
+      : undefined
+  ]);
+
+  if (authorPostId !== undefined && authorPost?.id !== authorPostId) {
+    throw new ApiError('NotFound');
+  }
+
+  if (createsPost && authorPost) {
+    throw ApiError.invalid(['duplicate_post']);
+  }
+
+  const postCreated =
+    mirrorsPost &&
+    authorPostId === undefined &&
+    authorPost === undefined &&
+    requested.status === 'published' &&
+    requested.comment !== '' &&
+    (await pinPostableBy(db, pin.id, pin.userId));
+  if (createsPost && !postCreated) {
+    throw new ApiError('NotFound');
+  }
+
+  const mirrorless = mirrorsPost && authorPost === undefined && !postCreated;
+  const content: PinContent = mirrorless
+    ? { ...requested, comment: current.comment }
+    : requested;
+
   const choices: PinChoices = {
-    imageIds: submitted.imageIds ?? carried.imageIds,
+    imageIds: mirrorless
+      ? carried.imageIds
+      : (submitted.imageIds ?? carried.imageIds),
     propertyOptionIds: submitted.propertyOptionIds ?? carried.propertyOptionIds
   };
   const changed = (Object.keys(content) as (keyof PinContent)[]).some(
     (key) => content[key] !== current[key]
   );
-  const postChanged =
-    content.comment !== current.comment ||
-    content.status !== current.status ||
-    !sameIds(choices.imageIds, carried.imageIds);
+  const postRevised =
+    authorPost !== undefined &&
+    (content.comment !== current.comment ||
+      content.status !== current.status ||
+      !sameIds(choices.imageIds, carried.imageIds));
 
   if (
     !changed &&
-    !postChanged &&
+    !postRevised &&
+    !postCreated &&
+    sameIds(choices.imageIds, carried.imageIds) &&
     sameIds(choices.propertyOptionIds, carried.propertyOptionIds)
   ) {
-    return;
+    return [];
   }
 
   await assertChoicesUsable(db, {
@@ -681,34 +804,90 @@ async function writePinRevision(
     mapId: pin.mapId
   });
 
-  const authorPost = postChanged
-    ? await publishedPostOf(db, { pinId: pin.id, authorId: pin.userId })
-    : undefined;
   const now = currentTimestamp();
 
-  await db.batch([
+  return [
     db
       .update(pins)
       .set({ ...content, updatedAt: now })
       .where(eq(pins.id, pin.id)),
     ...pinRevisionStatements(db, {
-      pinId: unrevisedRecord(db, pins, pin),
+      pinId: pin.id,
+      revisionParent: unrevisedRecord(
+        db,
+        pins,
+        pin,
+        mirrorsPost ? eq(pins.userId, pin.userId) : undefined
+      ),
       editorId,
       content,
       choices,
       now
     }),
-    ...(authorPost
+    ...(authorPost && postRevised
       ? postRevisionStatements(db, {
           postId: authorPost.id,
-          revisionParent: authorPost.id,
+          revisionParent: unrevisedRecord(db, posts, authorPost),
           editorId: pin.userId,
           content: { body: content.comment, status: content.status },
           imageIds: choices.imageIds,
           now
         })
+      : []),
+    ...(postCreated
+      ? newPostStatements(db, {
+          pinId: pin.id,
+          authorId: pin.userId,
+          body: content.comment,
+          imageIds: choices.imageIds,
+          now
+        })
       : [])
-  ]);
+  ];
+}
+
+async function runBatch(
+  db: Database,
+  statements: readonly BatchItem<'sqlite'>[]
+): Promise<void> {
+  const [head, ...rest] = statements;
+
+  if (head) {
+    await db.batch([head, ...rest]);
+  }
+}
+
+function pinEditWrites(
+  db: Database,
+  pin: PinRow,
+  {
+    editorId,
+    changes,
+    authorPostId
+  }: {
+    editorId: number;
+    changes: z.output<typeof pinInput>;
+    authorPostId?: number;
+  }
+): Promise<BatchItem<'sqlite'>[]> {
+  const current = currentPinContent(pin);
+
+  return pinRevisionWrites(db, pin, {
+    editorId,
+    content: {
+      ...current,
+      name: changes.name ?? current.name,
+      comment: changes.comment ?? current.comment,
+      latitude: changes.latitude ?? current.latitude,
+      longitude: changes.longitude ?? current.longitude
+    },
+    submitted: {
+      imageIds: changes.imageIds,
+      propertyOptionIds: changes.propertyOptionIds
+    },
+    mirrorsPost: true,
+    authorPostId
+  });
 }
 
 export function revisePin(
@@ -716,44 +895,279 @@ export function revisePin(
   read: () => Promise<PinRow>,
   {
     editorId,
-    changes
-  }: { editorId: number; changes: z.output<typeof pinInput> }
+    changes,
+    authorPostId
+  }: {
+    editorId: number;
+    changes: z.output<typeof pinInput>;
+    authorPostId?: number;
+  }
 ): Promise<void> {
-  return reviseUntilCurrent(pinRevisions.pinId, async () => {
-    const pin = await read();
-    const current = currentPinContent(pin);
-
-    await writePinRevision(db, pin, {
-      editorId,
-      content: {
-        ...current,
-        name: changes.name ?? current.name,
-        comment: changes.comment ?? current.comment,
-        latitude: changes.latitude ?? current.latitude,
-        longitude: changes.longitude ?? current.longitude
-      },
-      submitted: {
-        imageIds: changes.imageIds,
-        propertyOptionIds: changes.propertyOptionIds
-      }
-    });
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    await runBatch(
+      db,
+      await pinEditWrites(db, await read(), { editorId, changes, authorPostId })
+    );
   });
 }
 
-export function discardPin(
+export function revisePostOnPin(
+  db: Database,
+  read: () => Promise<{ pin: PinRow; post: PostRow }>,
+  {
+    editorId,
+    body,
+    imageIds
+  }: {
+    editorId: number;
+    body: string | undefined;
+    imageIds: readonly number[] | undefined;
+  }
+): Promise<void> {
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    const { pin, post } = await read();
+
+    await runBatch(
+      db,
+      post.userId === pin.userId
+        ? await pinEditWrites(db, pin, {
+            editorId,
+            changes: {
+              comment: body,
+              imageIds: imageIds && [...imageIds],
+              propertyOptionIds: undefined
+            },
+            authorPostId: post.id
+          })
+        : await postRevisionWrites(db, post, {
+            editorId,
+            body,
+            submittedImageIds: imageIds,
+            condition: notExists(
+              db
+                .select({ id: pins.id })
+                .from(pins)
+                .where(and(eq(pins.id, pin.id), eq(pins.userId, post.userId)))
+            )
+          })
+    );
+  });
+}
+
+export function postOnPin(
   db: Database,
   read: () => Promise<PinRow>,
-  editorId: number
+  {
+    authorId,
+    body,
+    imageIds
+  }: { authorId: number; body: string; imageIds: readonly number[] }
 ): Promise<void> {
-  return reviseUntilCurrent(pinRevisions.pinId, async () => {
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const pin = await read();
 
-    await writePinRevision(db, pin, {
-      editorId,
-      content: { ...currentPinContent(pin), status: 'deleted' },
-      submitted: {}
-    });
+    if (pin.userId !== authorId) {
+      return createPost(db, { pinId: pin.id, authorId, body, imageIds });
+    }
+
+    await runBatch(
+      db,
+      await pinRevisionWrites(db, pin, {
+        editorId: authorId,
+        content: { ...currentPinContent(pin), comment: body },
+        submitted: { imageIds: [...imageIds] },
+        mirrorsPost: true,
+        createsPost: true
+      })
+    );
   });
+}
+
+export function withdrawPost(
+  db: Database,
+  { pin, post }: { pin: PinRow; post: PostRow }
+): Promise<void> {
+  const others = alias(posts, 'others');
+  const otherPosts = db
+    .select({ id: others.id })
+    .from(others)
+    .where(
+      and(
+        eq(others.pinId, pin.id),
+        eq(others.status, 'published'),
+        ne(others.id, post.id)
+      )
+    );
+
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    const current = await ownPostOnPin(db, post.userId, {
+      pinId: pin.id,
+      postId: post.id
+    });
+    const othersCount = (await publishedPostsCount(db, pin.id)) - 1;
+    const pinContent = currentPinContent(current.pin);
+    const sameOwner = exists(
+      db
+        .select({ id: pins.id })
+        .from(pins)
+        .where(and(eq(pins.id, pin.id), eq(pins.userId, current.pin.userId)))
+    );
+
+    await runBatch(db, [
+      ...(await postDiscardStatements(db, current.post, {
+        editorId: post.userId,
+        condition: and(
+          sameOwner,
+          othersCount === 0 ? notExists(otherPosts) : exists(otherPosts)
+        ) as SQL
+      })),
+      ...(othersCount === 0
+        ? await pinRevisionWrites(db, current.pin, {
+            editorId: post.userId,
+            content: { ...pinContent, status: 'deleted' },
+            submitted: {},
+            mirrorsPost: false
+          })
+        : current.pin.userId === post.userId
+          ? await pinRevisionWrites(db, current.pin, {
+              editorId: post.userId,
+              content: { ...pinContent, comment: '' },
+              submitted: { imageIds: [] },
+              mirrorsPost: false
+            })
+          : [])
+    ]);
+  });
+}
+
+function heldPinsCondition(db: Database, userId: number): SQL | undefined {
+  return and(
+    eq(pins.userId, userId),
+    eq(pins.status, 'published'),
+    notInArray(
+      pins.mapId,
+      db.select({ id: maps.id }).from(maps).where(eq(maps.userId, userId))
+    )
+  );
+}
+
+export async function handOverPinsOf(
+  db: Database,
+  userId: number
+): Promise<void> {
+  const heldPins = await db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(heldPinsCondition(db, userId));
+
+  const earlier = alias(posts, 'earlier');
+
+  for (const { id: pinId } of heldPins) {
+    await reviseUntilCurrent(
+      [...PIN_REVISION_PARENTS, pins.userId],
+      async () => {
+        const [pin] = await db
+          .select()
+          .from(pins)
+          .where(and(eq(pins.id, pinId), heldPinsCondition(db, userId)));
+        const [heir] = await db
+          .select()
+          .from(posts)
+          .where(
+            and(
+              eq(posts.pinId, pinId),
+              eq(posts.status, 'published'),
+              ne(posts.userId, userId)
+            )
+          )
+          .orderBy(asc(posts.createdAt), asc(posts.id))
+          .limit(1);
+
+        if (!pin || !heir) {
+          return;
+        }
+
+        const heirId = scalar(
+          db
+            .select({ id: posts.userId })
+            .from(posts)
+            .where(
+              and(
+                eq(posts.id, heir.id),
+                eq(posts.status, 'published'),
+                sql`${posts.currentRevisionId} IS ${heir.currentRevisionId}`,
+                notExists(
+                  db
+                    .select({ id: earlier.id })
+                    .from(earlier)
+                    .where(
+                      and(
+                        eq(earlier.pinId, pin.id),
+                        eq(earlier.status, 'published'),
+                        ne(earlier.userId, userId),
+                        or(
+                          lt(earlier.createdAt, heir.createdAt),
+                          and(
+                            eq(earlier.createdAt, heir.createdAt),
+                            lt(earlier.id, heir.id)
+                          )
+                        )
+                      )
+                    )
+                ),
+                exists(
+                  db
+                    .select({ id: pins.id })
+                    .from(pins)
+                    .where(
+                      and(
+                        eq(pins.id, pin.id),
+                        eq(pins.userId, userId),
+                        sql`${pins.currentRevisionId} IS ${pin.currentRevisionId}`
+                      )
+                    )
+                )
+              )
+            )
+        );
+
+        await runBatch(db, [
+          db.update(pins).set({ userId: heirId }).where(eq(pins.id, pin.id)),
+          ...(await pinRevisionWrites(db, pin, {
+            editorId: heir.userId,
+            content: { ...currentPinContent(pin), comment: heir.body },
+            submitted: { imageIds: await currentPostImageIds(db, heir) },
+            mirrorsPost: false
+          }))
+        ]);
+      }
+    );
+  }
+}
+
+export async function withdrawPostsOf(
+  db: Database,
+  userId: number
+): Promise<void> {
+  const rows = await db
+    .select({ pin: pins, post: posts })
+    .from(posts)
+    .innerJoin(pins, eq(pins.id, posts.pinId))
+    .where(
+      and(
+        eq(posts.userId, userId),
+        eq(posts.status, 'published'),
+        eq(pins.status, 'published'),
+        notInArray(
+          pins.mapId,
+          db.select({ id: maps.id }).from(maps).where(eq(maps.userId, userId))
+        )
+      )
+    );
+
+  for (const row of rows) {
+    await withdrawPost(db, row);
+  }
 }
 
 export function pinRevisionsDeletion(db: Database, pinIds: SQLWrapper) {

@@ -28,7 +28,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
-import { pinAuthorPostIds } from './posts.ts';
+import { postIdsOn } from './posts.ts';
 import { present } from './routing.ts';
 import { truncate } from './text.ts';
 import {
@@ -127,7 +127,7 @@ function reportableComment(db: Database, viewer: Viewer) {
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
-    commentsOn('Post', pinAuthorPostIds(db, referenceablePins))
+    commentsOn('Post', postIdsOn(db, referenceablePins))
   );
 }
 

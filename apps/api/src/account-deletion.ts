@@ -3,7 +3,8 @@ import {
   type WorkflowEvent,
   type WorkflowStep
 } from 'cloudflare:workers';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import {
   devicesOfUserDeletion,
   preferencesOfUserDeletion
@@ -59,14 +60,13 @@ import {
 import { pinPropertiesDeletion } from './pin-properties.ts';
 import {
   detachPinRevisionsFromUser,
+  handOverPinsOf,
   pinRevisionImagesOfImagesDeletion,
   pinRevisionsDeletion,
-  pinsDeletion
+  pinsDeletion,
+  withdrawPostsOf
 } from './pins.ts';
-import {
-  postRevisionImagesOfImagesDeletion,
-  postsOfPinsDeletion
-} from './posts.ts';
+import { postRevisionImagesOfImagesDeletion, postsDeletion } from './posts.ts';
 import { detachReportsFromUser } from './reports.ts';
 import { userDeletion, userRevisionsDeletion } from './users.ts';
 import { votesByUserDeletion, votesOnDeletion } from './votes.ts';
@@ -84,14 +84,51 @@ function accountDeletion(
     .select({ id: maps.id })
     .from(maps)
     .where(eq(maps.userId, userId));
+  const otherPosts = alias(posts, 'other_posts');
   const removedPins = db
     .select({ id: pins.id })
     .from(pins)
-    .where(or(eq(pins.userId, userId), inArray(pins.mapId, ownedMaps)));
+    .where(
+      or(
+        and(
+          eq(pins.userId, userId),
+          notExists(
+            db
+              .select({ id: otherPosts.id })
+              .from(otherPosts)
+              .where(
+                and(
+                  eq(otherPosts.pinId, pins.id),
+                  eq(otherPosts.status, 'published'),
+                  ne(otherPosts.userId, userId)
+                )
+              )
+          )
+        ),
+        inArray(pins.mapId, ownedMaps)
+      )
+    );
   const removedPosts = db
     .select({ id: posts.id })
     .from(posts)
-    .where(inArray(posts.pinId, removedPins));
+    .where(
+      or(
+        and(
+          eq(posts.userId, userId),
+          or(
+            ne(posts.status, 'published'),
+            notInArray(
+              posts.pinId,
+              db
+                .select({ id: pins.id })
+                .from(pins)
+                .where(eq(pins.status, 'published'))
+            )
+          )
+        ),
+        inArray(posts.pinId, removedPins)
+      )
+    );
   const ownedChapters = db
     .select({ id: chapters.id })
     .from(chapters)
@@ -139,7 +176,7 @@ function accountDeletion(
     ...detachJourneysFromPins(db, removedPins),
     votesOnDeletion(db, 'Post', removedPosts),
     notificationsOnDeletion(db, 'Post', removedPosts),
-    ...postsOfPinsDeletion(db, removedPins),
+    ...postsDeletion(db, removedPosts),
     pinsDeletion(db, removedPins),
     detachPinRevisionsFromUser(db, userId),
     ...pinPropertiesDeletion(db, removedProperties),
@@ -186,6 +223,9 @@ async function deleteOwnedRecords(env: Env, userId: number): Promise<void> {
   const cloudflareIds = ownedImages
     .map(({ url }) => cloudflareImageId(env, url))
     .filter((imageId) => imageId !== undefined);
+
+  await handOverPinsOf(db, userId);
+  await withdrawPostsOf(db, userId);
 
   for (const group of chunks(cloudflareIds, IMAGE_DELETION_CONCURRENCY)) {
     await Promise.all(
