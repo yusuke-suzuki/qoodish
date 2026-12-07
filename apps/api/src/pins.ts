@@ -54,11 +54,13 @@ import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
 import {
-  pinPostStatements,
+  newPostStatements,
   postAuthorIdsOn,
   postIdsOn,
   postImagesOnQuery,
-  postsOnQuery
+  postRevisionStatements,
+  postsOnQuery,
+  publishedPostOf
 } from './posts.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
@@ -586,12 +588,11 @@ export async function createPin(
       choices,
       now
     }),
-    ...pinPostStatements(db, {
+    ...newPostStatements(db, {
       pinId,
       authorId: userId,
-      content: { body: content.comment, status: content.status },
+      body: content.comment,
       imageIds: choices.imageIds,
-      createdAt: now,
       now
     }),
     db.select().from(pins).where(eq(pins.id, pinId))
@@ -680,6 +681,9 @@ async function writePinRevision(
     mapId: pin.mapId
   });
 
+  const authorPost = postChanged
+    ? await publishedPostOf(db, { pinId: pin.id, authorId: pin.userId })
+    : undefined;
   const now = currentTimestamp();
 
   await db.batch([
@@ -694,13 +698,13 @@ async function writePinRevision(
       choices,
       now
     }),
-    ...(postChanged
-      ? pinPostStatements(db, {
-          pinId: pin.id,
-          authorId: pin.userId,
+    ...(authorPost
+      ? postRevisionStatements(db, {
+          postId: authorPost.id,
+          revisionParent: authorPost.id,
+          editorId: pin.userId,
           content: { body: content.comment, status: content.status },
           imageIds: choices.imageIds,
-          createdAt: pin.createdAt,
           now
         })
       : [])

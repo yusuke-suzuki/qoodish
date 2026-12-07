@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { database } from '../db/client.ts';
 import {
   blocks,
@@ -12,10 +12,11 @@ import {
   milestones,
   mutes,
   notifications,
+  posts,
   userPreferences,
   users
 } from '../db/schema.ts';
-import { pinAuthorPostOf } from '../posts.ts';
+import { first } from '../routing.ts';
 import { at, IMAGE_BASE, ids } from './world.ts';
 
 const ENCODED_PATH =
@@ -164,7 +165,12 @@ export async function seedMe(binding: D1Database): Promise<void> {
     createdAt: at(10, id),
     updatedAt: at(10, id)
   });
-  const deletedPinPost = await pinAuthorPostOf(db, ids.deletedPin);
+  const deletedPinPost = first(
+    await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.pinId, ids.deletedPin), eq(posts.userId, ids.alice)))
+  );
 
   for (const row of [
     notification(1, 'liked', 'Post', ids.shoyuPost, ids.bob),
@@ -173,7 +179,7 @@ export async function seedMe(binding: D1Database): Promise<void> {
     notification(4, 'comment', 'Post', ids.shoyuPost, ids.bob, true),
     notification(5, 'liked', 'Comment', ids.pinComment, ids.carol),
     notification(6, 'published', 'Chapter', ids.draft, ids.carol),
-    notification(7, 'liked', 'Post', deletedPinPost, ids.bob),
+    notification(7, 'liked', 'Post', deletedPinPost.id, ids.bob),
     notification(8, 'followed', 'Map', ids.ramen, ids.bob),
     notification(9, 'liked', 'Post', ids.shoyuPost, dave),
     notification(10, 'coauthor_invited', 'Map', ids.cafe, ids.bob)
