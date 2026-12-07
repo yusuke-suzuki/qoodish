@@ -136,15 +136,15 @@ export async function currentPostImageIds(
   return rows.map((row) => row.id);
 }
 
-function postsOn(pinIds: SQLWrapper): SQL | undefined {
+export function postsOn(pinIds: SQLWrapper): SQL | undefined {
   return and(inArray(posts.pinId, pinIds), visiblePost());
 }
 
-export function postIdsOn(db: Database, pinIds: SQLWrapper) {
-  return db.select({ id: posts.id }).from(posts).where(postsOn(pinIds));
+export function postIdsOn(db: Database, scope: SQL | undefined) {
+  return db.select({ id: posts.id }).from(posts).where(scope);
 }
 
-export function postsOnQuery(db: Database, pinIds: SQLWrapper) {
+export function postsOnQuery(db: Database, scope: SQL | undefined) {
   return db
     .select({
       id: posts.id,
@@ -156,15 +156,15 @@ export function postsOnQuery(db: Database, pinIds: SQLWrapper) {
       updatedAt: posts.updatedAt
     })
     .from(posts)
-    .where(postsOn(pinIds))
+    .where(scope)
     .orderBy(asc(posts.createdAt), asc(posts.id));
 }
 
-export function postAuthorIdsOn(db: Database, pinIds: SQLWrapper) {
-  return db.select({ id: posts.userId }).from(posts).where(postsOn(pinIds));
+export function postAuthorIdsOn(db: Database, scope: SQL | undefined) {
+  return db.select({ id: posts.userId }).from(posts).where(scope);
 }
 
-export function postImagesOnQuery(db: Database, pinIds: SQLWrapper) {
+export function postImagesOnQuery(db: Database, scope: SQL | undefined) {
   return db
     .select({
       revisionId: postRevisionImages.postRevisionId,
@@ -176,10 +176,7 @@ export function postImagesOnQuery(db: Database, pinIds: SQLWrapper) {
     .where(
       inArray(
         postRevisionImages.postRevisionId,
-        db
-          .select({ id: posts.currentRevisionId })
-          .from(posts)
-          .where(postsOn(pinIds))
+        db.select({ id: posts.currentRevisionId }).from(posts).where(scope)
       )
     )
     .orderBy(asc(images.id));
