@@ -1,0 +1,1 @@
+CREATE INDEX `index_posts_on_status_and_created_at` ON `posts` (`status`,`created_at`);

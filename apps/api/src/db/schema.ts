@@ -485,6 +485,7 @@ export const posts = sqliteTable(
       .where(sql`status = 'published'`),
     index('index_posts_on_current_revision_id').on(t.currentRevisionId),
     index('index_posts_on_pin_id').on(t.pinId),
+    index('index_posts_on_status_and_created_at').on(t.status, t.createdAt),
     index('index_posts_on_user_id_and_created_at').on(t.userId, t.createdAt)
   ]
 );

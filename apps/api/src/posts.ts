@@ -321,6 +321,14 @@ export function postRevisionImagesOfImagesDeletion(
     .where(inArray(postRevisionImages.imageId, imageIds));
 }
 
+export function postsOnPins(db: Database, condition: SQL | undefined) {
+  return db
+    .select({ id: posts.id, createdAt: posts.createdAt, pin: pins })
+    .from(posts)
+    .innerJoin(pins, eq(pins.id, posts.pinId))
+    .where(condition);
+}
+
 export function postedPinsPage(
   db: Database,
   authorId: number,
