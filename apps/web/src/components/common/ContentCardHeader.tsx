@@ -6,27 +6,36 @@ import {
   Typography
 } from '@mui/material';
 import type { ReactNode } from 'react';
-import type { Pin } from '../../../types/index.ts';
+import type { MapRef, UserSummary } from '../../../types/index.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
-import AuthorAvatar from '../common/AuthorAvatar.tsx';
-import Link from '../common/Link.tsx';
+import AuthorAvatar from './AuthorAvatar.tsx';
+import Link from './Link.tsx';
 
 type Props = {
-  pin: Pin | null;
+  author: UserSummary | undefined;
+  map: MapRef | undefined;
+  createdAt: string | undefined;
   action: ReactNode;
   hideMapLink?: boolean;
   sx?: SxProps;
 };
 
-function PinCardHeader({ pin, action, hideMapLink, sx }: Props) {
+function ContentCardHeader({
+  author,
+  map,
+  createdAt,
+  action,
+  hideMapLink,
+  sx
+}: Props) {
   const localePath = useLocalePath();
   const formatRelativeTime = useRelativeTime();
 
   return (
     <CardHeader
       sx={sx}
-      avatar={pin && <AuthorAvatar author={pin.author} />}
+      avatar={author && <AuthorAvatar author={author} />}
       action={action}
       title={
         <Box
@@ -40,16 +49,16 @@ function PinCardHeader({ pin, action, hideMapLink, sx }: Props) {
             underline="hover"
             color="inherit"
             component={Link}
-            href={localePath(`/users/${pin?.author.id}`)}
-            title={pin?.author.name}
+            href={localePath(`/users/${author?.id}`)}
+            title={author?.name}
             sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
           >
-            {pin?.author.name}
+            {author?.name}
           </MuiLink>
 
           {hideMapLink ? null : (
             <Typography variant="body2" color="text.secondary">
-              {pin && formatRelativeTime(pin.created_at)}
+              {createdAt && formatRelativeTime(createdAt)}
             </Typography>
           )}
         </Box>
@@ -57,16 +66,16 @@ function PinCardHeader({ pin, action, hideMapLink, sx }: Props) {
       subheader={
         hideMapLink ? (
           <Typography variant="body2" color="text.secondary">
-            {pin && formatRelativeTime(pin.created_at)}
+            {createdAt && formatRelativeTime(createdAt)}
           </Typography>
         ) : (
           <MuiLink
             underline="hover"
             component={Link}
-            href={localePath(`/maps/${pin?.map.id}`)}
-            title={pin?.map.name}
+            href={localePath(`/maps/${map?.id}`)}
+            title={map?.name}
           >
-            {pin?.map.name}
+            {map?.name}
           </MuiLink>
         )
       }
@@ -74,4 +83,4 @@ function PinCardHeader({ pin, action, hideMapLink, sx }: Props) {
   );
 }
 
-export default PinCardHeader;
+export default ContentCardHeader;

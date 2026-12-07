@@ -9,9 +9,9 @@ import { offeredOptionIds } from '../../utils/pinPropertyOptions.ts';
 import { uploadFailureMessage } from '../../utils/uploadImage.ts';
 import AddPhotoButton from '../common/AddPhotoButton.tsx';
 import AppDialog from '../common/AppDialog.tsx';
+import DescriptionField from '../common/DescriptionField.tsx';
 import PhotoPreviewList from '../common/PhotoPreviewList.tsx';
 import PositionForm from '../maps/PositionForm.tsx';
-import PinDescriptionForm from './PinDescriptionForm.tsx';
 import PinNameForm from './PinNameForm.tsx';
 import PinPropertyOptionsField from './PinPropertyOptionsField.tsx';
 
@@ -144,7 +144,7 @@ export default function CreatePinDialog({
 
       <PinNameForm defaultValue={defaultName} onChange={setName} />
 
-      <PinDescriptionForm onChange={setComment} />
+      <DescriptionField onChange={setComment} />
 
       <PinPropertyOptionsField
         map={map}

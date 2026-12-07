@@ -11,6 +11,7 @@ import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
+import ContentCardHeader from '../common/ContentCardHeader.tsx';
 import Link from '../common/Link.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
@@ -18,7 +19,6 @@ import ShareButton from '../common/ShareButton.tsx';
 import DeletePinDialog from '../pins/DeletePinDialog.tsx';
 import EditPinDialog from '../pins/EditPinDialog.tsx';
 import LikePinButton from '../pins/LikePinButton.tsx';
-import PinCardHeader from '../pins/PinCardHeader.tsx';
 import PinImageCarousel from '../pins/PinImageCarousel.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
 import PinTags from '../pins/PinTags.tsx';
@@ -87,8 +87,10 @@ function PinPopup({
               flexDirection: 'column'
             }}
           >
-            <PinCardHeader
-              pin={pin}
+            <ContentCardHeader
+              author={pin?.author}
+              map={pin?.map}
+              createdAt={pin?.created_at}
               hideMapLink
               action={
                 <Box sx={{ display: 'flex' }}>

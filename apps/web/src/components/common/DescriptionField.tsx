@@ -9,7 +9,7 @@ type Props = {
   defaultValue?: string | null;
 };
 
-function PinDescriptionForm({ onChange, defaultValue }: Props) {
+function DescriptionField({ onChange, defaultValue }: Props) {
   const dictionary = useDictionary();
 
   const [comment, setComment] = useState(defaultValue ?? '');
@@ -55,4 +55,4 @@ function PinDescriptionForm({ onChange, defaultValue }: Props) {
   );
 }
 
-export default PinDescriptionForm;
+export default DescriptionField;
