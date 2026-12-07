@@ -247,9 +247,6 @@
   "sign in to continue": "You need to sign in to view this page.",
   "page not found or sign in": "This page doesn't exist, or you need to sign in to view it.",
   "add photos": "Add photos",
-  "photos": "Photos",
-  "photo position": "{index} of {count}",
-  "show photo": "Show photo {index}",
   "create map success": "Successfully created the map!",
   "edit map success": "Successfully updated the map!",
   "edit profile success": "Successfully updated your profile!",
@@ -564,5 +561,8 @@
   "edit note success": "Note updated.",
   "sure to delete note": "Are you sure you want to delete this note?",
   "delete note success": "Note deleted.",
-  "delete note failed": "Failed to delete the note."
+  "delete note failed": "Failed to delete the note.",
+  "create note": "Write a note",
+  "notes": "Notes",
+  "create note success": "Note added."
 }

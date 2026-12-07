@@ -1,29 +1,18 @@
-import { Comment, Flag, OutlinedFlag } from '@mui/icons-material';
-import {
-  Box,
-  CardActions,
-  CardContent,
-  CardMedia,
-  Chip,
-  CircularProgress,
-  IconButton,
-  Typography
-} from '@mui/material';
+import { Flag, OutlinedFlag } from '@mui/icons-material';
+import { Box, CardContent, CardHeader, Divider, Stack } from '@mui/material';
 import { useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import useLocalePath from '../../hooks/useLocalePath.ts';
-import { responsiveImage } from '../../utils/responsiveImage.ts';
+import ActionButton from '../common/ActionButton.tsx';
 import BottomSheet from '../common/BottomSheet.tsx';
-import ContentCardHeader from '../common/ContentCardHeader.tsx';
-import Link from '../common/Link.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
+import CreateNoteButton from '../pins/CreateNoteButton.tsx';
 import DeletePinDialog from '../pins/DeletePinDialog.tsx';
 import EditPinDialog from '../pins/EditPinDialog.tsx';
-import LikePinButton from '../pins/LikePinButton.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
+import PinNotes from '../pins/PinNotes.tsx';
 import PinTags from '../pins/PinTags.tsx';
 
 type MilestoneAction = {
@@ -55,7 +44,6 @@ function PinDrawer({
   onDeleted
 }: Props) {
   const dictionary = useDictionary();
-  const localePath = useLocalePath();
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -99,132 +87,71 @@ function PinDrawer({
           zIndex: (theme) => theme.zIndex.appBar - 1
         }}
       >
-        <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
-          <CardContent sx={{ pt: 0, pb: 1 }}>
-            <Typography variant="h6">{pin?.name}</Typography>
-          </CardContent>
-
-          <ContentCardHeader
-            sx={{ pt: 0 }}
-            author={pin?.author}
-            map={pin?.map}
-            createdAt={pin?.created_at}
-            hideMapLink
-            action={
-              <ProfileBoundary>
-                {(profile) => (
-                  <PinMenuButton
-                    key={selectedPinId}
-                    pin={pin}
-                    currentProfile={profile}
-                    onReportClick={() => setReportDialogOpen(true)}
-                    onEditClick={() => setEditDialogOpen(true)}
-                    onDeleteClick={() => setDeleteDialogOpen(true)}
-                  />
-                )}
-              </ProfileBoundary>
-            }
-          />
-
-          <CardContent sx={{ pt: 0 }}>
-            <Typography
-              variant="body2"
-              component="p"
-              sx={{ whiteSpace: 'pre-wrap' }}
-            >
-              {pin?.comment}
-            </Typography>
-            {pin && (
-              <PinTags
-                key={pin.id}
-                pin={pin}
-                map={map}
-                pinProperties={pinProperties}
-                onSaved={onSaved}
-              />
-            )}
-          </CardContent>
-
-          <CardContent
-            sx={{
-              display: 'flex',
-              gap: 2,
-              width: '100%',
-              overflowX: 'auto',
-              py: 0
-            }}
-          >
-            {pin?.images.map((image) => (
-              <Box
-                key={image.id}
-                sx={{
-                  flexShrink: 0,
-                  width: 200,
-                  height: 200,
-                  borderRadius: 1,
-                  overflow: 'hidden'
-                }}
-              >
-                <CardMedia
-                  component="img"
-                  alt={pin.name}
-                  {...responsiveImage(image, '200px')}
-                  sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        <CardHeader
+          sx={{ pt: 0 }}
+          title={pin?.name}
+          slotProps={{ title: { variant: 'h6', component: 'h2' } }}
+          action={
+            <ProfileBoundary>
+              {(profile) => (
+                <PinMenuButton
+                  key={selectedPinId}
+                  pin={pin}
+                  currentProfile={profile}
+                  onReportClick={() => setReportDialogOpen(true)}
+                  onEditClick={() => setEditDialogOpen(true)}
+                  onDeleteClick={() => setDeleteDialogOpen(true)}
+                  hideDetail
                 />
-              </Box>
-            ))}
-          </CardContent>
-        </Box>
-
-        <CardActions
-          sx={{
-            flexShrink: 0,
-            justifyContent: 'space-between',
-            borderTop: '1px solid',
-            borderColor: 'divider'
-          }}
-        >
-          {pin && milestoneAction && (
-            <Chip
-              clickable
-              color="default"
-              disabled={milestoneAction.selected || milestoneLoading}
-              onClick={handleAddMilestone}
-              icon={
-                milestoneLoading ? (
-                  <CircularProgress size={16} color="inherit" />
-                ) : milestoneAction.selected ? (
-                  <Flag />
-                ) : (
-                  <OutlinedFlag />
-                )
-              }
-              label={
-                milestoneAction.selected
-                  ? dictionary['milestone added']
-                  : dictionary['add milestone']
-              }
-            />
+              )}
+            </ProfileBoundary>
+          }
+        />
+        <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+          {pin && (
+            <>
+              <CardContent sx={{ pt: 0 }}>
+                <PinTags
+                  key={pin.id}
+                  pin={pin}
+                  map={map}
+                  pinProperties={pinProperties}
+                  onSaved={onSaved}
+                />
+                <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+                  <CreateNoteButton
+                    key={pin.id}
+                    pin={pin}
+                    onCreated={onSaved}
+                  />
+                  <ShareButton
+                    title={pin.name}
+                    path={`/maps/${pin.map.id}/pins/${pin.id}`}
+                    labeled
+                  />
+                  {milestoneAction && (
+                    <ActionButton
+                      icon={
+                        milestoneAction.selected ? <Flag /> : <OutlinedFlag />
+                      }
+                      label={
+                        milestoneAction.selected
+                          ? dictionary['milestone added']
+                          : dictionary['add milestone']
+                      }
+                      active={milestoneAction.selected}
+                      disabled={milestoneAction.selected}
+                      loading={milestoneLoading}
+                      onClick={handleAddMilestone}
+                    />
+                  )}
+                </Stack>
+              </CardContent>
+              <Divider />
+              <PinNotes key={pin.id} pin={pin} onChanged={onSaved} />
+            </>
           )}
-
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            {pin && <LikePinButton pin={pin} />}
-
-            {pin && (
-              <IconButton
-                LinkComponent={Link}
-                href={localePath(`/pins/${pin?.id}`)}
-                disabled={!pin}
-                title={dictionary.comment}
-                aria-label={dictionary.comment}
-              >
-                <Comment />
-              </IconButton>
-            )}
-
-            {pin && <ShareButton title={pin.name} path={`/pins/${pin.id}`} />}
-          </Box>
-        </CardActions>
+        </Box>
       </BottomSheet>
       <EditPinDialog
         open={editDialogOpen}

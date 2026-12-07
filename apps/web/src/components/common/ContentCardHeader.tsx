@@ -17,18 +17,10 @@ type Props = {
   map: MapRef | undefined;
   createdAt: string | undefined;
   action: ReactNode;
-  hideMapLink?: boolean;
   sx?: SxProps;
 };
 
-function ContentCardHeader({
-  author,
-  map,
-  createdAt,
-  action,
-  hideMapLink,
-  sx
-}: Props) {
+function ContentCardHeader({ author, map, createdAt, action, sx }: Props) {
   const localePath = useLocalePath();
   const formatRelativeTime = useRelativeTime();
 
@@ -56,28 +48,20 @@ function ContentCardHeader({
             {author?.name}
           </MuiLink>
 
-          {hideMapLink ? null : (
-            <Typography variant="body2" color="text.secondary">
-              {createdAt && formatRelativeTime(createdAt)}
-            </Typography>
-          )}
-        </Box>
-      }
-      subheader={
-        hideMapLink ? (
           <Typography variant="body2" color="text.secondary">
             {createdAt && formatRelativeTime(createdAt)}
           </Typography>
-        ) : (
-          <MuiLink
-            underline="hover"
-            component={Link}
-            href={localePath(`/maps/${map?.id}`)}
-            title={map?.name}
-          >
-            {map?.name}
-          </MuiLink>
-        )
+        </Box>
+      }
+      subheader={
+        <MuiLink
+          underline="hover"
+          component={Link}
+          href={localePath(`/maps/${map?.id}`)}
+          title={map?.name}
+        >
+          {map?.name}
+        </MuiLink>
       }
     />
   );
