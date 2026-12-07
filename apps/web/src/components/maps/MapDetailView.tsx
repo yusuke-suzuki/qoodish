@@ -1,14 +1,9 @@
 'use client';
 
 import { Box, useMediaQuery, useTheme } from '@mui/material';
-import {
-  useParams,
-  usePathname,
-  useRouter,
-  useSearchParams
-} from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type {
   AppMap,
   Chapter,
@@ -64,13 +59,12 @@ export default function MapDetailView({
 }: Props) {
   const theme = useTheme();
   const canRecord = useMediaQuery(theme.breakpoints.down('lg'));
-  const mdUp = useMediaQuery(theme.breakpoints.up('md'));
+  const mdDown = useMediaQuery(theme.breakpoints.down('md'));
   const dictionary = useDictionary();
 
-  const { lang } = useParams<{ lang: string }>();
+  const { lang, pinId } = useParams<{ lang: string; pinId?: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
 
   const handleCheckin = (pin: Pin) => {
     enqueueSnackbar(dictionary['checked in'].replace('{name}', pin.name), {
@@ -129,25 +123,130 @@ export default function MapDetailView({
   const [progressOpen, setProgressOpen] = useState(false);
   const [startDialogOpen, setStartDialogOpen] = useState(false);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
-  const [selectedPin, setSelectedPin] = useState<Pin | null>(null);
-  const [pinDrawerOpen, setPinDrawerOpen] = useState(false);
   const [mapDrawerOpen, setMapDrawerOpen] = useState(false);
+
+  const routedPinId = pinId ?? null;
+
+  const [requestedPin, setRequestedPin] = useState<{
+    id: string | null;
+  } | null>(null);
+
+  const lat = searchParams.get('lat');
+  const lng = searchParams.get('lng');
+  const zoom = searchParams.get('zoom');
+  const camera = lat && lng ? `${lat},${lng}` : null;
+
+  const [focus, setFocus] = useState(() => {
+    const pin = pins.find((pin) => String(pin.id) === routedPinId);
+
+    return {
+      pinId: routedPinId,
+      camera,
+      revision: 0,
+      center:
+        lat && lng
+          ? { lat: Number(lat), lng: Number(lng) }
+          : pin
+            ? { lat: pin.latitude, lng: pin.longitude }
+            : { lat: map.latitude, lng: map.longitude }
+    };
+  });
+
+  if (routedPinId !== focus.pinId || camera !== focus.camera) {
+    const routeMoved = routedPinId !== focus.pinId;
+    const requested = routeMoved && requestedPin?.id === routedPinId;
+    const linkedPin =
+      routedPinId === focus.pinId || requested
+        ? null
+        : pins.find((pin) => String(pin.id) === routedPinId);
+    const center =
+      lat && lng && camera !== focus.camera
+        ? { lat: Number(lat), lng: Number(lng) }
+        : linkedPin
+          ? { lat: linkedPin.latitude, lng: linkedPin.longitude }
+          : null;
+
+    if (routeMoved && requestedPin) {
+      setRequestedPin(null);
+    }
+
+    setFocus({
+      pinId: routedPinId,
+      camera,
+      revision: center ? focus.revision + 1 : focus.revision,
+      center: center ?? focus.center
+    });
+  }
+
+  const selectedPinId = requestedPin ? requestedPin.id : routedPinId;
+  const selectedPin =
+    pins.find((pin) => String(pin.id) === selectedPinId) ?? null;
+  const pinDrawerOpen = selectedPin !== null;
+
+  // The details keep showing the pin they last showed while they close, and
+  // swiping the drawer back up reopens it.
+  const [lastPin, setLastPin] = useState(selectedPin);
+
+  if (selectedPin && selectedPin !== lastPin) {
+    setLastPin(selectedPin);
+  }
 
   const { setAppBarHidden } = useContext(ShellContext);
 
-  const changeMapDrawerOpen = (open: boolean) => {
-    setMapDrawerOpen(open);
-    setAppBarHidden(open && !pinDrawerOpen);
-  };
-
-  const changePinDrawerOpen = (open: boolean) => {
-    setPinDrawerOpen(open);
-    setAppBarHidden(mapDrawerOpen && !open);
-  };
+  const appBarHidden = mapDrawerOpen && !pinDrawerOpen;
 
   useEffect(() => {
+    // biome-ignore lint/nursery/useReactCompiler: the app bar is the shell's, and this syncs it to the drawers however they change, back and forward included.
+    setAppBarHidden(appBarHidden);
+
     return () => setAppBarHidden(false);
-  }, [setAppBarHidden]);
+  }, [appBarHidden, setAppBarHidden]);
+
+  const mapPath = `/${lang}/maps/${map.id}`;
+
+  const withoutCamera = (path: string) => {
+    const query = new URLSearchParams(searchParams);
+
+    for (const key of ['lat', 'lng', 'zoom']) {
+      query.delete(key);
+    }
+
+    return query.size > 0 ? `${path}?${query}` : path;
+  };
+
+  const openPin = (pin: Pin, moveMap = false) => {
+    const path = `${mapPath}/pins/${pin.id}`;
+
+    setRequestedPin(
+      String(pin.id) === routedPinId ? null : { id: String(pin.id) }
+    );
+    router.push(
+      moveMap
+        ? `${path}?lat=${pin.latitude}&lng=${pin.longitude}&zoom=17`
+        : withoutCamera(path),
+      { scroll: false }
+    );
+  };
+
+  const closePin = ({ replace = false } = {}) => {
+    const path = withoutCamera(mapPath);
+
+    setRequestedPin(routedPinId === null ? null : { id: null });
+
+    if (replace) {
+      router.replace(path, { scroll: false });
+    } else {
+      router.push(path, { scroll: false });
+    }
+  };
+
+  const selectedPinIdRef = useRef(selectedPinId);
+
+  useEffect(() => {
+    selectedPinIdRef.current = selectedPinId;
+  }, [selectedPinId]);
+
+  const isSelected = (pin: Pin) => selectedPinIdRef.current === String(pin.id);
 
   const [filterOptionIds, setFilterOptionIds] = useState<number[]>([]);
 
@@ -160,9 +259,9 @@ export default function MapDetailView({
     radius: MARKER_SIZE
   });
 
-  const currentPin = selectedPin
-    ? (pins.find((pin) => pin.id === selectedPin.id) ?? selectedPin)
-    : null;
+  const currentPin =
+    selectedPin ??
+    (lastPin ? (pins.find((pin) => pin.id === lastPin.id) ?? lastPin) : null);
 
   const journeyActive = Boolean(journey?.started_at && !journey?.finished_at);
 
@@ -185,7 +284,10 @@ export default function MapDetailView({
         dictionary['added to milestones'].replace('{name}', pin.name),
         { variant: 'success' }
       );
-      changePinDrawerOpen(false);
+
+      if (isSelected(pin)) {
+        closePin();
+      }
     }
   };
 
@@ -227,11 +329,6 @@ export default function MapDetailView({
     router.push(`/${lang}/journeys/${finished.journey.id}`);
   };
 
-  const lat = searchParams.get('lat');
-  const lng = searchParams.get('lng');
-  const zoom = searchParams.get('zoom');
-
-  const center = lat && lng ? { lat: Number(lat), lng: Number(lng) } : null;
   const currentZoom = zoom ? Number(zoom) : undefined;
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
@@ -246,37 +343,38 @@ export default function MapDetailView({
   const [pinDetailsAlign, setPinDetailsAlign] = useState<PopupAlign>('fit');
   const [pinDetailsKey, setPinDetailsKey] = useState(0);
 
-  const handlePinClick = (pin: Pin) => {
-    setSelectedPin(pin);
-    changePinDrawerOpen(true);
-  };
-
   const handleMarkerClick = (pin: Pin) => {
     setPinDetailsAlign('fit');
-    handlePinClick(pin);
+    openPin(pin);
   };
 
   const handleDesktopListPinClick = (pin: Pin) => {
     setPinDetailsAlign('anchor');
     setPinDetailsKey((key) => key + 1);
-    handlePinClick(pin);
+    openPin(pin);
   };
 
-  const handlePinDeleted = () => {
-    changePinDrawerOpen(false);
-    router.refresh();
-  };
+  const refreshesOnClose = useRef(false);
 
-  const moveMapToPin = (pin: Pin) => {
-    router.push(
-      `${pathname}?lat=${pin.latitude}&lng=${pin.longitude}&zoom=17`,
-      { scroll: false }
-    );
+  useEffect(() => {
+    if (routedPinId === null && refreshesOnClose.current) {
+      refreshesOnClose.current = false;
+      router.refresh();
+    }
+  }, [routedPinId, router]);
+
+  const handlePinDeleted = (pin: Pin) => {
+    if (!isSelected(pin)) {
+      router.refresh();
+      return;
+    }
+
+    refreshesOnClose.current = true;
+    closePin({ replace: true });
   };
 
   const handleMobileListPinClick = (pin: Pin) => {
-    handlePinClick(pin);
-    moveMapToPin(pin);
+    openPin(pin, true);
   };
 
   return (
@@ -295,16 +393,16 @@ export default function MapDetailView({
         onPinClick={handleMobileListPinClick}
         pinDrawerOpen={pinDrawerOpen}
         open={mapDrawerOpen}
-        onOpenChange={changeMapDrawerOpen}
+        onOpenChange={setMapDrawerOpen}
       />
 
       <PinDrawer
         currentPin={currentPin}
         map={map}
         pinProperties={pinProperties}
-        open={pinDrawerOpen && !mdUp}
-        onOpen={() => changePinDrawerOpen(true)}
-        onClose={() => changePinDrawerOpen(false)}
+        open={pinDrawerOpen && mdDown}
+        onOpen={() => lastPin && openPin(lastPin)}
+        onClose={() => closePin()}
         milestoneAction={
           currentPin
             ? {
@@ -314,7 +412,7 @@ export default function MapDetailView({
             : null
         }
         onSaved={handlePinSaved}
-        onDeleted={handlePinSaved}
+        onDeleted={handlePinDeleted}
       />
 
       <Box sx={{ display: { xs: 'block', md: 'flex' } }}>
@@ -352,7 +450,8 @@ export default function MapDetailView({
               md: `calc(100dvw - ${summaryCardHeight}px - var(--chrome-left, 0px))`
             }
           }}
-          center={center}
+          center={focus.center}
+          centerRevision={focus.revision}
           zoom={currentZoom}
           position={journeyPosition}
         >
@@ -376,7 +475,7 @@ export default function MapDetailView({
             onPinSaved={handlePinSaved}
             onPinDeleted={handlePinDeleted}
             onPinClick={handleMarkerClick}
-            onPinDetailsClose={() => changePinDrawerOpen(false)}
+            onPinDetailsClose={() => closePin()}
           />
           <JourneyOverlay
             position={journeyPosition}

@@ -33,7 +33,7 @@ type Props = {
   pinDetailsAlign: PopupAlign;
   pinDetailsKey: number;
   onPinSaved: () => void;
-  onPinDeleted: () => void;
+  onPinDeleted: (pin: Pin) => void;
   onPinClick: (pin: Pin) => void;
   onPinDetailsClose: () => void;
 };
@@ -255,18 +255,6 @@ function CustomOverlays({
       rightCickListener.remove();
     };
   }, [googleMap]);
-
-  const initializedRef = useRef(false);
-
-  useEffect(() => {
-    if (!googleMap || !map) return;
-    if (initializedRef.current) return;
-
-    initializedRef.current = true;
-    replace(`${pathname}?lat=${map.latitude}&lng=${map.longitude}&zoom=17`, {
-      scroll: false
-    });
-  }, [googleMap, map, pathname, replace]);
 
   // `replace` triggers an RSC refetch that hands down a freshly fetched `map`
   // object, so keying this effect on `map` alone would re-run it forever.

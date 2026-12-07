@@ -61,6 +61,7 @@ type Props = {
   sx: SxProps;
   mapOptions?: Partial<google.maps.MapOptions>;
   center?: google.maps.LatLngLiteral | null;
+  centerRevision?: number;
   zoom?: number;
   position?: GeolocationPosition | null;
 };
@@ -71,6 +72,7 @@ function GoogleMaps({
   sx,
   mapOptions,
   center,
+  centerRevision = 0,
   zoom,
   position
 }: Props) {
@@ -324,13 +326,13 @@ function GoogleMaps({
       return;
     }
 
-    const key = `${centerLat},${centerLng}`;
+    const key = `${centerRevision}:${centerLat},${centerLng}`;
 
     if (appliedCenterRef.current !== key) {
       appliedCenterRef.current = key;
       googleMap.panTo({ lat: centerLat, lng: centerLng });
     }
-  }, [googleMap, centerLat, centerLng]);
+  }, [googleMap, centerRevision, centerLat, centerLng]);
 
   useEffect(() => {
     if (

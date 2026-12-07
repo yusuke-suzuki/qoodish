@@ -40,7 +40,7 @@ type Props = {
   pinProperties: PinProperty[];
   milestoneAction?: MilestoneAction | null;
   onSaved: () => void;
-  onDeleted: () => void;
+  onDeleted: (pin: Pin) => void;
 };
 
 function PinDrawer({
@@ -62,10 +62,15 @@ function PinDrawer({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [milestoneLoading, setMilestoneLoading] = useState(false);
 
-  const handlePinDeleted = () => {
-    onClose();
-    onDeleted();
-  };
+  const selectedPinId = open ? currentPin?.id : undefined;
+  const [dialogsPinId, setDialogsPinId] = useState(selectedPinId);
+
+  if (selectedPinId !== dialogsPinId) {
+    setDialogsPinId(selectedPinId);
+    setReportDialogOpen(false);
+    setEditDialogOpen(false);
+    setDeleteDialogOpen(false);
+  }
 
   const handleAddMilestone = async () => {
     if (!milestoneAction) {
@@ -109,6 +114,7 @@ function PinDrawer({
               <ProfileBoundary>
                 {(profile) => (
                   <PinMenuButton
+                    key={selectedPinId}
                     pin={pin}
                     currentProfile={profile}
                     onReportClick={() => setReportDialogOpen(true)}
@@ -232,7 +238,7 @@ function PinDrawer({
         open={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         pin={pin}
-        onDeleted={handlePinDeleted}
+        onDeleted={onDeleted}
       />
       <ReportDialog
         open={reportDialogOpen}
