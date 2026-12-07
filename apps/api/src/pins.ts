@@ -393,7 +393,9 @@ export async function viewerPins(
     posts: pin.posts
       .filter(
         (post) =>
-          post.author.id === row.userId || isShownTo(viewer, post.author.id)
+          postIds !== undefined ||
+          post.author.id === row.userId ||
+          isShownTo(viewer, post.author.id)
       )
       .map(
         (post): Post => ({

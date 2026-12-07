@@ -1,19 +1,30 @@
 import type {
+  ApiCursorPage,
   AppMap,
   Chapter,
   Journal,
+  PostWithPin,
   Profile,
   UserProfile,
   UserSummary
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { profile } from '../accounts.ts';
 import { blockUser, unblockUser } from '../blocks.ts';
 import { viewerChapters } from '../chapters.ts';
+import { nextCursor } from '../cursor.ts';
 import type { Database } from '../db/client.ts';
-import { chapters, images, journals, maps, users } from '../db/schema.ts';
+import {
+  chapters,
+  images,
+  journals,
+  maps,
+  pins,
+  posts,
+  users
+} from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
 import { viewerJournals } from '../journals.ts';
 import { viewerMaps } from '../maps.ts';
@@ -21,7 +32,10 @@ import {
   authenticateUser,
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
+import { requireUser } from '../middleware/require-user.ts';
 import { muteUser, unmuteUser } from '../mutes.ts';
+import { viewerPostsWithPins } from '../pins.ts';
+import { postedPinsPage } from '../posts.ts';
 import { first } from '../routing.ts';
 import { SEARCH_LIMIT, searchCondition } from '../search.ts';
 import {
@@ -31,11 +45,19 @@ import {
   userProfile,
   userSummary
 } from '../users.ts';
-import { id, pathParams, queryParams, searchInput } from '../validation.ts';
 import {
+  feedCursorQuery,
+  id,
+  pathParams,
+  queryParams,
+  searchInput
+} from '../validation.ts';
+import {
+  notBlockedBy,
   notBlocking,
   referenceableChapter,
   referenceableMap,
+  referenceablePin,
   type Viewer
 } from '../visibility.ts';
 
@@ -203,6 +225,33 @@ app.get('/:userId/chapters', userParams, async (c) => {
 
   return c.json<Chapter[]>(await viewerChapters(db, viewer, rows));
 });
+
+app.get(
+  '/:userId/posts',
+  userParams,
+  requireUser,
+  feedCursorQuery,
+  async (c) => {
+    const db = c.get('db');
+    const viewer = c.get('viewer');
+    const { userId } = c.req.valid('param');
+    const rows = await postedPinsPage(
+      db,
+      userId,
+      c.req.valid('query').cursor,
+      and(
+        notBlocking(viewer, posts.userId),
+        referenceablePin(viewer),
+        or(eq(pins.userId, userId), notBlockedBy(viewer, pins.userId))
+      )
+    );
+
+    return c.json<ApiCursorPage<PostWithPin>>({
+      data: await viewerPostsWithPins(db, viewer, rows),
+      next_cursor: nextCursor(rows)
+    });
+  }
+);
 
 app.get('/:userId/journal', userParams, async (c) => {
   const db = c.get('db');

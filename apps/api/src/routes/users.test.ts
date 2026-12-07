@@ -11,6 +11,7 @@ import {
   journalRevisions,
   mapRevisions,
   mutes,
+  pins,
   posts
 } from '../db/schema.ts';
 import { get, idsOf, send } from '../test/client.ts';
@@ -469,5 +470,223 @@ describe('users', () => {
     });
     expect((await get(`/journals/${dave.journal}`, 'alice')).status).toBe(404);
     expect((await get(`/users/${dave.id}/journal`, 'alice')).status).toBe(404);
+  });
+});
+
+describe('GET /users/:userId/posts', () => {
+  async function allPostIds(path: string): Promise<number[]> {
+    const postIds: number[] = [];
+    let cursor: string | null = '';
+
+    do {
+      const { status, body } = await get(`${path}?cursor=${cursor}`, 'carol');
+
+      expect(status).toBe(200);
+      postIds.push(...body.data.map(({ id }: { id: number }) => id));
+      cursor = body.next_cursor;
+    } while (cursor);
+
+    return postIds;
+  }
+
+  it('lists the posts of a user on pins the viewer may see, newest first', async () => {
+    const path = `/users/${ids.bob}/posts`;
+    const before = await allPostIds(path);
+    const added = await db()
+      .insert(posts)
+      .values(
+        [
+          { pinId: ids.shoyu, minute: 40, status: 'published' },
+          { pinId: ids.secretPin, minute: 41, status: 'published' },
+          { pinId: ids.removedPin, minute: 42, status: 'published' },
+          { pinId: ids.shoyu, minute: 43, status: 'deleted' }
+        ].map(({ pinId, minute, status }) => ({
+          pinId,
+          userId: ids.bob,
+          body: `Post ${minute}`,
+          status,
+          createdAt: at(minute),
+          updatedAt: at(minute)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    try {
+      expect(before.length).toBeGreaterThan(12);
+      expect(await allPostIds(path)).toEqual([added[0]?.id, ...before]);
+      expect((await get(path, 'carol')).body.data[0]).toMatchObject({
+        id: added[0]?.id,
+        body: 'Post 40',
+        author: { id: ids.bob },
+        editable: false,
+        pin: { id: ids.shoyu, name: 'Shoyu Ramen', map: { id: ids.ramen } }
+      });
+    } finally {
+      await db()
+        .delete(posts)
+        .where(
+          inArray(
+            posts.id,
+            added.map(({ id }) => id)
+          )
+        );
+    }
+  });
+
+  it('leaves out the posts on pins by others the viewer blocks', async () => {
+    const [pin] = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.ramen,
+        userId: ids.carol,
+        name: 'Tantanmen',
+        comment: '',
+        latitude: 35,
+        longitude: 139,
+        status: 'published',
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: pins.id });
+    const [carolPost, bobPost] = await db()
+      .insert(posts)
+      .values(
+        [ids.carol, ids.bob].map((userId, index) => ({
+          pinId: pin?.id ?? 0,
+          userId,
+          body: 'Sesame and chili',
+          createdAt: at(41 + index),
+          updatedAt: at(41 + index)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    await db()
+      .insert(blocks)
+      .values({ blockerId: ids.alice, blockedId: ids.carol, createdAt: at(2) });
+
+    try {
+      expect((await idsOf(`/users/${ids.bob}/posts`, 'bob'))[0]).toBe(
+        bobPost?.id
+      );
+      expect(await idsOf(`/users/${ids.bob}/posts`, 'alice')).not.toContain(
+        bobPost?.id
+      );
+      expect((await idsOf(`/users/${ids.carol}/posts`, 'alice'))[0]).toBe(
+        carolPost?.id
+      );
+    } finally {
+      await db()
+        .delete(blocks)
+        .where(
+          and(eq(blocks.blockerId, ids.alice), eq(blocks.blockedId, ids.carol))
+        );
+      await db()
+        .delete(posts)
+        .where(eq(posts.pinId, pin?.id ?? 0));
+      await db()
+        .delete(pins)
+        .where(eq(pins.id, pin?.id ?? 0));
+    }
+  });
+
+  it('lists no posts of a user who blocks the viewer', async () => {
+    const [added] = await db()
+      .insert(posts)
+      .values({
+        pinId: ids.shoyu,
+        userId: ids.bob,
+        body: 'Bob was here',
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: posts.id });
+
+    await db()
+      .insert(blocks)
+      .values({ blockerId: ids.bob, blockedId: ids.carol, createdAt: at(2) });
+
+    try {
+      expect((await idsOf(`/users/${ids.bob}/posts`, 'alice'))[0]).toBe(
+        added?.id
+      );
+      expect(await idsOf(`/users/${ids.bob}/posts`, 'carol')).toEqual([]);
+    } finally {
+      await db()
+        .delete(blocks)
+        .where(
+          and(eq(blocks.blockerId, ids.bob), eq(blocks.blockedId, ids.carol))
+        );
+      await db()
+        .delete(posts)
+        .where(eq(posts.id, added?.id ?? 0));
+    }
+  });
+
+  it('lists the posts of a user the viewer mutes or blocks', async () => {
+    const [added] = await db()
+      .insert(posts)
+      .values({
+        pinId: ids.shoyu,
+        userId: ids.bob,
+        body: 'Bob was here',
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: posts.id });
+    const path = `/users/${ids.bob}/posts`;
+    const relations = [
+      db()
+        .insert(mutes)
+        .values({
+          muterId: ids.carol,
+          mutedId: ids.bob,
+          createdAt: at(2)
+        }),
+      db()
+        .insert(blocks)
+        .values({
+          blockerId: ids.carol,
+          blockedId: ids.bob,
+          createdAt: at(2)
+        })
+    ];
+
+    try {
+      for (const relation of relations) {
+        await relation;
+
+        expect((await idsOf(path, 'carol'))[0]).toBe(added?.id);
+      }
+    } finally {
+      await db()
+        .delete(mutes)
+        .where(and(eq(mutes.muterId, ids.carol), eq(mutes.mutedId, ids.bob)));
+      await db()
+        .delete(blocks)
+        .where(
+          and(eq(blocks.blockerId, ids.carol), eq(blocks.blockedId, ids.bob))
+        );
+      await db()
+        .delete(posts)
+        .where(eq(posts.id, added?.id ?? 0));
+    }
+  });
+
+  it('reads the first of repeated cursors and rejects a malformed one', async () => {
+    const path = `/users/${ids.alice}/posts`;
+    const first = await get(path, 'bob');
+
+    expect(first.status).toBe(200);
+    for (const query of ['?cursor=', '?cursor=&cursor=%25', '?other=%25']) {
+      expect(await get(`${path}${query}`, 'bob')).toEqual(first);
+    }
+    for (const query of ['?cursor=%25', '?cursor=%25&cursor=']) {
+      expect((await get(`${path}${query}`, 'bob')).status).toBe(400);
+    }
+  });
+
+  it('answers 404 for an unknown user before reading the cursor', async () => {
+    expect((await get('/users/999/posts?cursor=%25', 'bob')).status).toBe(404);
   });
 });

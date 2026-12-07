@@ -1,4 +1,5 @@
 import type {
+  ApiCursorPage,
   AppMap,
   Chapter,
   ChapterDetail,
@@ -10,10 +11,11 @@ import type {
   Milestone,
   Notification,
   Pin,
+  PostWithPin,
   Profile,
   WebPushPreferences
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, inArray, ne, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -35,6 +37,7 @@ import {
   invitation,
   receivedInvitations
 } from '../coauthorship-invitations.ts';
+import { nextCursor } from '../cursor.ts';
 import type { Database } from '../db/client.ts';
 import {
   chapters,
@@ -78,14 +81,24 @@ import {
   pinInput,
   revisePin,
   viewerPins,
+  viewerPostsWithPins,
   withdrawPost
 } from '../pins.ts';
+import { postedPinsPage } from '../posts.ts';
 import { first } from '../routing.ts';
 import { profileInput, updateProfile } from '../users.ts';
-import { id, jsonBody, pathParams, queryParams } from '../validation.ts';
+import {
+  feedCursorQuery,
+  id,
+  jsonBody,
+  pathParams,
+  queryParams
+} from '../validation.ts';
 import {
   bookmarkedBy,
   publicMap,
+  referenceablePin,
+  shownPin,
   type Viewer,
   visible,
   visiblePost,
@@ -243,6 +256,22 @@ app.delete('/pins/:id', idParams, async (c) => {
   );
 
   return c.body(null, 204);
+});
+
+app.get('/posts', feedCursorQuery, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const rows = await postedPinsPage(
+    db,
+    viewer.id,
+    c.req.valid('query').cursor,
+    and(shownPin(), or(eq(pins.userId, viewer.id), referenceablePin(viewer)))
+  );
+
+  return c.json<ApiCursorPage<PostWithPin>>({
+    data: await viewerPostsWithPins(db, viewer, rows),
+    next_cursor: nextCursor(rows)
+  });
 });
 
 app.get('/maps', async (c) => {
