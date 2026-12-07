@@ -113,7 +113,7 @@ export async function referenceablePinOf(
   return first(await referenceablePinQuery(db, viewer, pinId));
 }
 
-export async function postablePinOf(
+export async function editablePinOf(
   db: Database,
   viewer: Viewer,
   pinId: number

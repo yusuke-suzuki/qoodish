@@ -18,8 +18,8 @@ import {
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
 import {
+  editablePinOf,
   ownPostOnPin,
-  postablePinOf,
   postOnPin,
   referenceablePinOf,
   revisePostOnPin,
@@ -124,7 +124,7 @@ app.get('/:pinId/likes', pinParams, async (c) => {
 app.post('/:pinId/posts', pinParams, jsonBody(newPostInput), async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const readPin = () => postablePinOf(db, viewer, c.req.valid('param').pinId);
+  const readPin = () => editablePinOf(db, viewer, c.req.valid('param').pinId);
   const { body, imageIds } = c.req.valid('json');
 
   await postOnPin(db, readPin, {
