@@ -1,20 +1,28 @@
 import type { ContentRef } from '../../types/index.ts';
 import { chapterTag, pinTag } from './cacheTags.ts';
 
-const API_SEGMENT: Record<ContentRef['type'], string> = {
-  pin: 'pins',
-  chapter: 'chapters'
-};
-
-const CACHE_TAG: Record<ContentRef['type'], (id: number) => string> = {
-  pin: pinTag,
-  chapter: chapterTag
-};
+function apiPath(subject: ContentRef): string {
+  switch (subject.type) {
+    case 'pin':
+      return `/pins/${subject.id}`;
+    case 'post':
+      return `/pins/${subject.pinId}/posts/${subject.id}`;
+    case 'chapter':
+      return `/chapters/${subject.id}`;
+  }
+}
 
 export function commentsPath(subject: ContentRef): string {
-  return `/${API_SEGMENT[subject.type]}/${subject.id}/comments`;
+  return `${apiPath(subject)}/comments`;
 }
 
 export function cacheTagFor(subject: ContentRef): string {
-  return CACHE_TAG[subject.type](subject.id);
+  switch (subject.type) {
+    case 'pin':
+      return pinTag(subject.id);
+    case 'post':
+      return pinTag(subject.pinId);
+    case 'chapter':
+      return chapterTag(subject.id);
+  }
 }

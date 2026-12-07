@@ -1,6 +1,6 @@
 export type AnalyticsEvent =
   | {
-      name: 'create_map' | 'create_pin' | 'create_chapter';
+      name: 'create_map' | 'create_pin' | 'create_post' | 'create_chapter';
       params: { map_id: number };
     }
   | { name: 'publish_chapter'; params: { chapter_id: number } }
@@ -10,11 +10,14 @@ export type AnalyticsEvent =
     }
   | {
       name: 'add_comment';
-      params: { content_type: 'pin' | 'chapter'; item_id: number };
+      params: { content_type: 'pin' | 'post' | 'chapter'; item_id: number };
     }
   | {
       name: 'like';
-      params: { content_type: 'pin' | 'chapter' | 'comment'; item_id: number };
+      params: {
+        content_type: 'pin' | 'post' | 'chapter' | 'comment';
+        item_id: number;
+      };
     }
   | {
       name: 'follow';
