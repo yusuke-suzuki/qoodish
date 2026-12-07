@@ -2,14 +2,16 @@ import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { currentTimestamp, database } from './db/client.ts';
-import { pinPropertyOptions, pins } from './db/schema.ts';
+import { blocks, pinPropertyOptions, pins } from './db/schema.ts';
 import {
   createPin,
+  editablePinOf,
   handOverPinsOf,
   ownPostOnPin,
   postOnPin,
   revisePin,
-  revisePostOnPin
+  revisePostOnPin,
+  reviseSharedPin
 } from './pins.ts';
 import { createPost, publishedPostOf } from './posts.ts';
 import { first } from './routing.ts';
@@ -236,5 +238,91 @@ describe('revisePostOnPin by the pin owner', () => {
       id: pin.currentRevisionId,
       propertyOptionIds: optionIds
     });
+  });
+});
+
+describe('reviseSharedPin', () => {
+  it('writes nothing when the map owner blocks the editor after the read', async () => {
+    const pin = await pinOnRamen(ids.carol);
+    const carolViewer = {
+      id: ids.carol,
+      blocking: new Set<number>(),
+      blockedBy: new Set<number>(),
+      muting: new Set<number>()
+    };
+    let blockId: number | undefined;
+
+    await expect(
+      reviseSharedPin(
+        db(),
+        async () => {
+          const read = await editablePinOf(db(), carolViewer, pin.id);
+
+          if (blockId === undefined) {
+            ({ id: blockId } = await db()
+              .insert(blocks)
+              .values({
+                blockerId: ids.alice,
+                blockedId: ids.carol,
+                createdAt: currentTimestamp()
+              })
+              .returning({ id: blocks.id })
+              .get());
+          }
+
+          return read;
+        },
+        {
+          editorId: ids.carol,
+          changes: {
+            name: 'Blocked by the map owner',
+            imageIds: undefined,
+            propertyOptionIds: undefined
+          }
+        }
+      )
+    ).rejects.toMatchObject({ status: 404 });
+    expect(
+      first(await db().select().from(pins).where(eq(pins.id, pin.id)))
+    ).toMatchObject({ name: pin.name, currentRevisionId: null });
+    expect(await pinRevisionsOf(pin.id)).toEqual([]);
+
+    await db()
+      .delete(blocks)
+      .where(eq(blocks.id, blockId ?? 0));
+  });
+
+  it('writes nothing when the editor can no longer edit the map after the read', async () => {
+    const pin = await pinOnRamen(ids.alice);
+    const bobViewer = {
+      id: ids.bob,
+      blocking: new Set<number>(),
+      blockedBy: new Set<number>(),
+      muting: new Set<number>()
+    };
+    let reads = 0;
+
+    await expect(
+      reviseSharedPin(
+        db(),
+        async () => {
+          reads += 1;
+
+          return reads === 1 ? pin : editablePinOf(db(), bobViewer, pin.id);
+        },
+        {
+          editorId: ids.bob,
+          changes: {
+            name: 'Not an editor',
+            imageIds: undefined,
+            propertyOptionIds: undefined
+          }
+        }
+      )
+    ).rejects.toMatchObject({ status: 404 });
+    expect(
+      first(await db().select().from(pins).where(eq(pins.id, pin.id)))
+    ).toMatchObject({ name: pin.name, currentRevisionId: null });
+    expect(await pinRevisionsOf(pin.id)).toEqual([]);
   });
 });

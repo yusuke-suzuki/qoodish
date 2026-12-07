@@ -83,7 +83,6 @@ import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
 import {
-  editableMap,
   isShownTo,
   postablePinBy,
   referenceablePin,
@@ -126,10 +125,7 @@ export async function editablePinOf(
         and(
           referenceablePin(viewer),
           eq(pins.id, pinId),
-          inArray(
-            pins.mapId,
-            db.select({ id: maps.id }).from(maps).where(editableMap(viewer))
-          )
+          postablePinBy(viewer.id)
         )
       )
   );
@@ -477,6 +473,15 @@ export const pinInput = z
   })
   .transform(withChoices);
 
+export const sharedPinInput = z
+  .object({
+    name: pinName.optional(),
+    latitude: pinCoordinate.optional(),
+    longitude: pinCoordinate.optional(),
+    property_option_ids: pinChoices.property_option_ids
+  })
+  .transform(withChoices);
+
 export const pinPropertyOptionsInput = z
   .object({ property_option_ids: pinChoices.property_option_ids.unwrap() })
   .transform(withChoices);
@@ -731,7 +736,8 @@ async function pinRevisionWrites(
     submitted,
     mirrorsPost,
     authorPostId,
-    createsPost = false
+    createsPost = false,
+    pinCondition
   }: {
     editorId: number;
     content: PinContent;
@@ -739,6 +745,7 @@ async function pinRevisionWrites(
     mirrorsPost: boolean;
     authorPostId?: number;
     createsPost?: boolean;
+    pinCondition?: SQL;
   }
 ): Promise<BatchItem<'sqlite'>[]> {
   const current = currentPinContent(pin);
@@ -817,7 +824,7 @@ async function pinRevisionWrites(
         db,
         pins,
         pin,
-        mirrorsPost ? eq(pins.userId, pin.userId) : undefined
+        and(mirrorsPost ? eq(pins.userId, pin.userId) : undefined, pinCondition)
       ),
       editorId,
       content,
@@ -907,6 +914,36 @@ export function revisePin(
     await runBatch(
       db,
       await pinEditWrites(db, await read(), { editorId, changes, authorPostId })
+    );
+  });
+}
+
+export function reviseSharedPin(
+  db: Database,
+  read: () => Promise<PinRow>,
+  {
+    editorId,
+    changes
+  }: { editorId: number; changes: z.output<typeof sharedPinInput> }
+): Promise<void> {
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    const pin = await read();
+    const current = currentPinContent(pin);
+
+    await runBatch(
+      db,
+      await pinRevisionWrites(db, pin, {
+        editorId,
+        content: {
+          ...current,
+          name: changes.name ?? current.name,
+          latitude: changes.latitude ?? current.latitude,
+          longitude: changes.longitude ?? current.longitude
+        },
+        submitted: { propertyOptionIds: changes.propertyOptionIds },
+        mirrorsPost: false,
+        pinCondition: postablePinBy(editorId)
+      })
     );
   });
 }
