@@ -138,6 +138,76 @@ describe('own posts', () => {
   });
 });
 
+describe('GET /me/posts', () => {
+  it('lists the own posts on pins the viewer may see, newest first', async () => {
+    const before = await idsOf('/me/posts', 'alice');
+    const db = database(env.DB);
+    const [hidden] = await db
+      .insert(pins)
+      .values({
+        mapId: ids.removedMap,
+        userId: ids.bob,
+        name: 'On a removed map',
+        comment: '',
+        latitude: 35,
+        longitude: 139,
+        status: 'published',
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: pins.id });
+    const added = await db
+      .insert(posts)
+      .values(
+        [ids.latte, hidden?.id ?? 0].map((pinId, index) => ({
+          pinId,
+          userId: ids.alice,
+          body: 'Alice was here',
+          createdAt: at(41 + index),
+          updatedAt: at(41 + index)
+        }))
+      )
+      .returning({ id: posts.id });
+
+    try {
+      const { body } = await get('/me/posts', 'alice');
+
+      expect(before).toHaveLength(2);
+      expect(body.data.map(({ id }: { id: number }) => id)).toEqual([
+        added[0]?.id,
+        ...before
+      ]);
+      expect(body.data[0]).toMatchObject({
+        body: 'Alice was here',
+        author: { id: ids.alice },
+        editable: true,
+        pin: { id: ids.latte, name: 'Matcha Latte', map: { id: ids.cafe } }
+      });
+      expect(body.next_cursor).toBeNull();
+    } finally {
+      await db.delete(posts).where(
+        inArray(
+          posts.id,
+          added.map(({ id }) => id)
+        )
+      );
+      await db.delete(pins).where(eq(pins.id, hidden?.id ?? 0));
+    }
+  });
+
+  it('reads the first of repeated cursors and rejects a malformed one', async () => {
+    const first = await get('/me/posts', 'alice');
+
+    expect(first.status).toBe(200);
+    for (const query of ['?cursor=', '?cursor=&cursor=%25', '?other=%25']) {
+      expect(await get(`/me/posts${query}`, 'alice')).toEqual(first);
+    }
+    for (const query of ['?cursor=%25', '?cursor=%25&cursor=']) {
+      expect((await get(`/me/posts${query}`, 'alice')).status).toBe(400);
+    }
+  });
+});
+
 describe('bookmarks', () => {
   it('lists the bookmarked public maps and journals', async () => {
     expect(await idsOf('/me/bookmarks/maps', 'bob')).toEqual([ids.ramen]);

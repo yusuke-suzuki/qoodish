@@ -1,6 +1,8 @@
 import type {
+  ApiCursorPage,
   GuestChapter,
   GuestMap,
+  GuestPostWithPin,
   GuestUserProfile
 } from '@qoodish/api-contract';
 import { and, asc, desc, eq } from 'drizzle-orm';
@@ -8,12 +10,15 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
 import { guestChapters } from '../../chapters.ts';
+import { nextCursor } from '../../cursor.ts';
 import { chapters, maps } from '../../db/schema.ts';
 import { ApiError } from '../../errors.ts';
 import { guestMaps } from '../../maps.ts';
+import { guestPostsWithPins } from '../../pins.ts';
+import { postedPinsPage } from '../../posts.ts';
 import { guestProfile } from '../../users.ts';
-import { id, pathParams } from '../../validation.ts';
-import { publicChapter, publicMap } from '../../visibility.ts';
+import { feedCursorQuery, id, pathParams } from '../../validation.ts';
+import { publicChapter, publicMap, publicPin } from '../../visibility.ts';
 
 const userParams = pathParams(z.object({ userId: id }));
 
@@ -51,6 +56,21 @@ app.get('/:userId/chapters', userParams, async (c) => {
     .orderBy(desc(chapters.createdAt), asc(chapters.id));
 
   return c.json<GuestChapter[]>(await guestChapters(db, rows));
+});
+
+app.get('/:userId/posts', userParams, feedCursorQuery, async (c) => {
+  const db = c.get('db');
+  const rows = await postedPinsPage(
+    db,
+    c.req.valid('param').userId,
+    c.req.valid('query').cursor,
+    publicPin()
+  );
+
+  return c.json<ApiCursorPage<GuestPostWithPin>>({
+    data: await guestPostsWithPins(db, rows),
+    next_cursor: nextCursor(rows)
+  });
 });
 
 export default app;
