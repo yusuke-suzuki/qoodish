@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { pinListTags } from './cacheTags.ts';
+import { noteListTags } from './cacheTags.ts';
 
-describe('pinListTags', () => {
-  it('tags each pin and each of their maps once', () => {
-    const pins = [
-      { id: 1, map: { id: 10 } },
-      { id: 2, map: { id: 10 } },
-      { id: 3, map: { id: 20 } }
+describe('noteListTags', () => {
+  it('tags the pin and the map of each note once', () => {
+    const notes = [
+      { pin: { id: 1, map: { id: 10 } } },
+      { pin: { id: 1, map: { id: 10 } } },
+      { pin: { id: 2, map: { id: 10 } } },
+      { pin: { id: 3, map: { id: 20 } } }
     ];
 
-    assert.deepEqual(pinListTags(pins), [
+    assert.deepEqual(noteListTags(notes), [
       'pin:1',
       'map:10',
       'pin:2',

@@ -6,26 +6,12 @@ import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
 import { getPinFeed } from '../lib/pins.ts';
 import { revalidateTags } from '../lib/revalidate.ts';
-import { getMyPins, getUserPins } from '../lib/users.ts';
 
 export async function fetchMorePinFeed(
   lang: string,
   cursor: string
 ): Promise<CursorPage<Pin>> {
   return getPinFeed(lang, cursor);
-}
-
-export async function fetchMoreUserPins(
-  userId: number,
-  cursor: string
-): Promise<CursorPage<Pin>> {
-  return getUserPins(String(userId), undefined, cursor);
-}
-
-export async function fetchMoreMyPins(
-  cursor: string
-): Promise<CursorPage<Pin>> {
-  return getMyPins(undefined, cursor);
 }
 
 type CreatePinParams = {

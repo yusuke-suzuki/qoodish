@@ -5,7 +5,14 @@ import type {
   NoteWithPin
 } from '../../types/index.ts';
 import { apiFetch, apiFetchPage, assertApiAvailable } from './api.ts';
-import { CONTENT_TAG, mapTag, PINS_TAG, pinTag } from './cacheTags.ts';
+import {
+  CONTENT_TAG,
+  mapTag,
+  noteListTags,
+  PINS_TAG,
+  pinTag,
+  userTag
+} from './cacheTags.ts';
 import { cachePublic } from './publicCache.ts';
 
 export function getTimelineNotes(
@@ -25,6 +32,35 @@ export async function getNoteFeed(
     guest: true,
     cursor
   });
+}
+
+export function getUserNotes(
+  userId: string,
+  lang?: string,
+  cursor?: string
+): Promise<CursorPage<NoteItem>> {
+  return apiFetchPage<NoteItem>(`/users/${userId}/notes`, { lang, cursor });
+}
+
+export async function getPublicUserNotes(
+  userId: string,
+  lang: string
+): Promise<CursorPage<NoteItem>> {
+  'use cache';
+  await cachePublic(300, [userTag(userId)]);
+  const page = await apiFetchPage<NoteItem>(`/users/${userId}/notes`, {
+    lang,
+    guest: true
+  });
+  await cachePublic(300, noteListTags(page.items));
+  return page;
+}
+
+export function getMyNotes(
+  lang?: string,
+  cursor?: string
+): Promise<CursorPage<NoteItem>> {
+  return apiFetchPage<NoteItem>('/me/notes', { lang, cursor });
 }
 
 async function fetchNote(
