@@ -112,6 +112,10 @@ export async function referenceablePinOf(
   return first(await referenceablePinQuery(db, viewer, pinId));
 }
 
+export function editablePin(viewer: Viewer): SQL | undefined {
+  return and(referenceablePin(viewer), postablePinBy(viewer.id));
+}
+
 export async function editablePinOf(
   db: Database,
   viewer: Viewer,
@@ -121,13 +125,7 @@ export async function editablePinOf(
     await db
       .select()
       .from(pins)
-      .where(
-        and(
-          referenceablePin(viewer),
-          eq(pins.id, pinId),
-          postablePinBy(viewer.id)
-        )
-      )
+      .where(and(editablePin(viewer), eq(pins.id, pinId)))
   );
 }
 
