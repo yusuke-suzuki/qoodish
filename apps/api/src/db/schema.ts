@@ -107,6 +107,23 @@ export const devices = sqliteTable(
   ]
 );
 
+export const pushRegistrations = sqliteTable(
+  'push_registrations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    fid: text('fid').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id)
+  },
+  (t) => [
+    uniqueIndex('index_push_registrations_on_fid').on(t.fid),
+    index('index_push_registrations_on_user_id').on(t.userId)
+  ]
+);
+
 export const blocks = sqliteTable(
   'blocks',
   {

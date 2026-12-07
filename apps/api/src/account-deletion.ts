@@ -7,7 +7,8 @@ import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
   devicesOfUserDeletion,
-  preferencesOfUserDeletion
+  preferencesOfUserDeletion,
+  pushRegistrationsOfUserDeletion
 } from './accounts.ts';
 import { deleteIdentityPlatformAccount } from './auth/identity-platform.ts';
 import { bookmarksDeletion, journalBookmarksDeletion } from './bookmarks.ts';
@@ -167,6 +168,7 @@ function accountDeletion(
 
   return [
     devicesOfUserDeletion(db, userId),
+    pushRegistrationsOfUserDeletion(db, userId),
     commentRevisionsDeletion(db, removedComments),
     votesOnDeletion(db, 'Comment', removedComments),
     notificationsOnDeletion(db, 'Comment', removedComments),

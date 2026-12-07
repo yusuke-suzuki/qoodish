@@ -21,7 +21,9 @@ import {
   preferencesInput,
   profile,
   registerDevice,
+  registerPushRegistration,
   unregisterDevice,
+  unregisterPushRegistration,
   updateWebPush
 } from '../accounts.ts';
 import {
@@ -108,6 +110,11 @@ const deviceParams = pathParams(
   'BadRequest'
 );
 
+const pushRegistrationParams = pathParams(
+  z.object({ fid: z.string().regex(/^[\w-]{22}$/) }),
+  'BadRequest'
+);
+
 async function ownJournal(db: Database, viewer: Viewer): Promise<Journal> {
   return first(
     await viewerJournals(db, viewer, eq(journals.userId, viewer.id))
@@ -177,6 +184,26 @@ app.delete('/devices/:token', deviceParams, async (c) => {
     c.get('db'),
     c.get('viewer').id,
     c.req.valid('param').token
+  );
+
+  return c.body(null, 204);
+});
+
+app.put('/push-registrations/:fid', pushRegistrationParams, async (c) => {
+  await registerPushRegistration(
+    c.get('db'),
+    c.get('viewer').id,
+    c.req.valid('param').fid
+  );
+
+  return c.body(null, 204);
+});
+
+app.delete('/push-registrations/:fid', pushRegistrationParams, async (c) => {
+  await unregisterPushRegistration(
+    c.get('db'),
+    c.get('viewer').id,
+    c.req.valid('param').fid
   );
 
   return c.body(null, 204);
