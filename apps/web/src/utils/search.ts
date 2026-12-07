@@ -58,7 +58,7 @@ export function toSearchResults(
       name: pin.name,
       detail: pin.map.name,
       avatar: pin.images[0]?.avatar,
-      href: localePath(`/pins/${pin.id}`)
+      href: localePath(`/maps/${pin.map.id}/pins/${pin.id}`)
     })),
     ...users.map((user) => ({
       type: 'user' as const,

@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { cacheLife } from 'next/cache';
 import { getChapterFeed } from '../lib/chapters.ts';
 import { getActiveMaps, getPopularMaps, getRecentMaps } from '../lib/maps.ts';
+import { getNoteFeed } from '../lib/notes.ts';
 import { getPinFeed, getPopularPins } from '../lib/pins.ts';
 import { DEFAULT_LOCALE, LOCALES, localePath } from '../utils/locales.ts';
 import { SITE_ORIGIN } from '../utils/metadata.ts';
@@ -59,15 +60,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   'use cache';
   cacheLife({ revalidate: 3600 });
 
-  const [activeMaps, popularMaps, recentMaps, popularPins, pins, chapters] =
-    await Promise.all([
-      getActiveMaps(DEFAULT_LOCALE),
-      getPopularMaps(DEFAULT_LOCALE),
-      getRecentMaps(DEFAULT_LOCALE),
-      getPopularPins(DEFAULT_LOCALE),
-      pageAll((cursor) => getPinFeed(DEFAULT_LOCALE, cursor), PAGING),
-      pageAll((cursor) => getChapterFeed(DEFAULT_LOCALE, cursor), PAGING)
-    ]);
+  const [
+    activeMaps,
+    popularMaps,
+    recentMaps,
+    popularPins,
+    pins,
+    notes,
+    chapters
+  ] = await Promise.all([
+    getActiveMaps(DEFAULT_LOCALE),
+    getPopularMaps(DEFAULT_LOCALE),
+    getRecentMaps(DEFAULT_LOCALE),
+    getPopularPins(DEFAULT_LOCALE),
+    pageAll((cursor) => getPinFeed(DEFAULT_LOCALE, cursor), PAGING),
+    pageAll((cursor) => getNoteFeed(DEFAULT_LOCALE, cursor), PAGING),
+    pageAll((cursor) => getChapterFeed(DEFAULT_LOCALE, cursor), PAGING)
+  ]);
 
   const mapEntries = new Map<number, Entry>();
 
@@ -91,8 +100,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     pinEntries.set(pin.id, {
-      path: `/pins/${pin.id}`,
+      path: `/maps/${pin.map.id}/pins/${pin.id}`,
       lastModified: pin.updated_at,
+      priority: 0.6
+    });
+  }
+
+  const noteEntries = new Map<number, Entry>();
+
+  for (const note of notes) {
+    if (note.pin.map.private) {
+      continue;
+    }
+
+    noteEntries.set(note.id, {
+      path: `/notes/${note.id}`,
+      lastModified: note.updated_at,
       priority: 0.6
     });
   }
@@ -115,6 +138,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...STATIC_ENTRIES,
     ...Array.from(mapEntries.values()),
     ...Array.from(pinEntries.values()),
+    ...Array.from(noteEntries.values()),
     ...Array.from(chapterEntries.values())
   ].flatMap(expand);
 }

@@ -23,7 +23,7 @@ export default function PinCard({ pin }: Props) {
   return (
     <ButtonBase
       component={Link}
-      href={localePath(`/pins/${pin.id}`)}
+      href={localePath(`/maps/${pin.map.id}/pins/${pin.id}`)}
       sx={{
         display: 'block',
         width: '100%',

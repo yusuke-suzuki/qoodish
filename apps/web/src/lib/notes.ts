@@ -1,12 +1,30 @@
-import type { CursorPage, NoteItem, NoteWithPin } from '../../types/index.ts';
+import type {
+  CursorPage,
+  GuestNoteWithPin,
+  NoteItem,
+  NoteWithPin
+} from '../../types/index.ts';
 import { apiFetch, apiFetchPage, assertApiAvailable } from './api.ts';
-import { CONTENT_TAG, mapTag, pinTag } from './cacheTags.ts';
+import { CONTENT_TAG, mapTag, PINS_TAG, pinTag } from './cacheTags.ts';
 import { cachePublic } from './publicCache.ts';
 
 export function getTimelineNotes(
   cursor?: string
 ): Promise<CursorPage<NoteWithPin>> {
   return apiFetchPage<NoteWithPin>('/notes', { cursor });
+}
+
+export async function getNoteFeed(
+  lang: string,
+  cursor?: string
+): Promise<CursorPage<GuestNoteWithPin>> {
+  'use cache';
+  await cachePublic(cursor ? 300 : 900, [PINS_TAG]);
+  return apiFetchPage<GuestNoteWithPin>('/notes', {
+    lang,
+    guest: true,
+    cursor
+  });
 }
 
 async function fetchNote(
