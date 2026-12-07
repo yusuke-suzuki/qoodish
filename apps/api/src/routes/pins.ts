@@ -23,6 +23,8 @@ import {
   postOnPin,
   referenceablePinOf,
   revisePostOnPin,
+  reviseSharedPin,
+  sharedPinInput,
   viewerPins,
   withdrawPost
 } from '../pins.ts';
@@ -110,6 +112,26 @@ app.get('/:id', pathParams(z.object({ id })), async (c) => {
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
+
+app.patch(
+  '/:id',
+  pathParams(z.object({ id })),
+  jsonBody(sharedPinInput),
+  async (c) => {
+    const db = c.get('db');
+    const viewer = c.get('viewer');
+    const pinId = c.req.valid('param').id;
+
+    await reviseSharedPin(db, () => editablePinOf(db, viewer, pinId), {
+      editorId: viewer.id,
+      changes: c.req.valid('json')
+    });
+
+    const revised = await referenceablePinOf(db, viewer, pinId);
+
+    return c.json<Pin>(first(await viewerPins(db, viewer, [revised])));
+  }
+);
 
 app.get('/:pinId/likes', pinParams, async (c) => {
   await referenceablePinOf(

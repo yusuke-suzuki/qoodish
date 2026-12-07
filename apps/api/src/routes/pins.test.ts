@@ -16,7 +16,9 @@ import {
   commentNotifications,
   commentRevisionsOf,
   likedNotifications,
-  likesBy
+  likesBy,
+  pinRevisionsOf,
+  postsOf
 } from '../test/records.ts';
 import { dave, seedDave, seedRelations } from '../test/relations.ts';
 import { alice, bob, carol } from '../test/serialized.ts';
@@ -742,5 +744,89 @@ describe('posts on a pin', () => {
       (await send('DELETE', `/pins/${pinId}/posts/${carolPost}`, 'carol'))
         .status
     ).toBe(404);
+  });
+});
+
+describe('PATCH /pins/:id', () => {
+  async function alicePin() {
+    const pin = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Tsukemen',
+      comment: 'Dipping noodles',
+      latitude: 35.6,
+      longitude: 139.6,
+      image_ids: [ids.shoyuImage],
+      property_option_ids: [ids.salty]
+    });
+
+    return pin.body.id as number;
+  }
+
+  it("lets another map editor change the pin's name, location and tags, leaving the posts alone", async () => {
+    const pinId = await alicePin();
+    const { status, body } = await send('PATCH', `/pins/${pinId}`, 'carol', {
+      name: 'Tsukemen Place',
+      latitude: 35.7,
+      longitude: 139.7,
+      property_option_ids: []
+    });
+    const revisions = await pinRevisionsOf(pinId);
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      name: 'Tsukemen Place',
+      comment: 'Dipping noodles',
+      latitude: 35.7,
+      longitude: 139.7,
+      images: [{ id: ids.shoyuImage }],
+      property_option_ids: []
+    });
+    expect(revisions.at(-1)).toMatchObject({
+      userId: ids.carol,
+      name: 'Tsukemen Place',
+      comment: 'Dipping noodles',
+      imageIds: [ids.shoyuImage],
+      propertyOptionIds: []
+    });
+    expect((await postsOf(pinId))[0]?.revisions).toHaveLength(1);
+  });
+
+  it('keeps what the request leaves out and writes no revision when nothing changes', async () => {
+    const pinId = await alicePin();
+    const renamed = await send('PATCH', `/pins/${pinId}`, 'carol', {
+      name: 'Renamed',
+      comment: 'Not a pin field',
+      image_ids: []
+    });
+    const unchanged = await send('PATCH', `/pins/${pinId}`, 'alice', {});
+
+    expect(renamed.body).toMatchObject({
+      name: 'Renamed',
+      comment: 'Dipping noodles',
+      latitude: 35.6,
+      images: [{ id: ids.shoyuImage }],
+      property_option_ids: [ids.salty]
+    });
+    expect(unchanged.status).toBe(200);
+    expect(await pinRevisionsOf(pinId)).toHaveLength(2);
+  });
+
+  it('answers 404 to someone who cannot edit the map or for a pin no longer published, and 422 for an invalid change', async () => {
+    const pinId = await alicePin();
+    const [outsider, deleted, removed, blank, retired] = await Promise.all([
+      send('PATCH', `/pins/${pinId}`, 'bob', { name: 'Outsider' }),
+      send('PATCH', `/pins/${ids.deletedPin}`, 'alice', { name: 'Gone' }),
+      send('PATCH', `/pins/${ids.removedPin}`, 'alice', { name: 'Removed' }),
+      send('PATCH', `/pins/${pinId}`, 'carol', { name: ' ' }),
+      send('PATCH', `/pins/${pinId}`, 'carol', {
+        property_option_ids: [ids.sweet]
+      })
+    ]);
+
+    expect(outsider.status).toBe(404);
+    expect(deleted.status).toBe(404);
+    expect(removed.status).toBe(404);
+    expect(blank.status).toBe(422);
+    expect(retired.status).toBe(422);
+    expect(await pinRevisionsOf(pinId)).toHaveLength(1);
   });
 });

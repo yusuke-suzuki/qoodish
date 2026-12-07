@@ -176,19 +176,24 @@ export function editableMapBy(userId: number): SQL | undefined {
   );
 }
 
+function unblockedBy(blockerId: SQLWrapper, userId: number): SQL {
+  return notExists(
+    qb
+      .select({ id: blocks.id })
+      .from(blocks)
+      .where(and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, userId)))
+  );
+}
+
 export function postablePinBy(userId: number): SQL | undefined {
   return and(
     eq(pins.status, 'published'),
     visible(pins.id, 'Pin'),
-    onMap(pins.mapId, editableMapBy(userId)),
-    notExists(
-      qb
-        .select({ id: blocks.id })
-        .from(blocks)
-        .where(
-          and(eq(blocks.blockerId, pins.userId), eq(blocks.blockedId, userId))
-        )
-    )
+    onMap(
+      pins.mapId,
+      and(editableMapBy(userId), unblockedBy(maps.userId, userId))
+    ),
+    unblockedBy(pins.userId, userId)
   );
 }
 
