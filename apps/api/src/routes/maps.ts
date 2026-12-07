@@ -61,6 +61,7 @@ import {
 } from '../pin-properties.ts';
 import {
   createPin,
+  editablePin,
   newPinInput,
   pinPropertyOptionsInput,
   reviseSharedPin,
@@ -71,7 +72,6 @@ import { findUser } from '../users.ts';
 import { id, jsonBody, optionalId, pathParams } from '../validation.ts';
 import {
   editableMap,
-  postablePinBy,
   referenceableChapter,
   referenceableMap,
   referenceablePin,
@@ -398,10 +398,9 @@ app.put(
     const viewer = c.get('viewer');
     const params = c.req.valid('param');
     const pinOnEditableMap = and(
-      referenceablePin(viewer),
+      editablePin(viewer),
       eq(pins.id, params.id),
-      eq(pins.mapId, editableMapId(db, viewer, params.mapId)),
-      postablePinBy(viewer.id)
+      eq(pins.mapId, editableMapId(db, viewer, params.mapId))
     );
 
     await reviseSharedPin(
