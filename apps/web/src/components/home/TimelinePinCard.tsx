@@ -11,12 +11,12 @@ import {
 import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import ContentCardHeader from '../common/ContentCardHeader.tsx';
 import Link from '../common/Link.tsx';
+import PhotoGrid from '../common/PhotoGrid.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import LikePinButton from '../pins/LikePinButton.tsx';
-import PinCardHeader from '../pins/PinCardHeader.tsx';
-import PinImageList from '../pins/PinImageList.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
 
 type Props = {
@@ -37,8 +37,10 @@ export default function TimelinePinCard({
 
   return (
     <Card>
-      <PinCardHeader
-        pin={pin}
+      <ContentCardHeader
+        author={pin.author}
+        map={pin.map}
+        createdAt={pin.created_at}
         action={
           <ProfileBoundary>
             {(profile) => (
@@ -62,7 +64,9 @@ export default function TimelinePinCard({
           {pin.comment}
         </Typography>
 
-        {pin.images.length > 0 && <PinImageList pin={pin} />}
+        {pin.images.length > 0 && (
+          <PhotoGrid images={pin.images} title={pin.name} />
+        )}
       </CardContent>
       <CardActions>
         <LikePinButton pin={pin} />

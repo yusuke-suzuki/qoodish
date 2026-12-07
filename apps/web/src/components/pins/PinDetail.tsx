@@ -12,14 +12,14 @@ import type {
 } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import CommentList from '../common/CommentList.tsx';
+import ContentCardHeader from '../common/ContentCardHeader.tsx';
 import Link from '../common/Link.tsx';
+import PhotoGrid from '../common/PhotoGrid.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import DeletePinDialog from './DeletePinDialog.tsx';
 import EditPinDialog from './EditPinDialog.tsx';
 import PinCardActions from './PinCardActions.tsx';
-import PinCardHeader from './PinCardHeader.tsx';
-import PinImageList from './PinImageList.tsx';
 import PinMenuButton from './PinMenuButton.tsx';
 import PinTags from './PinTags.tsx';
 
@@ -44,8 +44,10 @@ export default function PinDetail({ pin, map, pinProperties }: Props) {
   return (
     <>
       <Card>
-        <PinCardHeader
-          pin={pin}
+        <ContentCardHeader
+          author={pin.author}
+          map={pin.map}
+          createdAt={pin.created_at}
           action={
             <ProfileBoundary>
               {(profile) => (
@@ -82,7 +84,9 @@ export default function PinDetail({ pin, map, pinProperties }: Props) {
             onSaved={router.refresh}
           />
 
-          {pin.images.length > 0 && <PinImageList pin={pin} />}
+          {pin.images.length > 0 && (
+            <PhotoGrid images={pin.images} title={pin.name} />
+          )}
         </CardContent>
         <PinCardActions pin={pin} onCommentAdded={router.refresh} />
 

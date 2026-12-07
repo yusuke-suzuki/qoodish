@@ -1,14 +1,13 @@
 import { Box, ButtonBase, ImageList, ImageListItem } from '@mui/material';
-import type { Pin } from '../../../types/index.ts';
+import type { Image } from '../../../types/index.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 
 type Props = {
-  pin: Pin;
+  images: Image[];
+  title: string;
 };
 
-function PinImageList({ pin }: Props) {
-  const { images } = pin;
-
+function PhotoGrid({ images, title }: Props) {
   return (
     <ImageList cols={2} gap={8}>
       {images.map((image, index) => (
@@ -33,8 +32,8 @@ function PinImageList({ pin }: Props) {
               // photographs have to be told apart by it.
               alt={
                 images.length > 1
-                  ? `${pin.name} (${index + 1}/${images.length})`
-                  : pin.name
+                  ? `${title} (${index + 1}/${images.length})`
+                  : title
               }
               loading="lazy"
               sx={{
@@ -51,4 +50,4 @@ function PinImageList({ pin }: Props) {
   );
 }
 
-export default PinImageList;
+export default PhotoGrid;
