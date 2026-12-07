@@ -75,6 +75,7 @@ import {
   postImagesOnQuery,
   postRevisionStatements,
   postRevisionWrites,
+  postsOn,
   postsOnQuery,
   publishedPostOf,
   publishedPostsCount
@@ -189,6 +190,7 @@ export async function loadPins(
   }
 
   const pinIds = idList(rows.map((row) => row.id));
+  const postScope = postsOn(pinIds);
   const revisionIds = uniqueIds(rows.map((row) => row.currentRevisionId));
 
   const [
@@ -208,7 +210,7 @@ export async function loadPins(
       .where(
         or(
           inIds(users.id, uniqueIds(rows.map((row) => row.userId))),
-          inArray(users.id, postAuthorIdsOn(db, pinIds))
+          inArray(users.id, postAuthorIdsOn(db, postScope))
         )
       ),
     db
@@ -223,10 +225,10 @@ export async function loadPins(
       .from(pinRevisionPropertyOptions)
       .where(inIds(pinRevisionPropertyOptions.pinRevisionId, revisionIds))
       .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId)),
-    postsOnQuery(db, pinIds),
-    postImagesOnQuery(db, pinIds),
-    likesQuery(db, 'Post', postIdsOn(db, pinIds), options.viewerId),
-    commentsQuery(db, commentsOn('Post', postIdsOn(db, pinIds)), options),
+    postsOnQuery(db, postScope),
+    postImagesOnQuery(db, postScope),
+    likesQuery(db, 'Post', postIdsOn(db, postScope), options.viewerId),
+    commentsQuery(db, commentsOn('Post', postIdsOn(db, postScope)), options),
     db
       .select({ id: pins.id })
       .from(pins)
