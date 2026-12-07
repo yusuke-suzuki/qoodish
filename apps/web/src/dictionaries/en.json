@@ -559,5 +559,11 @@
   "emoji category activities": "Activities",
   "emoji category travel": "Travel",
   "emoji category symbols": "Symbols",
-  "custom color": "Another color"
+  "custom color": "Another color",
+  "edit a post": "Edit Note",
+  "edit post success": "Note updated.",
+  "sure to delete post": "Are you sure you want to delete this note?",
+  "delete post detail": "If this is the only note on its place, the place is removed from the map too. This cannot be undone.",
+  "delete post success": "Note deleted.",
+  "delete post failed": "Failed to delete the note."
 }

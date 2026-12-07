@@ -1,0 +1,110 @@
+'use client';
+
+import { Comment } from '@mui/icons-material';
+import {
+  Card,
+  CardActions,
+  CardContent,
+  IconButton,
+  Link as MuiLink,
+  Typography
+} from '@mui/material';
+import { useState } from 'react';
+import type { PostItem } from '../../../types/index.ts';
+import useDictionary from '../../hooks/useDictionary.ts';
+import useLocalePath from '../../hooks/useLocalePath.ts';
+import LikePostButton from '../posts/LikePostButton.tsx';
+import PostMenuButton from '../posts/PostMenuButton.tsx';
+import ContentCardHeader from './ContentCardHeader.tsx';
+import Link from './Link.tsx';
+import PhotoGrid from './PhotoGrid.tsx';
+import PostDialogs, { type PostDialog } from './PostDialogs.tsx';
+import ShareButton from './ShareButton.tsx';
+
+type Props = {
+  post: PostItem;
+  onEdited: (post: PostItem) => void;
+  onDeleted: (post: PostItem) => void;
+  onMuted?: (authorId: number) => void;
+  onBlocked?: (authorId: number) => void;
+};
+
+export default function PostCard({
+  post,
+  onEdited,
+  onDeleted,
+  onMuted,
+  onBlocked
+}: Props) {
+  const dictionary = useDictionary();
+  const localePath = useLocalePath();
+
+  const [dialog, setDialog] = useState<PostDialog>(null);
+
+  const { pin } = post;
+  const postPath = `/posts/${post.id}`;
+
+  const closeDialog = () => setDialog(null);
+
+  return (
+    <Card>
+      <ContentCardHeader
+        author={post.author}
+        map={pin.map}
+        createdAt={post.created_at}
+        action={
+          <PostMenuButton
+            post={post}
+            onEditClick={() => setDialog('edit')}
+            onDeleteClick={() => setDialog('delete')}
+            onReportClick={() => setDialog('report')}
+            onMuted={onMuted}
+            onBlocked={onBlocked}
+          />
+        }
+      />
+      <CardContent sx={{ pt: 0 }}>
+        <Typography variant="h5" component="h2" gutterBottom>
+          <MuiLink
+            underline="hover"
+            color="inherit"
+            component={Link}
+            href={localePath(`/maps/${pin.map.id}/pins/${pin.id}`)}
+          >
+            {pin.name}
+          </MuiLink>
+        </Typography>
+
+        <Typography component="p" gutterBottom sx={{ whiteSpace: 'pre-wrap' }}>
+          {post.body}
+        </Typography>
+
+        {post.images.length > 0 && (
+          <PhotoGrid images={post.images} title={pin.name} />
+        )}
+      </CardContent>
+      <CardActions>
+        <LikePostButton post={post} />
+
+        <IconButton
+          LinkComponent={Link}
+          href={localePath(postPath)}
+          title={dictionary.comment}
+          aria-label={dictionary.comment}
+        >
+          <Comment />
+        </IconButton>
+
+        <ShareButton title={pin.name} path={postPath} />
+      </CardActions>
+
+      <PostDialogs
+        post={post}
+        dialog={dialog}
+        onClose={closeDialog}
+        onEdited={onEdited}
+        onDeleted={onDeleted}
+      />
+    </Card>
+  );
+}

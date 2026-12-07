@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it, mock } from 'node:test';
+import type { CursorPage, PostWithPin } from '../../types/index.ts';
 import {
   apiRequests,
   failWith,
@@ -8,6 +9,19 @@ import {
   respondWith,
   revalidatedTags
 } from '../test/serverActionMocks.ts';
+
+const page: CursorPage<PostWithPin> = {
+  items: [{ id: 12 }] as PostWithPin[],
+  nextCursor: 'c2'
+};
+
+const getTimelinePosts = mock.fn<
+  (cursor: string) => Promise<CursorPage<PostWithPin>>
+>(async () => page);
+
+mock.module(new URL('../lib/posts.ts', import.meta.url).href, {
+  namedExports: { getTimelinePosts }
+});
 
 const actions = () => import('./posts.ts');
 
@@ -22,6 +36,15 @@ const pin = {
 };
 
 beforeEach(resetServerActionMocks);
+
+describe('fetchMoreTimelinePosts', () => {
+  it('pages the timeline from the cursor', async () => {
+    const { fetchMoreTimelinePosts } = await actions();
+
+    assert.equal(await fetchMoreTimelinePosts('c1'), page);
+    assert.deepEqual(getTimelinePosts.mock.calls.at(-1)?.arguments, ['c1']);
+  });
+});
 
 describe('createPost', () => {
   it('posts on the pin, refreshes it and its author and records the post', async () => {

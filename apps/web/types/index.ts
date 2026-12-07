@@ -4,7 +4,10 @@ import type {
   GuestChapter as ApiGuestChapter,
   GuestChapterDetail as ApiGuestChapterDetail,
   Comment,
-  GuestComment
+  GuestComment,
+  GuestPostWithPin,
+  PostWithPin,
+  ViewerRelation
 } from '@qoodish/api-contract';
 import type { SerializedEditorState } from 'lexical';
 
@@ -27,6 +30,7 @@ export type {
   GuestMap,
   GuestPin,
   GuestPinComment,
+  GuestPostWithPin,
   GuestUserProfile,
   Image,
   ImageUpload,
@@ -52,7 +56,9 @@ export type {
   PinProperty,
   PinPropertyOption,
   PointGeometry,
+  Post,
   PostAuthor,
+  PostWithPin,
   PreferencesUpdate,
   Profile,
   PublicUser,
@@ -61,6 +67,7 @@ export type {
   Spot,
   UserProfile,
   UserSummary,
+  ViewerRelation,
   WebPushPreferences
 } from '@qoodish/api-contract';
 
@@ -73,6 +80,11 @@ export type GuestChapter = ApiGuestChapter<SerializedEditorState>;
 export type GuestChapterDetail = ApiGuestChapterDetail<SerializedEditorState>;
 
 export type CommentItem = GuestComment & Partial<Pick<Comment, 'liked'>>;
+
+export type PostItem = GuestPostWithPin &
+  Partial<Pick<PostWithPin, 'liked' | 'editable'>> & {
+    author: Partial<ViewerRelation>;
+  };
 
 export type AutocompleteOption = {
   label: string;
