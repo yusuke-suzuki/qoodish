@@ -19,8 +19,19 @@ const getTimelinePosts = mock.fn<
   (cursor: string) => Promise<CursorPage<PostWithPin>>
 >(async () => page);
 
+const getUserPosts = mock.fn<
+  (
+    userId: string,
+    lang?: string,
+    cursor?: string
+  ) => Promise<CursorPage<PostWithPin>>
+>(async () => page);
+const getMyPosts = mock.fn<
+  (lang?: string, cursor?: string) => Promise<CursorPage<PostWithPin>>
+>(async () => page);
+
 mock.module(new URL('../lib/posts.ts', import.meta.url).href, {
-  namedExports: { getTimelinePosts }
+  namedExports: { getTimelinePosts, getUserPosts, getMyPosts }
 });
 
 const actions = () => import('./posts.ts');
@@ -37,12 +48,33 @@ const pin = {
 
 beforeEach(resetServerActionMocks);
 
-describe('fetchMoreTimelinePosts', () => {
+describe('post pagination', () => {
   it('pages the timeline from the cursor', async () => {
     const { fetchMoreTimelinePosts } = await actions();
 
     assert.equal(await fetchMoreTimelinePosts('c1'), page);
     assert.deepEqual(getTimelinePosts.mock.calls.at(-1)?.arguments, ['c1']);
+  });
+
+  it('pages a user’s posts by their id', async () => {
+    const { fetchMoreUserPosts } = await actions();
+
+    assert.equal(await fetchMoreUserPosts(9, 'c1'), page);
+    assert.deepEqual(getUserPosts.mock.calls.at(-1)?.arguments, [
+      '9',
+      undefined,
+      'c1'
+    ]);
+  });
+
+  it('pages the signed-in user’s posts', async () => {
+    const { fetchMoreMyPosts } = await actions();
+
+    assert.equal(await fetchMoreMyPosts('c1'), page);
+    assert.deepEqual(getMyPosts.mock.calls.at(-1)?.arguments, [
+      undefined,
+      'c1'
+    ]);
   });
 });
 

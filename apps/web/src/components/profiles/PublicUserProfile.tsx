@@ -1,12 +1,8 @@
-import {
-  CHAPTERS_TAG,
-  MAPS_TAG,
-  pinListTags,
-  userTag
-} from '../../lib/cacheTags.ts';
+import { CHAPTERS_TAG, MAPS_TAG, userTag } from '../../lib/cacheTags.ts';
 import { getUserChapters } from '../../lib/chapters.ts';
+import { getPublicUserPosts } from '../../lib/posts.ts';
 import { cachePublic } from '../../lib/publicCache.ts';
-import { getProfile, getPublicUserPins, getUserMaps } from '../../lib/users.ts';
+import { getProfile, getUserMaps } from '../../lib/users.ts';
 import UserProfile from './UserProfile.tsx';
 
 type Props = {
@@ -18,9 +14,9 @@ export default async function PublicUserProfile({ userId, lang }: Props) {
   'use cache';
   await cachePublic(300, [userTag(userId), MAPS_TAG, CHAPTERS_TAG]);
 
-  const [profile, pins, maps, chapters] = await Promise.all([
+  const [profile, posts, maps, chapters] = await Promise.all([
     getProfile(userId, lang),
-    getPublicUserPins(userId, lang),
+    getPublicUserPosts(userId, lang),
     getUserMaps(userId, lang),
     getUserChapters(userId, lang)
   ]);
@@ -29,13 +25,11 @@ export default async function PublicUserProfile({ userId, lang }: Props) {
     return null;
   }
 
-  await cachePublic(300, pinListTags(pins.items));
-
   return (
     <UserProfile
       profile={profile}
-      initialPins={pins.items}
-      pinsCursor={pins.nextCursor}
+      initialPosts={posts.items}
+      postsCursor={posts.nextCursor}
       maps={maps}
       journal={null}
       chapters={chapters}

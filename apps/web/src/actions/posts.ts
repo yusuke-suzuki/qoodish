@@ -1,10 +1,15 @@
 'use server';
 
-import type { CursorPage, Pin, PostWithPin } from '../../types/index.ts';
+import type {
+  CursorPage,
+  Pin,
+  PostItem,
+  PostWithPin
+} from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
-import { getTimelinePosts } from '../lib/posts.ts';
+import { getMyPosts, getTimelinePosts, getUserPosts } from '../lib/posts.ts';
 import { revalidateTags } from '../lib/revalidate.ts';
 
 type PostParams = {
@@ -22,6 +27,19 @@ export async function fetchMoreTimelinePosts(
   cursor: string
 ): Promise<CursorPage<PostWithPin>> {
   return getTimelinePosts(cursor);
+}
+
+export async function fetchMoreUserPosts(
+  userId: number,
+  cursor: string
+): Promise<CursorPage<PostItem>> {
+  return getUserPosts(String(userId), undefined, cursor);
+}
+
+export async function fetchMoreMyPosts(
+  cursor: string
+): Promise<CursorPage<PostItem>> {
+  return getMyPosts(undefined, cursor);
 }
 
 function pinTags(pinId: number, pin: Pin | null): (string | null)[] {

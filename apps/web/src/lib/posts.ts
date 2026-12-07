@@ -5,7 +5,14 @@ import type {
   PostWithPin
 } from '../../types/index.ts';
 import { apiFetch, apiFetchPage, assertApiAvailable } from './api.ts';
-import { CONTENT_TAG, mapTag, PINS_TAG, pinTag } from './cacheTags.ts';
+import {
+  CONTENT_TAG,
+  mapTag,
+  PINS_TAG,
+  pinTag,
+  postListTags,
+  userTag
+} from './cacheTags.ts';
 import { cachePublic } from './publicCache.ts';
 
 export function getTimelinePosts(
@@ -25,6 +32,35 @@ export async function getPostFeed(
     guest: true,
     cursor
   });
+}
+
+export function getUserPosts(
+  userId: string,
+  lang?: string,
+  cursor?: string
+): Promise<CursorPage<PostItem>> {
+  return apiFetchPage<PostItem>(`/users/${userId}/posts`, { lang, cursor });
+}
+
+export async function getPublicUserPosts(
+  userId: string,
+  lang: string
+): Promise<CursorPage<PostItem>> {
+  'use cache';
+  await cachePublic(300, [userTag(userId)]);
+  const page = await apiFetchPage<PostItem>(`/users/${userId}/posts`, {
+    lang,
+    guest: true
+  });
+  await cachePublic(300, postListTags(page.items));
+  return page;
+}
+
+export function getMyPosts(
+  lang?: string,
+  cursor?: string
+): Promise<CursorPage<PostItem>> {
+  return apiFetchPage<PostItem>('/me/posts', { lang, cursor });
 }
 
 async function fetchPost(

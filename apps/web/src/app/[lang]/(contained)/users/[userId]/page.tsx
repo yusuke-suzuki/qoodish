@@ -5,14 +5,13 @@ import PublicUserProfile from '../../../../../components/profiles/PublicUserProf
 import UserProfile from '../../../../../components/profiles/UserProfile.tsx';
 import { getServerAuthState } from '../../../../../lib/auth.ts';
 import { getMyChapters, getUserChapters } from '../../../../../lib/chapters.ts';
+import { getMyPosts, getUserPosts } from '../../../../../lib/posts.ts';
 import {
   getMyJournal,
   getMyMaps,
-  getMyPins,
   getProfile,
   getUserJournal,
-  getUserMaps,
-  getUserPins
+  getUserMaps
 } from '../../../../../lib/users.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
@@ -80,8 +79,8 @@ export default async function UserPage({ params }: Props) {
 
   const isOwnProfile = Boolean(uid && profile.uid === uid);
 
-  const [pins, maps, journal, chapters] = await Promise.all([
-    isOwnProfile ? getMyPins(lang) : getUserPins(userId, lang),
+  const [posts, maps, journal, chapters] = await Promise.all([
+    isOwnProfile ? getMyPosts(lang) : getUserPosts(userId, lang),
     isOwnProfile ? getMyMaps(lang, token) : getUserMaps(userId, lang, token),
     isOwnProfile
       ? getMyJournal(lang, token)
@@ -94,8 +93,8 @@ export default async function UserPage({ params }: Props) {
   return (
     <UserProfile
       profile={profile}
-      initialPins={pins.items}
-      pinsCursor={pins.nextCursor}
+      initialPosts={posts.items}
+      postsCursor={posts.nextCursor}
       maps={maps}
       journal={journal}
       chapters={chapters}

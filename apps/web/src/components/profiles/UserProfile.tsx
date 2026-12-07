@@ -23,7 +23,7 @@ import type {
   AppMap,
   Chapter,
   Journal,
-  Pin,
+  PostItem,
   UserProfile as UserProfileData
 } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
@@ -38,12 +38,12 @@ import JournalBookmarkButton from './JournalBookmarkButton.tsx';
 import UserChapters from './UserChapters.tsx';
 import UserMaps from './UserMaps.tsx';
 import UserMenuButton from './UserMenuButton.tsx';
-import UserPins from './UserPins.tsx';
+import UserPosts from './UserPosts.tsx';
 
 type Props = {
   profile: UserProfileData;
-  initialPins: Pin[];
-  pinsCursor: string | null;
+  initialPosts: PostItem[];
+  postsCursor: string | null;
   maps: AppMap[];
   journal: Journal | null;
   chapters: Chapter[];
@@ -51,8 +51,8 @@ type Props = {
 
 function UserProfile({
   profile,
-  initialPins,
-  pinsCursor,
+  initialPosts,
+  postsCursor,
   maps,
   journal,
   chapters
@@ -255,10 +255,10 @@ function UserProfile({
         {!postsBlocked && (
           <>
             <TabPanel value="1" sx={{ px: 0 }}>
-              <UserPins
+              <UserPosts
                 userId={profile.id}
-                initialPins={initialPins}
-                nextCursor={pinsCursor}
+                initialPosts={initialPosts}
+                nextCursor={postsCursor}
                 isOwnProfile={isOwnProfile}
               />
             </TabPanel>
