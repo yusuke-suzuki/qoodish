@@ -11,11 +11,11 @@ export function pinTag(pinId: number | string): string {
   return `pin:${pinId}`;
 }
 
-export function pinListTags(
-  pins: { id: number; map: { id: number } }[]
+export function noteListTags(
+  notes: { pin: { id: number; map: { id: number } } }[]
 ): string[] {
   return [
-    ...new Set(pins.flatMap((pin) => [pinTag(pin.id), mapTag(pin.map.id)]))
+    ...new Set(notes.flatMap(({ pin }) => [pinTag(pin.id), mapTag(pin.map.id)]))
   ];
 }
 

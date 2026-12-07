@@ -19,8 +19,19 @@ const getTimelineNotes = mock.fn<
   (cursor: string) => Promise<CursorPage<NoteWithPin>>
 >(async () => page);
 
+const getUserNotes = mock.fn<
+  (
+    userId: string,
+    lang?: string,
+    cursor?: string
+  ) => Promise<CursorPage<NoteWithPin>>
+>(async () => page);
+const getMyNotes = mock.fn<
+  (lang?: string, cursor?: string) => Promise<CursorPage<NoteWithPin>>
+>(async () => page);
+
 mock.module(new URL('../lib/notes.ts', import.meta.url).href, {
-  namedExports: { getTimelineNotes }
+  namedExports: { getTimelineNotes, getUserNotes, getMyNotes }
 });
 
 const actions = () => import('./notes.ts');
@@ -37,12 +48,33 @@ const pin = {
 
 beforeEach(resetServerActionMocks);
 
-describe('fetchMoreTimelineNotes', () => {
+describe('note pagination', () => {
   it('pages the timeline from the cursor', async () => {
     const { fetchMoreTimelineNotes } = await actions();
 
     assert.equal(await fetchMoreTimelineNotes('c1'), page);
     assert.deepEqual(getTimelineNotes.mock.calls.at(-1)?.arguments, ['c1']);
+  });
+
+  it('pages a user’s notes by their id', async () => {
+    const { fetchMoreUserNotes } = await actions();
+
+    assert.equal(await fetchMoreUserNotes(9, 'c1'), page);
+    assert.deepEqual(getUserNotes.mock.calls.at(-1)?.arguments, [
+      '9',
+      undefined,
+      'c1'
+    ]);
+  });
+
+  it('pages the signed-in user’s notes', async () => {
+    const { fetchMoreMyNotes } = await actions();
+
+    assert.equal(await fetchMoreMyNotes('c1'), page);
+    assert.deepEqual(getMyNotes.mock.calls.at(-1)?.arguments, [
+      undefined,
+      'c1'
+    ]);
   });
 });
 

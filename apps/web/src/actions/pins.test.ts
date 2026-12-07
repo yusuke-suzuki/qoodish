@@ -18,18 +18,9 @@ const page: CursorPage<Pin> = {
 const getPinFeed = mock.fn<
   (lang: string, cursor: string) => Promise<CursorPage<Pin>>
 >(async () => page);
-const getUserPins = mock.fn<
-  (userId: string, lang?: string, cursor?: string) => Promise<CursorPage<Pin>>
->(async () => page);
-const getMyPins = mock.fn<
-  (lang?: string, cursor?: string) => Promise<CursorPage<Pin>>
->(async () => page);
 
 mock.module(new URL('../lib/pins.ts', import.meta.url).href, {
   namedExports: { getPinFeed }
-});
-mock.module(new URL('../lib/users.ts', import.meta.url).href, {
-  namedExports: { getUserPins, getMyPins }
 });
 
 const actions = () => import('./pins.ts');
@@ -53,24 +44,6 @@ describe('pin pagination', () => {
 
     assert.equal(await fetchMorePinFeed('ja', 'c1'), page);
     assert.deepEqual(getPinFeed.mock.calls.at(-1)?.arguments, ['ja', 'c1']);
-  });
-
-  it('pages a user’s pins by their id', async () => {
-    const { fetchMoreUserPins } = await actions();
-
-    assert.equal(await fetchMoreUserPins(9, 'c1'), page);
-    assert.deepEqual(getUserPins.mock.calls.at(-1)?.arguments, [
-      '9',
-      undefined,
-      'c1'
-    ]);
-  });
-
-  it('pages the signed-in user’s pins', async () => {
-    const { fetchMoreMyPins } = await actions();
-
-    assert.equal(await fetchMoreMyPins('c1'), page);
-    assert.deepEqual(getMyPins.mock.calls.at(-1)?.arguments, [undefined, 'c1']);
   });
 });
 
