@@ -176,12 +176,13 @@ export type PinParts = {
   likes: Likes;
   comments: CommentRow[];
   posts: PostParts[];
+  editable: boolean;
 };
 
 export async function loadPins(
   db: Database,
   rows: readonly PinRow[],
-  options: CommentsOptions
+  options: CommentsOptions & { editable?: SQL }
 ): Promise<PinParts[]> {
   if (rows.length === 0) {
     return [];
@@ -197,7 +198,8 @@ export async function loadPins(
     postRows,
     postImages,
     likes,
-    comments
+    comments,
+    editablePins
   ] = await db.batch([
     db
       .select(userColumns)
@@ -224,7 +226,11 @@ export async function loadPins(
     postsOnQuery(db, pinIds),
     postImagesOnQuery(db, pinIds),
     likesQuery(db, 'Post', postIdsOn(db, pinIds), options.viewerId),
-    commentsQuery(db, commentsOn('Post', postIdsOn(db, pinIds)), options)
+    commentsQuery(db, commentsOn('Post', postIdsOn(db, pinIds)), options),
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .where(and(inArray(pins.id, pinIds), options.editable ?? sql`false`))
   ]);
 
   const authorsById = new Map<number, UserRow>(
@@ -238,6 +244,7 @@ export async function loadPins(
   const imagesByPostRevision = Map.groupBy(postImages, (row) => row.revisionId);
   const likesOf = likesByVotable(likes);
   const commentsByPost = Map.groupBy(comments, (row) => row.commentableId);
+  const editableIds = new Set(editablePins.map((pin) => pin.id));
   const postsByPin = Map.groupBy(
     postRows.flatMap((post): (PostParts & { pinId: number })[] => {
       const postAuthor = authorsById.get(post.authorId);
@@ -290,7 +297,8 @@ export async function loadPins(
         ).map((option) => option.optionId),
         likes: authorPost?.likes ?? { likes: 0, liked: false },
         comments: authorPost?.comments ?? [],
-        posts: pinPosts
+        posts: pinPosts,
+        editable: editableIds.has(row.id)
       }
     ];
   });
@@ -347,7 +355,8 @@ export async function viewerPins(
   const parts = await loadPins(db, rows, {
     visibleOnly: true,
     condition: shownTo(viewer, comments.userId),
-    viewerId: viewer.id
+    viewerId: viewer.id,
+    editable: editablePin(viewer)
   });
 
   return parts.map(({ row, author, map, ...pin }) => ({
@@ -364,7 +373,7 @@ export async function viewerPins(
     images: pin.images,
     property_option_ids: pin.propertyOptionIds,
     map,
-    editable: row.userId === viewer.id,
+    editable: pin.editable,
     liked: pin.likes.liked,
     likes_count: pin.likes.likes,
     posts: pin.posts
