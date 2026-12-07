@@ -1,4 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import type { Pin } from '../types/index.ts';
+import { performApiFetch } from './lib/api.ts';
 import {
   clearedSessionCookies,
   needsRenewal,
@@ -88,7 +90,37 @@ async function renewSession(request: NextRequest): Promise<SessionCookie[]> {
   return [];
 }
 
-function route(request: NextRequest): NextResponse {
+const PIN_PATH = /^\/[a-z]+\/pins\/(\d+)$/;
+
+async function redirectPin(
+  request: NextRequest,
+  locale: Locale
+): Promise<NextResponse | null> {
+  const pinId = PIN_PATH.exec(request.nextUrl.pathname)?.[1];
+
+  if (!pinId) {
+    return null;
+  }
+
+  const { data: pin } = await performApiFetch<Pin>(`/pins/${pinId}`, {
+    token: request.cookies.get(SESSION_COOKIE)?.value ?? null,
+    acceptLanguage: locale
+  });
+
+  if (!pin) {
+    return null;
+  }
+
+  const newUrl = request.nextUrl.clone();
+  newUrl.pathname = `/${locale}/maps/${pin.map.id}/pins/${pin.id}`;
+
+  const response = NextResponse.redirect(newUrl, 308);
+  response.headers.set('Cache-Control', 'private, no-store');
+
+  return response;
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.next({ request: { headers: request.headers } });
   }
@@ -99,12 +131,12 @@ function route(request: NextRequest): NextResponse {
     return redirectToLocale(request);
   }
 
-  return servePage(request, locale);
+  return (await redirectPin(request, locale)) ?? servePage(request, locale);
 }
 
 export async function middleware(request: NextRequest) {
   const renewedCookies = await renewSession(request);
-  const response = route(request);
+  const response = await route(request);
 
   for (const { name, value, options } of renewedCookies) {
     response.cookies.set(name, value, options);
