@@ -6,17 +6,21 @@ import type { NoteItem } from '../../../types/index.ts';
 import { likeNote, unlikeNote } from '../../actions/notes.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import useSyncedState from '../../hooks/useSyncedState.ts';
 
 type Props = {
   note: NoteItem;
+  liked: boolean;
+  onLikedChange: (liked: boolean) => void;
 };
 
-export default function LikeNoteButton({ note }: Props) {
+export default function LikeNoteButton({
+  note,
+  liked: checked,
+  onLikedChange: setChecked
+}: Props) {
   const { authenticated, setSignInRequired } = useContext(AuthContext);
   const dictionary = useDictionary();
 
-  const [checked, setChecked] = useSyncedState(note.liked ?? false);
   const [isPending, startTransition] = useTransition();
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {

@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AppMap, Chapter, ChapterAuthor, Pin } from '../../types/index.ts';
+import type {
+  AppMap,
+  Chapter,
+  ChapterAuthor,
+  NoteItem,
+  Pin
+} from '../../types/index.ts';
 import {
   chapterStructuredData,
   mapStructuredData,
+  noteStructuredData,
   pinStructuredData,
   siteStructuredData
 } from './structuredData.ts';
@@ -54,6 +61,27 @@ const pin = {
   created_at: '2026-03-01T00:00:00Z',
   updated_at: '2026-03-02T00:00:00Z'
 } satisfies Pin;
+
+const note = {
+  id: 30,
+  author,
+  body: 'Gold on a still pond.',
+  images: [],
+  comments: [],
+  liked: false,
+  editable: false,
+  likes_count: 4,
+  pin: {
+    id: 12,
+    name: 'Kinkaku-ji',
+    latitude: 35.03,
+    longitude: 135.72,
+    property_option_ids: [],
+    map: { id: 5, name: 'Kyoto', private: false }
+  },
+  created_at: '2026-03-03T00:00:00Z',
+  updated_at: '2026-03-04T00:00:00Z'
+} satisfies NoteItem;
 
 const chapter = {
   id: 9,
@@ -144,6 +172,59 @@ describe('pinStructuredData', () => {
 
   it('points at the map it belongs to by the id the map page emits', () => {
     const isPartOf = pinStructuredData(pin, 'en')?.isPartOf as Record<
+      string,
+      unknown
+    >;
+
+    assert.equal(isPartOf['@id'], mapStructuredData(appMap, [], 'en')?.['@id']);
+  });
+});
+
+describe('noteStructuredData', () => {
+  it('describes the note as an article about its pin’s place', () => {
+    const data = noteStructuredData(note, 'en');
+
+    assert.ok(data);
+    assert.equal(data['@type'], 'Article');
+    assert.equal(data.headline, 'Kinkaku-ji');
+    assert.equal(data.description, 'Gold on a still pond.');
+    assert.equal(data.url, 'https://qoodish.com/en/notes/30');
+    assert.equal(data.datePublished, '2026-03-03T00:00:00Z');
+    assert.deepEqual(data.about, {
+      '@type': 'Place',
+      name: 'Kinkaku-ji',
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: 35.03,
+        longitude: 135.72
+      }
+    });
+  });
+
+  it('attributes the note to its author', () => {
+    assert.deepEqual(noteStructuredData(note, 'en')?.author, {
+      '@type': 'Person',
+      name: 'Kei',
+      url: 'https://qoodish.com/en/users/7'
+    });
+  });
+
+  it('counts the likes of the note', () => {
+    assert.deepEqual(noteStructuredData(note, 'en')?.interactionStatistic, {
+      '@type': 'InteractionCounter',
+      interactionType: 'https://schema.org/LikeAction',
+      userInteractionCount: 4
+    });
+  });
+
+  it('says nothing about a note on a private map', () => {
+    const pin = { ...note.pin, map: { ...note.pin.map, private: true } };
+
+    assert.equal(noteStructuredData({ ...note, pin }, 'en'), null);
+  });
+
+  it('points at the map its pin belongs to by the id the map page emits', () => {
+    const isPartOf = noteStructuredData(note, 'en')?.isPartOf as Record<
       string,
       unknown
     >;

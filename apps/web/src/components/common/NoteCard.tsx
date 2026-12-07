@@ -9,12 +9,16 @@ import {
   Link as MuiLink,
   Typography
 } from '@mui/material';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { NoteItem } from '../../../types/index.ts';
+import type { ContentRef, NoteItem } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import useSyncedState from '../../hooks/useSyncedState.ts';
 import LikeNoteButton from '../notes/LikeNoteButton.tsx';
 import NoteMenuButton from '../notes/NoteMenuButton.tsx';
+import CommentForm from './CommentForm.tsx';
+import CommentList from './CommentList.tsx';
 import ContentCardHeader from './ContentCardHeader.tsx';
 import Link from './Link.tsx';
 import NoteDialogs, { type NoteDialog } from './NoteDialogs.tsx';
@@ -27,6 +31,7 @@ type Props = {
   onDeleted: (note: NoteItem) => void;
   onMuted?: (authorId: number) => void;
   onBlocked?: (authorId: number) => void;
+  detail?: boolean;
 };
 
 export default function NoteCard({
@@ -34,17 +39,29 @@ export default function NoteCard({
   onEdited,
   onDeleted,
   onMuted,
-  onBlocked
+  onBlocked,
+  detail
 }: Props) {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
+  const router = useRouter();
 
   const [dialog, setDialog] = useState<NoteDialog>(null);
+  const [liked, setLiked] = useSyncedState(note.liked ?? false);
 
   const { pin } = note;
   const notePath = `/notes/${note.id}`;
 
+  const subject: ContentRef = { type: 'note', id: note.id, pinId: pin.id };
+
   const closeDialog = () => setDialog(null);
+
+  const likeAndShare = (
+    <>
+      <LikeNoteButton note={note} liked={liked} onLikedChange={setLiked} />
+      <ShareButton title={pin.name} path={notePath} />
+    </>
+  );
 
   return (
     <Card>
@@ -60,6 +77,7 @@ export default function NoteCard({
             onReportClick={() => setDialog('report')}
             onMuted={onMuted}
             onBlocked={onBlocked}
+            hideDetail={detail}
           />
         }
       />
@@ -83,20 +101,41 @@ export default function NoteCard({
           <PhotoGrid images={note.images} title={pin.name} />
         )}
       </CardContent>
-      <CardActions>
-        <LikeNoteButton note={note} />
+      {detail ? (
+        <CardActions sx={{ p: 2 }}>
+          <CommentForm
+            subject={subject}
+            onCommentAdded={router.refresh}
+            collapsedAction={likeAndShare}
+          />
+        </CardActions>
+      ) : (
+        <CardActions>
+          <LikeNoteButton note={note} liked={liked} onLikedChange={setLiked} />
 
-        <IconButton
-          LinkComponent={Link}
-          href={localePath(notePath)}
-          title={dictionary.comment}
-          aria-label={dictionary.comment}
-        >
-          <Comment />
-        </IconButton>
+          <IconButton
+            LinkComponent={Link}
+            href={localePath(notePath)}
+            title={dictionary.comment}
+            aria-label={dictionary.comment}
+          >
+            <Comment />
+          </IconButton>
 
-        <ShareButton title={pin.name} path={notePath} />
-      </CardActions>
+          <ShareButton title={pin.name} path={notePath} />
+        </CardActions>
+      )}
+
+      {detail && note.comments.length > 0 && (
+        <CardContent>
+          <CommentList
+            subject={subject}
+            comments={note.comments}
+            onDeleted={router.refresh}
+            onLiked={router.refresh}
+          />
+        </CardContent>
+      )}
 
       <NoteDialogs
         note={note}

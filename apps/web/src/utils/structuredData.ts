@@ -1,4 +1,10 @@
-import type { AppMap, Chapter, Pin, UserSummary } from '../../types/index.ts';
+import type {
+  AppMap,
+  Chapter,
+  NoteItem,
+  Pin,
+  UserSummary
+} from '../../types/index.ts';
 import { SUPPORT_EMAIL } from './brand.ts';
 import { localePath } from './locales.ts';
 import { SITE_ORIGIN } from './metadata.ts';
@@ -126,6 +132,51 @@ export function pinStructuredData(
       }
     },
     interactionStatistic: likeCounter(pin.likes_count)
+  });
+}
+
+export function noteStructuredData(
+  note: NoteItem,
+  lang: string
+): StructuredData | null {
+  const { pin } = note;
+
+  if (pin.map.private) {
+    return null;
+  }
+
+  const url = absoluteUrl(lang, `/notes/${note.id}`);
+
+  return present({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    '@id': `${url}#article`,
+    mainEntityOfPage: url,
+    url,
+    headline: pin.name,
+    description: note.body,
+    image: note.images.map((image) => image.ogp),
+    datePublished: note.created_at,
+    dateModified: note.updated_at,
+    inLanguage: lang,
+    author: person(note.author, lang),
+    publisher: { '@id': ORGANIZATION_ID },
+    isPartOf: {
+      '@type': 'CollectionPage',
+      '@id': mapCollectionId(pin.map.id, lang),
+      name: pin.map.name,
+      url: absoluteUrl(lang, `/maps/${pin.map.id}`)
+    },
+    about: {
+      '@type': 'Place',
+      name: pin.name,
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: pin.latitude,
+        longitude: pin.longitude
+      }
+    },
+    interactionStatistic: likeCounter(note.likes_count)
   });
 }
 
