@@ -5,18 +5,11 @@ import {
   eq,
   inArray,
   max,
-  notExists,
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
 import { FEED_PER_PAGE, type FeedCursor } from './cursor.ts';
-import {
-  type Database,
-  generatedId,
-  inIds,
-  scalar,
-  selected
-} from './db/client.ts';
+import { type Database, inIds, scalar } from './db/client.ts';
 import {
   images,
   pins,
@@ -31,7 +24,9 @@ export type PostContent = {
   status: 'published' | 'deleted';
 };
 
-function postOf(
+export type PostRow = typeof posts.$inferSelect;
+
+function newestPostOf(
   db: Database,
   { pinId, authorId }: { pinId: number | SQL; authorId: number }
 ): SQL<number> {
@@ -44,7 +39,11 @@ function postOf(
 }
 
 function byPinAuthor() {
-  return and(eq(pins.id, posts.pinId), eq(pins.userId, posts.userId));
+  return and(
+    eq(pins.id, posts.pinId),
+    eq(pins.userId, posts.userId),
+    eq(posts.status, 'published')
+  );
 }
 
 export function pinAuthorPostIds(db: Database, pinIds: SQLWrapper) {
@@ -68,6 +67,41 @@ export async function pinAuthorPostOf(
   pinId: number
 ): Promise<number> {
   return first(await pinAuthorPostsQuery(db, [pinId])).id;
+}
+
+export async function publishedPostOf(
+  db: Database,
+  { pinId, authorId }: { pinId: number; authorId: number }
+): Promise<PostRow | undefined> {
+  const [post] = await db
+    .select()
+    .from(posts)
+    .where(
+      and(
+        eq(posts.pinId, pinId),
+        eq(posts.userId, authorId),
+        eq(posts.status, 'published')
+      )
+    );
+
+  return post;
+}
+
+export async function currentPostImageIds(
+  db: Database,
+  post: PostRow
+): Promise<number[]> {
+  if (post.currentRevisionId === null) {
+    return [];
+  }
+
+  const rows = await db
+    .select({ id: postRevisionImages.imageId })
+    .from(postRevisionImages)
+    .where(eq(postRevisionImages.postRevisionId, post.currentRevisionId))
+    .orderBy(asc(postRevisionImages.imageId));
+
+  return rows.map((row) => row.id);
 }
 
 function postsOn(pinIds: SQLWrapper): SQL | undefined {
@@ -119,25 +153,14 @@ export function postImagesOnQuery(db: Database, pinIds: SQLWrapper) {
     .orderBy(asc(images.id));
 }
 
-export function pinPostStatements(
+function postRevisionImagesStatements(
   db: Database,
   {
-    pinId,
-    authorId,
-    content,
+    postId,
     imageIds,
-    createdAt,
     now
-  }: {
-    pinId: number | SQL;
-    authorId: number;
-    content: PostContent;
-    imageIds: readonly number[];
-    createdAt: string;
-    now: string;
-  }
+  }: { postId: number | SQL; imageIds: readonly number[]; now: string }
 ) {
-  const postId = postOf(db, { pinId, authorId });
   const revisionId = scalar(
     db
       .select({ id: max(postRevisions.id).as('id') })
@@ -146,44 +169,6 @@ export function pinPostStatements(
   );
 
   return [
-    db.insert(posts).select(
-      db
-        .select({
-          id: generatedId(),
-          body: selected(content.body, 'body'),
-          createdAt: selected(createdAt, 'created_at'),
-          currentRevisionId: selected(null, 'current_revision_id'),
-          pinId: pins.id,
-          status: selected(content.status, 'status'),
-          updatedAt: selected(now, 'updated_at'),
-          userId: selected(authorId, 'user_id')
-        })
-        .from(pins)
-        .where(
-          and(
-            eq(pins.id, pinId),
-            notExists(
-              db
-                .select({ id: posts.id })
-                .from(posts)
-                .where(
-                  and(eq(posts.pinId, pins.id), eq(posts.userId, authorId))
-                )
-            )
-          )
-        )
-    ),
-    db
-      .update(posts)
-      .set({ ...content, updatedAt: now })
-      .where(eq(posts.id, postId)),
-    db.insert(postRevisions).values({
-      ...content,
-      postId,
-      userId: authorId,
-      createdAt: now,
-      updatedAt: now
-    }),
     ...(imageIds.length === 0
       ? []
       : [
@@ -200,6 +185,78 @@ export function pinPostStatements(
       .update(posts)
       .set({ currentRevisionId: revisionId })
       .where(eq(posts.id, postId))
+  ] as const;
+}
+
+export function newPostStatements(
+  db: Database,
+  {
+    pinId,
+    authorId,
+    body,
+    imageIds,
+    now
+  }: {
+    pinId: number | SQL;
+    authorId: number;
+    body: string;
+    imageIds: readonly number[];
+    now: string;
+  }
+) {
+  const content: PostContent = { body, status: 'published' };
+  const postId = newestPostOf(db, { pinId, authorId });
+
+  return [
+    db.insert(posts).values({
+      ...content,
+      pinId,
+      userId: authorId,
+      createdAt: now,
+      updatedAt: now
+    }),
+    db.insert(postRevisions).values({
+      ...content,
+      postId,
+      userId: authorId,
+      createdAt: now,
+      updatedAt: now
+    }),
+    ...postRevisionImagesStatements(db, { postId, imageIds, now })
+  ] as const;
+}
+
+export function postRevisionStatements(
+  db: Database,
+  {
+    postId,
+    revisionParent,
+    editorId,
+    content,
+    imageIds,
+    now
+  }: {
+    postId: number;
+    revisionParent: number | SQL;
+    editorId: number;
+    content: PostContent;
+    imageIds: readonly number[];
+    now: string;
+  }
+) {
+  return [
+    db
+      .update(posts)
+      .set({ ...content, updatedAt: now })
+      .where(eq(posts.id, postId)),
+    db.insert(postRevisions).values({
+      ...content,
+      postId: revisionParent,
+      userId: editorId,
+      createdAt: now,
+      updatedAt: now
+    }),
+    ...postRevisionImagesStatements(db, { postId, imageIds, now })
   ] as const;
 }
 
