@@ -56,6 +56,33 @@ describe('createComment', () => {
   });
 });
 
+describe('comments on a note', () => {
+  it('comments under the note and refreshes its pin', async () => {
+    const { createComment, deleteComment } = await actions();
+    const note = { type: 'note', id: 12, pinId: 3 } as const;
+
+    await createComment(note, 'Same here');
+    await deleteComment(note, 40);
+
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/pins/3/notes/12/comments',
+        method: 'POST',
+        body: { comment: 'Same here' }
+      },
+      {
+        path: '/pins/3/notes/12/comments/40',
+        method: 'DELETE',
+        body: undefined
+      }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3', 'pin:3']);
+    assert.deepEqual(recordedEvents(), [
+      { name: 'add_comment', params: { content_type: 'note', item_id: 12 } }
+    ]);
+  });
+});
+
 describe('deleteComment', () => {
   it('deletes the comment and refreshes its subject', async () => {
     const { deleteComment } = await actions();

@@ -79,10 +79,9 @@ export type AutocompleteOption = {
   value: string;
 };
 
-export type ContentRef = {
-  type: 'pin' | 'chapter';
-  id: number;
-};
+export type ContentRef =
+  | { type: 'pin' | 'chapter'; id: number }
+  | { type: 'note'; id: number; pinId: number };
 
 export type SearchResultType = 'map' | 'chapter' | 'pin' | 'user';
 
