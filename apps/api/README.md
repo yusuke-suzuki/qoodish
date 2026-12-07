@@ -93,6 +93,7 @@ erDiagram
   maps ||..o{ pins : "map_id"
   pin_revisions |o..o{ pins : "current_revision_id"
   users ||..o{ pins : "user_id"
+  users ||..o{ push_registrations : "user_id"
   users |o..o{ reports : "reporter_id"
   roles ||..o{ role_permissions : "role_id"
   roles ||..o{ staff_member_roles : "role_id"
@@ -411,6 +412,13 @@ erDiagram
     integer map_id FK
     text name
     text status
+    text updated_at
+    integer user_id FK
+  }
+  push_registrations {
+    integer id PK
+    text created_at
+    text fid UK
     text updated_at
     integer user_id FK
   }

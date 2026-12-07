@@ -16,6 +16,7 @@ import {
   devices,
   mutes,
   notifications,
+  pushRegistrations,
   userPreferences,
   users
 } from './db/schema.ts';
@@ -27,6 +28,10 @@ const FCM_URL = `https://fcm.googleapis.com/v1/projects/${env.GOOGLE_PROJECT_ID}
 const ACCESS_TOKEN = 'fcm-access-token';
 const dave = 4;
 const erin = 5;
+const frank = 6;
+const frankFid = 'cFrankLaptop0000000000';
+const frankGoneFid = 'cFrankGone000000000000';
+const frankInvalidFid = 'cFrankInvalid000000000';
 const stamp = { createdAt: at(28), updatedAt: at(28) };
 
 const db = () => database(env.DB);
@@ -83,7 +88,8 @@ beforeAll(async () => {
     .insert(users)
     .values([
       { id: dave, uid: 'dave', name: 'Dave', ...stamp },
-      { id: erin, uid: 'erin', name: 'Erin', ...stamp }
+      { id: erin, uid: 'erin', name: 'Erin', ...stamp },
+      { id: frank, uid: 'frank', name: 'Frank', ...stamp }
     ]);
   await db()
     .insert(devices)
@@ -95,8 +101,18 @@ beforeAll(async () => {
       device(dave, 'dave-gone'),
       device(dave, 'dave-invalid'),
       device(dave, 'dave-ok'),
-      device(erin, 'erin-unavailable')
+      device(erin, 'erin-unavailable'),
+      device(frank, 'frank-phone')
     ]);
+  await db()
+    .insert(pushRegistrations)
+    .values(
+      [frankFid, frankGoneFid, frankInvalidFid].map((fid) => ({
+        userId: frank,
+        fid,
+        ...stamp
+      }))
+    );
   await db()
     .insert(userPreferences)
     .values({ userId: ids.carol, webPush: '{"liked":false}', ...stamp });
@@ -163,6 +179,13 @@ beforeAll(async () => {
     notifierId: ids.alice,
     recipientId: dave
   });
+  await recordNotification('toFrank', {
+    key: 'liked',
+    notifiableType: 'Pin',
+    notifiableId: ids.shoyu,
+    notifierId: ids.alice,
+    recipientId: frank
+  });
   await recordNotification('toErin', {
     key: 'liked',
     notifiableType: 'Pin',
@@ -197,7 +220,9 @@ beforeAll(async () => {
   });
 });
 
-type Sent = { token: string; data: Record<string, string> };
+type Sent = { token?: string; fid?: string; data: Record<string, string> };
+
+const targetOf = ({ token, fid }: Sent) => token ?? fid ?? '';
 
 const invalidToken = Response.json(
   {
@@ -236,7 +261,7 @@ function mockGoogle(
       );
 
       const { message } = (await request.json()) as { message: Sent };
-      const status = statusOf(message.token);
+      const status = statusOf(targetOf(message));
 
       if (status instanceof Error) {
         throw status;
@@ -255,8 +280,13 @@ async function deliver(
   names: string[],
   {
     privateKey = account.pem,
-    deviceIds
-  }: { privateKey?: string; deviceIds?: number[] } = {}
+    deviceIds,
+    registrationIds
+  }: {
+    privateKey?: string;
+    deviceIds?: number[];
+    registrationIds?: number[];
+  } = {}
 ) {
   const batch = createMessageBatch<WebPushMessage>(
     DEVELOPMENT.webPushQueue,
@@ -264,7 +294,11 @@ async function deliver(
       id: name,
       timestamp: new Date(),
       attempts: 1,
-      body: { notificationId: notificationIds[name] ?? 0, deviceIds }
+      body: {
+        notificationId: notificationIds[name] ?? 0,
+        deviceIds,
+        registrationIds
+      }
     }))
   );
   const ctx = createExecutionContext();
@@ -285,6 +319,25 @@ async function deviceIdsOf(userId: number, tokens: string[]) {
     .where(eq(devices.userId, userId));
 
   return rows.filter((row) => tokens.includes(row.token)).map((row) => row.id);
+}
+
+async function registrationIdsOf(fids: string[]) {
+  const rows = await db()
+    .select({ id: pushRegistrations.id, fid: pushRegistrations.fid })
+    .from(pushRegistrations)
+    .where(eq(pushRegistrations.userId, frank));
+
+  return rows.filter((row) => fids.includes(row.fid)).map((row) => row.id);
+}
+
+async function frankFids() {
+  return (
+    await db()
+      .select({ fid: pushRegistrations.fid })
+      .from(pushRegistrations)
+      .where(eq(pushRegistrations.userId, frank))
+      .orderBy(asc(pushRegistrations.id))
+  ).map(({ fid }) => fid);
 }
 
 afterEach(() => {
@@ -519,7 +572,8 @@ describe('deliverWebPush', () => {
       {
         body: {
           notificationId: notificationIds.likedComment,
-          deviceIds: await deviceIdsOf(ids.bob, ['bob-laptop'])
+          deviceIds: await deviceIdsOf(ids.bob, ['bob-laptop']),
+          registrationIds: []
         },
         delaySeconds: 60
       }
@@ -571,5 +625,102 @@ describe('deliverWebPush', () => {
     });
 
     expect(sent.map(({ token }) => token)).toEqual(['alice-device']);
+  });
+});
+
+describe('deliverWebPush to push registrations', () => {
+  it('sends to each registration by its FID and to each device by its token', async () => {
+    const { sent } = mockGoogle();
+    const result = await deliver(['toFrank']);
+
+    expect(sent.map(({ token, fid }) => ({ token, fid }))).toEqual(
+      expect.arrayContaining([
+        { token: 'frank-phone', fid: undefined },
+        { token: undefined, fid: frankFid },
+        { token: undefined, fid: frankGoneFid },
+        { token: undefined, fid: frankInvalidFid }
+      ])
+    );
+    expect(sent).toHaveLength(4);
+    expect(result.explicitAcks).toEqual(['toFrank']);
+  });
+
+  it('redelivers to the failed registrations and devices by their own ids', async () => {
+    mockGoogle((target) =>
+      target === frankGoneFid || target === 'frank-phone' ? 503 : 200
+    );
+    const result = await deliver(['toFrank']);
+    const [phone] = await db()
+      .select({ id: devices.id })
+      .from(devices)
+      .where(eq(devices.userId, frank));
+
+    expect(result.redelivered).toHaveBeenCalledWith([
+      {
+        body: {
+          notificationId: notificationIds.toFrank,
+          deviceIds: [phone?.id],
+          registrationIds: await registrationIdsOf([frankGoneFid])
+        },
+        delaySeconds: 60
+      }
+    ]);
+  });
+
+  it('sends a redelivery only to the registrations it names', async () => {
+    const { sent } = mockGoogle();
+
+    await deliver(['toFrank'], {
+      deviceIds: [],
+      registrationIds: await registrationIdsOf([frankFid])
+    });
+
+    expect(sent.map(targetOf)).toEqual([frankFid]);
+  });
+
+  it('sends a redelivery that names only devices to no registration', async () => {
+    const { sent } = mockGoogle();
+    const [phone] = await db()
+      .select({ id: devices.id })
+      .from(devices)
+      .where(eq(devices.userId, frank));
+
+    await deliver(['toFrank'], { deviceIds: [phone?.id ?? 0] });
+
+    expect(sent.map(targetOf)).toEqual(['frank-phone']);
+  });
+
+  it('removes the registrations FCM reports as unregistered or invalid', async () => {
+    mockGoogle(
+      (target) =>
+        ({
+          [frankGoneFid]: 404,
+          [frankInvalidFid]: Response.json(
+            {
+              error: {
+                code: 400,
+                status: 'INVALID_ARGUMENT',
+                details: [
+                  {
+                    '@type': 'type.googleapis.com/google.rpc.BadRequest',
+                    fieldViolations: [{ field: 'message.fid' }]
+                  }
+                ]
+              }
+            },
+            { status: 400 }
+          )
+        })[target] ?? 200
+    );
+    const result = await deliver(['toFrank']);
+
+    expect(await frankFids()).toEqual([frankFid]);
+    expect(
+      await db()
+        .select({ token: devices.registrationToken })
+        .from(devices)
+        .where(eq(devices.userId, frank))
+    ).toEqual([{ token: 'frank-phone' }]);
+    expect(result.explicitAcks).toEqual(['toFrank']);
   });
 });

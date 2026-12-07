@@ -29,6 +29,7 @@ import {
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
+  pushRegistrations,
   reports,
   userPreferences,
   userRevisions,
@@ -804,6 +805,61 @@ describe('/me/devices/:token', () => {
   it('answers 400 for a token that is too long', async () => {
     expect(
       (await send('PUT', `/me/devices/${'a'.repeat(4097)}`, { sub: 'bob' }))
+        .status
+    ).toBe(400);
+  });
+});
+
+describe('/me/push-registrations/:fid', () => {
+  const fid = 'cShared000000000000000';
+  const owners = async () =>
+    db()
+      .select({ userId: pushRegistrations.userId })
+      .from(pushRegistrations)
+      .where(eq(pushRegistrations.fid, fid));
+
+  it('registers an FID once and forgets it', async () => {
+    expect(
+      (await send('PUT', `/me/push-registrations/${fid}`, { sub: 'bob' }))
+        .status
+    ).toBe(204);
+    expect(
+      (await send('PUT', `/me/push-registrations/${fid}`, { sub: 'bob' }))
+        .status
+    ).toBe(204);
+    expect(await owners()).toEqual([{ userId: ids.bob }]);
+
+    expect(
+      (await send('DELETE', `/me/push-registrations/${fid}`, { sub: 'bob' }))
+        .status
+    ).toBe(204);
+    expect(
+      (await send('DELETE', `/me/push-registrations/${fid}`, { sub: 'bob' }))
+        .status
+    ).toBe(204);
+    expect(await owners()).toEqual([]);
+  });
+
+  it('moves an FID to the user who registers it last', async () => {
+    await send('PUT', `/me/push-registrations/${fid}`, { sub: 'bob' });
+    await send('PUT', `/me/push-registrations/${fid}`, { sub: 'carol' });
+
+    expect(await owners()).toEqual([{ userId: ids.carol }]);
+
+    await send('DELETE', `/me/push-registrations/${fid}`, { sub: 'bob' });
+
+    expect(await owners()).toEqual([{ userId: ids.carol }]);
+
+    await send('DELETE', `/me/push-registrations/${fid}`, { sub: 'carol' });
+  });
+
+  it.each([
+    ['too short', 'c'.repeat(21)],
+    ['too long', 'c'.repeat(23)],
+    ['not base64url', `${'c'.repeat(21)}.`]
+  ])('answers 400 for an FID that is %s', async (_, invalid) => {
+    expect(
+      (await send('PUT', `/me/push-registrations/${invalid}`, { sub: 'bob' }))
         .status
     ).toBe(400);
   });
@@ -1957,6 +2013,9 @@ describe('DELETE /me/account', () => {
         ...stamp
       });
     await db()
+      .insert(pushRegistrations)
+      .values({ userId: ids.alice, fid: 'cAliceAccount000000000', ...stamp });
+    await db()
       .insert(userRevisions)
       .values({ userId: ids.alice, name: 'Alice', ...stamp });
     await db()
@@ -2117,6 +2176,10 @@ describe('DELETE /me/account', () => {
       db().select().from(journals).where(eq(journals.userId, ids.alice)),
       db().select().from(images).where(eq(images.userId, ids.alice)),
       db().select().from(devices).where(eq(devices.userId, ids.alice)),
+      db()
+        .select()
+        .from(pushRegistrations)
+        .where(eq(pushRegistrations.userId, ids.alice)),
       db()
         .select()
         .from(userPreferences)

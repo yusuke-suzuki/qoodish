@@ -12,6 +12,7 @@ import {
   devices,
   images,
   mutes,
+  pushRegistrations,
   userPreferences,
   users
 } from './db/schema.ts';
@@ -164,6 +165,61 @@ export async function unregisterDevice(
     );
 }
 
+export async function registerPushRegistration(
+  db: Database,
+  userId: number,
+  fid: string
+): Promise<void> {
+  const now = currentTimestamp();
+
+  await db
+    .insert(pushRegistrations)
+    .values({ userId, fid, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({
+      target: pushRegistrations.fid,
+      set: { userId, updatedAt: now }
+    });
+}
+
+export async function unregisterPushRegistration(
+  db: Database,
+  userId: number,
+  fid: string
+): Promise<void> {
+  await db
+    .delete(pushRegistrations)
+    .where(
+      and(eq(pushRegistrations.userId, userId), eq(pushRegistrations.fid, fid))
+    );
+}
+
+export function pushRegistrationsQuery(
+  db: Database,
+  userIds: readonly number[]
+) {
+  return db
+    .select({
+      id: pushRegistrations.id,
+      userId: pushRegistrations.userId,
+      fid: pushRegistrations.fid
+    })
+    .from(pushRegistrations)
+    .where(inIds(pushRegistrations.userId, userIds));
+}
+
+export async function removePushRegistrations(
+  db: Database,
+  registrationIds: readonly number[]
+): Promise<void> {
+  if (registrationIds.length === 0) {
+    return;
+  }
+
+  await db
+    .delete(pushRegistrations)
+    .where(inIds(pushRegistrations.id, registrationIds));
+}
+
 export function devicesQuery(db: Database, userIds: readonly number[]) {
   return db
     .select({
@@ -253,6 +309,12 @@ export function mutedAccounts(
 
 export function devicesOfUserDeletion(db: Database, userId: number) {
   return db.delete(devices).where(eq(devices.userId, userId));
+}
+
+export function pushRegistrationsOfUserDeletion(db: Database, userId: number) {
+  return db
+    .delete(pushRegistrations)
+    .where(eq(pushRegistrations.userId, userId));
 }
 
 export function preferencesOfUserDeletion(db: Database, userId: number) {
