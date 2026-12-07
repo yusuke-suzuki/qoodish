@@ -1,0 +1,121 @@
+'use server';
+
+import type { Pin } from '../../types/index.ts';
+import { apiFetch } from '../lib/api.ts';
+import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
+import { recordEvent } from '../lib/events.ts';
+import { revalidateTags } from '../lib/revalidate.ts';
+
+type NoteParams = {
+  body: string;
+  image_ids: number[];
+};
+
+type ActionResult<T = null> = {
+  success: boolean;
+  data?: T | null;
+  error?: string;
+};
+
+function pinTags(pinId: number, pin: Pin | null): (string | null)[] {
+  return [pinTag(pinId), PINS_TAG, pin && mapTag(pin.map.id)];
+}
+
+export async function createNote(
+  pinId: number,
+  params: NoteParams
+): Promise<ActionResult<Pin>> {
+  const { data, error } = await apiFetch<Pin>(`/pins/${pinId}/notes`, {
+    method: 'POST',
+    body: JSON.stringify(params)
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  const author = data?.notes.find((note) => note.editable)?.author;
+
+  revalidateTags([...pinTags(pinId, data), author && userTag(author.id)]);
+  if (data) {
+    recordEvent({ name: 'create_note', params: { map_id: data.map.id } });
+  }
+
+  return { success: true, data };
+}
+
+export async function updateNote(
+  pinId: number,
+  noteId: number,
+  params: NoteParams
+): Promise<ActionResult<Pin>> {
+  const { data, error } = await apiFetch<Pin>(
+    `/pins/${pinId}/notes/${noteId}`,
+    { method: 'PATCH', body: JSON.stringify(params) }
+  );
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags(pinTags(pinId, data));
+
+  return { success: true, data };
+}
+
+export async function deleteNote(
+  pinId: number,
+  noteId: number,
+  mapId: number,
+  authorId: number
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/pins/${pinId}/notes/${noteId}`, {
+    method: 'DELETE'
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([pinTag(pinId), PINS_TAG, mapTag(mapId), userTag(authorId)]);
+
+  return { success: true };
+}
+
+export async function likeNote(
+  pinId: number,
+  noteId: number
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/pins/${pinId}/notes/${noteId}/like`, {
+    method: 'POST'
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([pinTag(pinId)]);
+  recordEvent({
+    name: 'like',
+    params: { content_type: 'note', item_id: noteId }
+  });
+
+  return { success: true };
+}
+
+export async function unlikeNote(
+  pinId: number,
+  noteId: number
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/pins/${pinId}/notes/${noteId}/like`, {
+    method: 'DELETE'
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([pinTag(pinId)]);
+
+  return { success: true };
+}

@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import {
+  apiRequests,
+  failWith,
+  recordedEvents,
+  resetServerActionMocks,
+  respondWith,
+  revalidatedTags
+} from '../test/serverActionMocks.ts';
+
+const actions = () => import('./notes.ts');
+
+const pin = {
+  id: 3,
+  map: { id: 7 },
+  notes: [
+    { id: 12, author: { id: 5 }, editable: false },
+    { id: 20, author: { id: 5 }, editable: false },
+    { id: 15, author: { id: 9 }, editable: true }
+  ]
+};
+
+beforeEach(resetServerActionMocks);
+
+describe('createNote', () => {
+  it('notes on the pin, refreshes it and the writer, not a newer note’s writer, and records the note', async () => {
+    const { createNote } = await actions();
+    respondWith(pin);
+
+    const result = await createNote(3, { body: 'Again', image_ids: [4] });
+
+    assert.deepEqual(result, { success: true, data: pin });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/pins/3/notes',
+        method: 'POST',
+        body: { body: 'Again', image_ids: [4] }
+      }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:7', 'user:9']);
+    assert.deepEqual(recordedEvents(), [
+      { name: 'create_note', params: { map_id: 7 } }
+    ]);
+  });
+
+  it('reports the API error without side effects', async () => {
+    const { createNote } = await actions();
+    failWith('Forbidden', 403);
+
+    const result = await createNote(3, { body: 'Again', image_ids: [] });
+
+    assert.deepEqual(result, { success: false, error: 'Forbidden' });
+    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(recordedEvents(), []);
+  });
+});
+
+describe('updateNote', () => {
+  it('revises the note and refreshes its pin', async () => {
+    const { updateNote } = await actions();
+    respondWith(pin);
+
+    const result = await updateNote(3, 12, { body: 'Edited', image_ids: [] });
+
+    assert.deepEqual(result, { success: true, data: pin });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/pins/3/notes/12',
+        method: 'PATCH',
+        body: { body: 'Edited', image_ids: [] }
+      }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:7']);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { updateNote } = await actions();
+    failWith();
+
+    assert.equal(
+      (await updateNote(3, 12, { body: 'Edited', image_ids: [] })).success,
+      false
+    );
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});
+
+describe('deleteNote', () => {
+  it('withdraws the note and refreshes its pin, map and author', async () => {
+    const { deleteNote } = await actions();
+
+    const result = await deleteNote(3, 12, 7, 5);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      { path: '/pins/3/notes/12', method: 'DELETE', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:7', 'user:5']);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { deleteNote } = await actions();
+    failWith();
+
+    assert.equal((await deleteNote(3, 12, 7, 5)).success, false);
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});
+
+describe('likeNote and unlikeNote', () => {
+  it('likes the note, refreshes its pin and records the like', async () => {
+    const { likeNote } = await actions();
+
+    assert.deepEqual(await likeNote(3, 12), { success: true });
+    assert.deepEqual(apiRequests(), [
+      { path: '/pins/3/notes/12/like', method: 'POST', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3']);
+    assert.deepEqual(recordedEvents(), [
+      { name: 'like', params: { content_type: 'note', item_id: 12 } }
+    ]);
+  });
+
+  it('removes the like without an event', async () => {
+    const { unlikeNote } = await actions();
+
+    assert.deepEqual(await unlikeNote(3, 12), { success: true });
+    assert.deepEqual(apiRequests(), [
+      { path: '/pins/3/notes/12/like', method: 'DELETE', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3']);
+    assert.deepEqual(recordedEvents(), []);
+  });
+
+  it('reports the API error without side effects', async () => {
+    const { likeNote, unlikeNote } = await actions();
+    failWith();
+
+    assert.equal((await likeNote(3, 12)).success, false);
+    assert.equal((await unlikeNote(3, 12)).success, false);
+    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(recordedEvents(), []);
+  });
+});
