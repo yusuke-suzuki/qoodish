@@ -2,11 +2,13 @@ import type {
   GuestPin,
   GuestPinComment,
   GuestPost,
+  GuestPostWithPin,
   Image,
   MapRef,
   Pin,
   PinRef,
-  Post
+  Post,
+  PostWithPin
 } from '@qoodish/api-contract';
 import {
   and,
@@ -418,7 +420,7 @@ export async function viewerPins(
   }));
 }
 
-export type PostOnPinRow = { id: number; pin: PinRow };
+type PostOnPinRow = { id: number; pin: PinRow };
 
 function pinRef(pin: Pin | GuestPin): PinRef {
   return {
@@ -431,7 +433,7 @@ function pinRef(pin: Pin | GuestPin): PinRef {
   };
 }
 
-export function withPins<P extends Pin | GuestPin>(
+function withPins<P extends Pin | GuestPin>(
   rows: readonly PostOnPinRow[],
   loaded: readonly P[]
 ): (P['posts'][number] & { pin: PinRef })[] {
@@ -445,8 +447,38 @@ export function withPins<P extends Pin | GuestPin>(
   });
 }
 
-export function distinctPins(rows: readonly PostOnPinRow[]): PinRow[] {
+function distinctPins(rows: readonly PostOnPinRow[]): PinRow[] {
   return [...new Map(rows.map(({ pin }) => [pin.id, pin])).values()];
+}
+
+export async function viewerPostsWithPins(
+  db: Database,
+  viewer: Viewer,
+  rows: readonly PostOnPinRow[]
+): Promise<PostWithPin[]> {
+  return withPins(
+    rows,
+    await viewerPins(
+      db,
+      viewer,
+      distinctPins(rows),
+      rows.map(({ id }) => id)
+    )
+  );
+}
+
+export async function guestPostsWithPins(
+  db: Database,
+  rows: readonly PostOnPinRow[]
+): Promise<GuestPostWithPin[]> {
+  return withPins(
+    rows,
+    await guestPins(
+      db,
+      distinctPins(rows),
+      rows.map(({ id }) => id)
+    )
+  );
 }
 
 const PIN_NAME_LIMIT = 100;

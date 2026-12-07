@@ -4,32 +4,12 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
 import { FEED_PER_PAGE, nextCursor } from '../../cursor.ts';
-import type { Database } from '../../db/client.ts';
 import { posts } from '../../db/schema.ts';
-import {
-  distinctPins,
-  guestPins,
-  type PostOnPinRow,
-  withPins
-} from '../../pins.ts';
+import { guestPostsWithPins } from '../../pins.ts';
 import { postsOnPins } from '../../posts.ts';
 import { feedPage, first } from '../../routing.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
 import { publicPost } from '../../visibility.ts';
-
-async function guestPostsWithPins(
-  db: Database,
-  rows: readonly PostOnPinRow[]
-): Promise<GuestPostWithPin[]> {
-  return withPins(
-    rows,
-    await guestPins(
-      db,
-      distinctPins(rows),
-      rows.map(({ id }) => id)
-    )
-  );
-}
 
 const app = new Hono<AppEnv>();
 
