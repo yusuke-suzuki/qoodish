@@ -31,7 +31,7 @@ import {
 import { newPostInput, postInput } from '../posts.ts';
 import { first } from '../routing.ts';
 import { id, jsonBody, pathParams } from '../validation.ts';
-import { isShownTo, type Viewer } from '../visibility.ts';
+import { isShownTo, type Viewer, visiblePost } from '../visibility.ts';
 import { like, unlike } from '../votes.ts';
 
 const postId = id.optional();
@@ -55,7 +55,7 @@ async function reactablePost(
     .where(
       and(
         eq(posts.pinId, pin.id),
-        eq(posts.status, 'published'),
+        visiblePost(),
         params.postId === undefined
           ? eq(posts.userId, pin.userId)
           : eq(posts.id, params.postId)
@@ -174,7 +174,7 @@ app.on(
       db,
       async () => ({
         pin: await readPin(),
-        post: (await ownPostOnPin(db, viewer.id, params)).post
+        post: (await ownPostOnPin(db, viewer.id, params, visiblePost())).post
       }),
       { editorId: viewer.id, body, imageIds }
     );
@@ -188,7 +188,12 @@ app.delete('/:pinId/posts/:postId', postParams, async (c) => {
 
   await withdrawPost(
     db,
-    await ownPostOnPin(db, c.get('viewer').id, c.req.valid('param'))
+    await ownPostOnPin(
+      db,
+      c.get('viewer').id,
+      c.req.valid('param'),
+      visiblePost()
+    )
   );
 
   return c.body(null, 204);

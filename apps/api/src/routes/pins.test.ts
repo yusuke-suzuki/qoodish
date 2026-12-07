@@ -6,6 +6,7 @@ import {
   blocks,
   coauthorships,
   comments,
+  moderationDecisions,
   mutes,
   notifications,
   posts,
@@ -828,5 +829,122 @@ describe('PATCH /pins/:id', () => {
     expect(blank.status).toBe(422);
     expect(retired.status).toBe(422);
     expect(await pinRevisionsOf(pinId)).toHaveLength(1);
+  });
+});
+
+describe('posts removed by moderation', () => {
+  let decisionDay = 1;
+
+  async function decide(postId: number, outcome: 'removed' | 'kept') {
+    await db()
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Post',
+        moderatableId: postId,
+        outcome,
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: `2030-01-${String(decisionDay++).padStart(2, '0')}T00:00:00.000Z`
+      });
+  }
+
+  async function sharedPin() {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Miso Corner',
+      comment: 'Alice on miso',
+      latitude: 35.6,
+      longitude: 139.6,
+      image_ids: [ids.shoyuImage]
+    });
+    const posted = await send('POST', `/pins/${body.id}/posts`, 'carol', {
+      body: 'Carol on miso'
+    });
+    const [alicePost, carolPost] = posted.body.posts.map(
+      ({ id }: { id: number }) => id
+    );
+
+    return { pinId: body.id as number, alicePost, carolPost };
+  }
+
+  it('hides a removed post and refuses to react to or revise it', async () => {
+    const { pinId, alicePost, carolPost } = await sharedPin();
+    const postPath = `/pins/${pinId}/posts/${carolPost}`;
+
+    await send('POST', `${postPath}/like`, 'alice');
+    await decide(carolPost, 'removed');
+
+    const { status, body } = await get(`/pins/${pinId}`, 'alice');
+
+    expect(status).toBe(200);
+    expect(body.posts.map(({ id }: { id: number }) => id)).toEqual([alicePost]);
+    expect((await send('POST', `${postPath}/like`, 'alice')).status).toBe(404);
+    expect(
+      (await send('POST', `${postPath}/comments`, 'alice', { comment: 'Hi' }))
+        .status
+    ).toBe(404);
+    expect(
+      (await send('PATCH', postPath, 'carol', { body: 'Edited' })).status
+    ).toBe(404);
+    expect((await send('DELETE', postPath, 'carol')).status).toBe(404);
+    expect(
+      (await send('POST', `/pins/${pinId}/posts`, 'carol', { body: 'Again' }))
+        .status
+    ).toBe(422);
+    expect(
+      (await get('/v2/me/pins', 'carol')).body.data.map(
+        ({ id }: { id: number }) => id
+      )
+    ).not.toContain(pinId);
+  });
+
+  it('answers the v1 comment and images of the pin author post only while it is shown', async () => {
+    const { pinId, carolPost } = await sharedPin();
+    const pinAuthorPost = (await postsOf(pinId))[0]?.id ?? 0;
+
+    expect((await get(`/pins/${pinId}`, 'carol')).body).toMatchObject({
+      comment: 'Alice on miso',
+      images: [{ id: ids.shoyuImage }]
+    });
+
+    await decide(pinAuthorPost, 'removed');
+
+    const { status, body } = await get(`/pins/${pinId}`, 'carol');
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ comment: '', images: [], likes_count: 0 });
+    expect(body.posts.map(({ id }: { id: number }) => id)).toEqual([carolPost]);
+    expect(
+      (await send('PUT', `/me/pins/${pinId}`, 'alice', { comment: 'Back' }))
+        .status
+    ).toBe(404);
+    expect((await send('DELETE', `/me/pins/${pinId}`, 'alice')).status).toBe(
+      404
+    );
+    expect((await postsOf(pinId))[0]?.status).toBe('published');
+  });
+
+  it('hides a pin without a shown post until a later decision keeps one', async () => {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Lonely Ramen',
+      comment: 'Only Alice',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+    const pinId = body.id as number;
+    const postId = (await postsOf(pinId))[0]?.id ?? 0;
+
+    await decide(postId, 'removed');
+
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(404);
+    expect((await get(`/guest/pins/${pinId}`)).status).toBe(404);
+    expect(
+      (await send('PATCH', `/pins/${pinId}`, 'carol', { name: 'Renamed' }))
+        .status
+    ).toBe(404);
+
+    await decide(postId, 'kept');
+
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
+    expect((await get(`/guest/pins/${pinId}`)).status).toBe(200);
   });
 });

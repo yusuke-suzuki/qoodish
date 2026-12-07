@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../../db/client.ts';
-import { votes } from '../../db/schema.ts';
+import { moderationDecisions, posts, votes } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
 import { pinPostOf } from '../../test/records.ts';
 import { alice, bob, variants } from '../../test/serialized.ts';
@@ -94,6 +94,42 @@ describe('GET /guest/pins', () => {
       ids.shoyu,
       ids.latte
     ]);
+  });
+
+  it('does not rank a pin by the likes on a removed post', async () => {
+    const db = database(env.DB);
+    const lattePost = await pinPostOf(ids.latte);
+    const [other] = await db
+      .insert(posts)
+      .values({
+        pinId: ids.latte,
+        userId: ids.carol,
+        body: 'Carol on Latte',
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning({ id: posts.id });
+    const [decision] = await db
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Post',
+        moderatableId: lattePost,
+        outcome: 'removed',
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: at(30)
+      })
+      .returning({ id: moderationDecisions.id });
+
+    try {
+      expect(await idsOf('/guest/pins?popular=true')).toEqual([ids.shoyu]);
+      expect((await get(`/guest/pins/${ids.latte}`)).status).toBe(200);
+    } finally {
+      await db
+        .delete(moderationDecisions)
+        .where(eq(moderationDecisions.id, decision?.id ?? 0));
+      await db.delete(posts).where(eq(posts.id, other?.id ?? 0));
+    }
   });
 
   it('ranks pins by the likes on their posts', async () => {

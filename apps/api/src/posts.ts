@@ -32,7 +32,7 @@ import type { MessageKey } from './i18n/index.ts';
 import { sameIds, unownedImageErrors } from './images.ts';
 import { feedPage, first } from './routing.ts';
 import { imageIds } from './validation.ts';
-import { postablePinBy } from './visibility.ts';
+import { postablePinBy, visiblePost } from './visibility.ts';
 
 export type PostContent = {
   body: string;
@@ -137,7 +137,7 @@ export async function currentPostImageIds(
 }
 
 function postsOn(pinIds: SQLWrapper): SQL | undefined {
-  return and(inArray(posts.pinId, pinIds), eq(posts.status, 'published'));
+  return and(inArray(posts.pinId, pinIds), visiblePost());
 }
 
 export function postIdsOn(db: Database, pinIds: SQLWrapper) {
@@ -339,11 +339,7 @@ export function postedPinsPage(
         cursor,
         posts.createdAt,
         posts.id,
-        and(
-          eq(posts.userId, authorId),
-          eq(posts.status, 'published'),
-          pinCondition
-        )
+        and(eq(posts.userId, authorId), visiblePost(), pinCondition)
       )
     )
     .orderBy(desc(posts.createdAt), desc(posts.id))

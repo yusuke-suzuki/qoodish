@@ -1,8 +1,13 @@
 import { env } from 'cloudflare:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { currentTimestamp, database } from './db/client.ts';
-import { blocks, pinPropertyOptions, pins } from './db/schema.ts';
+import {
+  blocks,
+  moderationDecisions,
+  pinPropertyOptions,
+  pins
+} from './db/schema.ts';
 import {
   createPin,
   editablePinOf,
@@ -17,6 +22,7 @@ import { createPost, publishedPostOf } from './posts.ts';
 import { first } from './routing.ts';
 import { pinPostOf, pinRevisionsOf } from './test/records.ts';
 import { ids, seedWorld } from './test/world.ts';
+import { shownPin } from './visibility.ts';
 
 const db = () => database(env.DB);
 const readShoyu = async () =>
@@ -79,6 +85,59 @@ describe('handOverPinsOf', () => {
       id: pin.currentRevisionId,
       imageIds: [ids.aliceImage]
     });
+  });
+  it('hands a pin over to the author of a removed post, keeping it hidden', async () => {
+    const now = currentTimestamp();
+    const { id: pinId } = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.ramen,
+        userId: ids.carol,
+        name: 'Carol pin with a removed post',
+        comment: '',
+        latitude: 35,
+        longitude: 139,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning({ id: pins.id })
+      .get();
+
+    await createPost(db(), {
+      pinId,
+      authorId: ids.alice,
+      body: 'Removed later',
+      imageIds: []
+    });
+
+    const [decision] = await db()
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Post',
+        moderatableId:
+          (await publishedPostOf(db(), { pinId, authorId: ids.alice }))?.id ??
+          0,
+        outcome: 'removed',
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: now
+      })
+      .returning({ id: moderationDecisions.id });
+
+    try {
+      await handOverPinsOf(db(), ids.carol);
+
+      expect(
+        first(await db().select().from(pins).where(eq(pins.id, pinId)))
+      ).toMatchObject({ userId: ids.alice });
+      expect(await db().$count(pins, and(eq(pins.id, pinId), shownPin()))).toBe(
+        0
+      );
+    } finally {
+      await db()
+        .delete(moderationDecisions)
+        .where(eq(moderationDecisions.id, decision?.id ?? 0));
+    }
   });
 });
 

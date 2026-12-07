@@ -134,7 +134,8 @@ export async function editablePinOf(
 export async function ownPostOnPin(
   db: Database,
   authorId: number,
-  { pinId, postId }: { pinId: number; postId?: number }
+  { pinId, postId }: { pinId: number; postId?: number },
+  postCondition?: SQL
 ): Promise<{ pin: PinRow; post: PostRow }> {
   const { pin, post } = first(
     await db
@@ -147,7 +148,8 @@ export async function ownPostOnPin(
           eq(pins.status, 'published'),
           eq(posts.userId, authorId),
           eq(posts.status, 'published'),
-          postId === undefined ? undefined : eq(posts.id, postId)
+          postId === undefined ? undefined : eq(posts.id, postId),
+          postCondition
         )
       )
   );
@@ -170,6 +172,7 @@ export type PinParts = {
   row: PinRow;
   author: UserRow;
   map: MapRef;
+  comment: string;
   images: Image[];
   propertyOptionIds: number[];
   likes: Likes;
@@ -192,7 +195,6 @@ export async function loadPins(
   const [
     authors,
     mapRefs,
-    revisionImages,
     propertyOptions,
     postRows,
     postImages,
@@ -215,16 +217,6 @@ export async function loadPins(
       .where(inIds(maps.id, uniqueIds(rows.map((row) => row.mapId)))),
     db
       .select({
-        revisionId: pinRevisionImages.pinRevisionId,
-        id: images.id,
-        url: images.url
-      })
-      .from(pinRevisionImages)
-      .innerJoin(images, eq(images.id, pinRevisionImages.imageId))
-      .where(inIds(pinRevisionImages.pinRevisionId, revisionIds))
-      .orderBy(asc(images.id)),
-    db
-      .select({
         revisionId: pinRevisionPropertyOptions.pinRevisionId,
         optionId: pinRevisionPropertyOptions.pinPropertyOptionId
       })
@@ -241,7 +233,6 @@ export async function loadPins(
     authors.map((author) => [author.id, author])
   );
   const mapsById = new Map(mapRefs.map((map) => [map.id, map]));
-  const imagesByRevision = Map.groupBy(revisionImages, (row) => row.revisionId);
   const optionsByRevision = Map.groupBy(
     propertyOptions,
     (row) => row.revisionId
@@ -293,9 +284,8 @@ export async function loadPins(
         row,
         author,
         map: { id: map.id, name: map.name, private: map.private as boolean },
-        images: (
-          (revision === null ? undefined : imagesByRevision.get(revision)) ?? []
-        ).map((revisionImage) => image(revisionImage.id, revisionImage.url)),
+        comment: authorPost?.body ?? '',
+        images: authorPost?.images ?? [],
         propertyOptionIds: (
           (revision === null ? undefined : optionsByRevision.get(revision)) ??
           []
@@ -320,7 +310,7 @@ export async function guestPins(
     latitude: row.latitude,
     longitude: row.longitude,
     author: userSummary(author),
-    comment: row.comment,
+    comment: pin.comment,
     comments: pin.comments.map(
       (comment): GuestPinComment => ({
         ...guestComment(comment),
@@ -368,7 +358,7 @@ export async function viewerPins(
     latitude: row.latitude,
     longitude: row.longitude,
     author: { ...userSummary(author), ...relation(viewer, author.id) },
-    comment: row.comment,
+    comment: pin.comment,
     comments: pin.comments.map((comment) => ({
       ...viewerComment(comment),
       pin_id: row.id

@@ -87,7 +87,9 @@ import {
   bookmarkedBy,
   publicMap,
   type Viewer,
-  visible
+  visible,
+  visiblePost,
+  withoutRemovedPostBy
 } from '../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
@@ -196,7 +198,8 @@ async function ownPin(db: Database, viewer: Viewer, pinId: number) {
         and(
           eq(pins.id, pinId),
           eq(pins.userId, viewer.id),
-          eq(pins.status, 'published')
+          eq(pins.status, 'published'),
+          withoutRemovedPostBy(viewer.id)
         )
       )
   );
@@ -231,7 +234,12 @@ app.delete('/pins/:id', idParams, async (c) => {
 
   await withdrawPost(
     db,
-    await ownPostOnPin(db, viewer.id, { pinId: c.req.valid('param').id })
+    await ownPostOnPin(
+      db,
+      viewer.id,
+      { pinId: c.req.valid('param').id },
+      visiblePost()
+    )
   );
 
   return c.body(null, 204);
