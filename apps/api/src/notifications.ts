@@ -52,7 +52,8 @@ import {
   type ContentType,
   noBlockBetween,
   shownTo,
-  type Viewer
+  type Viewer,
+  visible
 } from './visibility.ts';
 
 const KEYS: readonly NotificationKey[] = [
@@ -95,7 +96,10 @@ function displayable(db: Database): SQL | undefined {
       .from(table)
       .where(and(ne(table.status, 'deleted'), condition));
   const presentPins = present(pins);
-  const presentPosts = present(posts, inArray(posts.pinId, presentPins));
+  const presentPosts = present(
+    posts,
+    and(inArray(posts.pinId, presentPins), visible(posts.id, 'Post'))
+  );
   const presentChapters = present(chapters);
   const notifiableIn = (type: string, ids: SQLWrapper) =>
     and(

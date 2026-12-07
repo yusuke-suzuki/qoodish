@@ -19,7 +19,7 @@ import { viewerPins } from '../../pins.ts';
 import { postedPinsPage } from '../../posts.ts';
 import { present } from '../../routing.ts';
 import { feedCursorQuery, optionalId, queryParams } from '../../validation.ts';
-import { referenceablePin, visible } from '../../visibility.ts';
+import { referenceablePin, shownPin } from '../../visibility.ts';
 
 const FALSE_PARAMS = new Set(['0', 'f', 'F', 'false', 'FALSE', 'off', 'OFF']);
 
@@ -61,11 +61,7 @@ app.get('/pins', feedCursorQuery, async (c) => {
     db,
     viewer.id,
     c.req.valid('query').cursor,
-    and(
-      eq(pins.status, 'published'),
-      visible(pins.id, 'Pin'),
-      or(eq(pins.userId, viewer.id), referenceablePin(viewer))
-    )
+    and(shownPin(), or(eq(pins.userId, viewer.id), referenceablePin(viewer)))
   );
 
   return c.json<ApiCursorPage<Pin>>({

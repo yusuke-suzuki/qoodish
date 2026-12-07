@@ -15,7 +15,7 @@ import {
   queryParams,
   searchInput
 } from '../../validation.ts';
-import { publicPin } from '../../visibility.ts';
+import { publicPin, visiblePost } from '../../visibility.ts';
 
 const RECENT_PINS_LIMIT = 8;
 const POPULAR_PINS_LIMIT = 10;
@@ -77,7 +77,11 @@ app.get('/', listingQuery, async (c) => {
           .from(pins)
           .innerJoin(
             posts,
-            and(eq(posts.pinId, pins.id), eq(posts.userId, pins.userId))
+            and(
+              eq(posts.pinId, pins.id),
+              eq(posts.userId, pins.userId),
+              visiblePost()
+            )
           )
           .innerJoin(
             votes,

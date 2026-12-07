@@ -1,6 +1,7 @@
 import {
   and,
   eq,
+  exists,
   inArray,
   ne,
   not,
@@ -20,12 +21,11 @@ import {
   coauthorships,
   maps,
   moderationDecisions,
-  pins
+  pins,
+  posts
 } from './db/schema.ts';
 
-export type ModeratableType = 'Map' | 'Pin' | 'Chapter' | 'Comment';
-
-export type ContentType = ModeratableType | 'Post';
+export type ContentType = 'Map' | 'Pin' | 'Post' | 'Chapter' | 'Comment';
 
 export type Viewer = {
   id: number;
@@ -82,7 +82,7 @@ export function isShownTo(viewer: Viewer, userId: number): boolean {
 
 const qb = new QueryBuilder();
 
-function removedIds(type: ModeratableType) {
+function removedIds(type: ContentType) {
   const latest = qb
     .select({
       moderatableId: moderationDecisions.moderatableId,
@@ -102,7 +102,7 @@ function removedIds(type: ModeratableType) {
     .where(and(eq(latest.ordinal, 1), eq(latest.outcome, 'removed')));
 }
 
-export function visible(column: SQLWrapper, type: ModeratableType): SQL {
+export function visible(column: SQLWrapper, type: ContentType): SQL {
   return notInArray(column, removedIds(type));
 }
 
@@ -121,12 +121,41 @@ function onMap(column: SQLWrapper, condition: SQL | undefined): SQL {
   );
 }
 
-export function publicPin(): SQL | undefined {
+export function visiblePost(): SQL | undefined {
+  return and(eq(posts.status, 'published'), visible(posts.id, 'Post'));
+}
+
+export function shownPin(): SQL | undefined {
   return and(
     eq(pins.status, 'published'),
     visible(pins.id, 'Pin'),
-    onMap(pins.mapId, publicMap())
+    exists(
+      qb
+        .select({ id: posts.id })
+        .from(posts)
+        .where(and(eq(posts.pinId, pins.id), visiblePost()))
+    )
   );
+}
+
+export function withoutRemovedPostBy(userId: number): SQL {
+  return notInArray(
+    pins.id,
+    qb
+      .select({ id: posts.pinId })
+      .from(posts)
+      .where(
+        and(
+          eq(posts.userId, userId),
+          eq(posts.status, 'published'),
+          not(visible(posts.id, 'Post'))
+        )
+      )
+  );
+}
+
+export function publicPin(): SQL | undefined {
+  return and(shownPin(), onMap(pins.mapId, publicMap()));
 }
 
 export function publicChapter(): SQL | undefined {
@@ -219,8 +248,7 @@ export function recommendableMap(viewer: Viewer): SQL | undefined {
 
 export function referenceablePin(viewer: Viewer): SQL | undefined {
   return and(
-    eq(pins.status, 'published'),
-    visible(pins.id, 'Pin'),
+    shownPin(),
     onMap(pins.mapId, referenceableMap(viewer)),
     notBlocking(viewer, pins.userId)
   );
@@ -228,8 +256,7 @@ export function referenceablePin(viewer: Viewer): SQL | undefined {
 
 export function feedPin(viewer: Viewer): SQL | undefined {
   return and(
-    eq(pins.status, 'published'),
-    visible(pins.id, 'Pin'),
+    shownPin(),
     onMap(pins.mapId, relatedMap(viewer)),
     shownTo(viewer, pins.userId)
   );

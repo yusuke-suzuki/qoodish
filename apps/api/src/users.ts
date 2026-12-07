@@ -34,7 +34,7 @@ import { recordDefaultJournal } from './journals.ts';
 import { recordDefaultMap } from './maps.ts';
 import { first } from './routing.ts';
 import { id, optionalText, text } from './validation.ts';
-import { type Viewer, visible } from './visibility.ts';
+import { shownPin, type Viewer, visiblePost } from './visibility.ts';
 
 const USER_NAME_LIMIT = 50;
 const USER_BIOGRAPHY_LIMIT = 160;
@@ -352,13 +352,10 @@ export function profileCounts(db: Database) {
         posts,
         and(
           eq(posts.userId, users.id),
-          eq(posts.status, 'published'),
+          visiblePost(),
           inArray(
             posts.pinId,
-            db
-              .select({ id: pins.id })
-              .from(pins)
-              .where(and(eq(pins.status, 'published'), visible(pins.id, 'Pin')))
+            db.select({ id: pins.id }).from(pins).where(shownPin())
           )
         )
       )

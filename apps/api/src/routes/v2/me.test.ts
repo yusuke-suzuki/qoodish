@@ -2,7 +2,13 @@ import { env } from 'cloudflare:test';
 import { asc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chunks, database } from '../../db/client.ts';
-import { comments, notifications, pins, posts } from '../../db/schema.ts';
+import {
+  comments,
+  moderationDecisions,
+  notifications,
+  pins,
+  posts
+} from '../../db/schema.ts';
 import { get, idsOf, send } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
 import { bob, carol, variants } from '../../test/serialized.ts';
@@ -103,6 +109,28 @@ describe('GET /v2/me/notifications', () => {
       ],
       next_cursor: null
     });
+  });
+
+  it('leaves out the notifications on a post removed by moderation', async () => {
+    const [decision] = await database(env.DB)
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Post',
+        moderatableId: ids.shoyuPost,
+        outcome: 'removed',
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: at(30)
+      })
+      .returning({ id: moderationDecisions.id });
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([10, 6]);
+    } finally {
+      await database(env.DB)
+        .delete(moderationDecisions)
+        .where(eq(moderationDecisions.id, decision?.id ?? 0));
+    }
   });
 
   it('pages by the latest id and keeps unread groups only on read=false', async () => {
