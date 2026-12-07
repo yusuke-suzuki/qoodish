@@ -1,25 +1,25 @@
-import devicePath from '../utils/devicePath.ts';
+import pushRegistrationPath from '../utils/pushRegistrationPath.ts';
 import { type ApiResult, apiFetch } from './api.ts';
 
-export type DeviceRequestResult = {
+export type PushRegistrationResult = {
   success: boolean;
   error?: string;
 };
 
-type DeviceFetch = (
+type PushRegistrationFetch = (
   path: string,
   options: { method: 'PUT' | 'DELETE' }
 ) => Promise<ApiResult<unknown>>;
 
-export async function requestDevice(
-  registrationToken: string,
+export async function requestPushRegistration(
+  fid: string,
   method: 'PUT' | 'DELETE',
-  fetchApi: DeviceFetch = apiFetch
-): Promise<DeviceRequestResult> {
-  const path = devicePath(registrationToken);
+  fetchApi: PushRegistrationFetch = apiFetch
+): Promise<PushRegistrationResult> {
+  const path = pushRegistrationPath(fid);
 
   if (!path) {
-    return { success: false, error: 'Invalid registration token' };
+    return { success: false, error: 'Invalid FID' };
   }
 
   const { error } = await fetchApi(path, { method });

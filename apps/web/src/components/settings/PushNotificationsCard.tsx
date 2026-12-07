@@ -35,6 +35,7 @@ function PushNotificationsCardContent({
   const { isSubscribed, subscribe, unsubscribe } = usePushManager(registration);
 
   const [loading, setLoading] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const preferences = profile?.push_notification;
   const [likedEnabled, setLikedEnabled] = useState(preferences?.liked ?? false);
   const [coauthorInvitedEnabled, setCoauthorInvitedEnabled] = useState(
@@ -63,6 +64,8 @@ function PushNotificationsCardContent({
     _event: ChangeEvent<HTMLInputElement>,
     checked: boolean
   ) => {
+    setSwitching(true);
+
     try {
       if (checked) {
         const permission = await Notification.requestPermission();
@@ -85,6 +88,8 @@ function PushNotificationsCardContent({
       console.error('Failed to change push subscription', error);
 
       enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -142,6 +147,7 @@ function PushNotificationsCardContent({
                 <Switch
                   color="secondary"
                   checked={isSubscribed}
+                  disabled={switching}
                   onChange={handleSubscriptionChange}
                 />
               }
