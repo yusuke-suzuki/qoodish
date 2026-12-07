@@ -34,7 +34,10 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [
     vinext({
-      cache: responseStoreAdapter({ mode: 'self-contained' }),
+      cache: responseStoreAdapter({
+        mode: 'self-contained',
+        purgeBatchWindow: 60
+      }),
       react: { compiler: true }
     }),
     cloudflare({
