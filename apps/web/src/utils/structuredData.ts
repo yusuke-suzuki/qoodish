@@ -100,7 +100,7 @@ export function pinStructuredData(
     return null;
   }
 
-  const url = absoluteUrl(lang, `/pins/${pin.id}`);
+  const url = absoluteUrl(lang, `/maps/${pin.map.id}/pins/${pin.id}`);
 
   return present({
     '@context': 'https://schema.org',
@@ -214,7 +214,7 @@ export function mapStructuredData(
               '@type': 'ListItem',
               position: index + 1,
               name: pin.name,
-              url: absoluteUrl(lang, `/pins/${pin.id}`)
+              url: absoluteUrl(lang, `/maps/${pin.map.id}/pins/${pin.id}`)
             }))
           }
         : undefined
