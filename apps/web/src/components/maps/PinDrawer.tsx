@@ -15,6 +15,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import BottomSheet from '../common/BottomSheet.tsx';
+import ContentCardHeader from '../common/ContentCardHeader.tsx';
 import Link from '../common/Link.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
@@ -22,7 +23,6 @@ import ShareButton from '../common/ShareButton.tsx';
 import DeletePinDialog from '../pins/DeletePinDialog.tsx';
 import EditPinDialog from '../pins/EditPinDialog.tsx';
 import LikePinButton from '../pins/LikePinButton.tsx';
-import PinCardHeader from '../pins/PinCardHeader.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
 import PinTags from '../pins/PinTags.tsx';
 
@@ -99,9 +99,11 @@ function PinDrawer({
             <Typography variant="h6">{pin?.name}</Typography>
           </CardContent>
 
-          <PinCardHeader
+          <ContentCardHeader
             sx={{ pt: 0 }}
-            pin={pin}
+            author={pin?.author}
+            map={pin?.map}
+            createdAt={pin?.created_at}
             hideMapLink
             action={
               <ProfileBoundary>
