@@ -1,26 +1,15 @@
-import { Comment } from '@mui/icons-material';
-import {
-  Box,
-  CardActions,
-  CardContent,
-  IconButton,
-  Typography
-} from '@mui/material';
+import { Box, CardContent, CardHeader, Divider, Stack } from '@mui/material';
 import { useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
-import useDictionary from '../../hooks/useDictionary.ts';
-import useLocalePath from '../../hooks/useLocalePath.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
-import ContentCardHeader from '../common/ContentCardHeader.tsx';
-import Link from '../common/Link.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
+import CreateNoteButton from '../pins/CreateNoteButton.tsx';
 import DeletePinDialog from '../pins/DeletePinDialog.tsx';
 import EditPinDialog from '../pins/EditPinDialog.tsx';
-import LikePinButton from '../pins/LikePinButton.tsx';
-import PinImageCarousel from '../pins/PinImageCarousel.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
+import PinNotes from '../pins/PinNotes.tsx';
 import PinTags from '../pins/PinTags.tsx';
 import { MARKER_SIZE } from './constants.ts';
 import MapPopup from './MapPopup.tsx';
@@ -53,9 +42,6 @@ function PinPopup({
   onSaved,
   onDeleted
 }: Props) {
-  const dictionary = useDictionary();
-  const localePath = useLocalePath();
-
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
@@ -97,11 +83,9 @@ function PinPopup({
               flexDirection: 'column'
             }}
           >
-            <ContentCardHeader
-              author={pin?.author}
-              map={pin?.map}
-              createdAt={pin?.created_at}
-              hideMapLink
+            <CardHeader
+              title={pin?.name}
+              slotProps={{ title: { variant: 'h6', component: 'h2' } }}
               action={
                 <Box sx={{ display: 'flex' }}>
                   <ProfileBoundary>
@@ -113,6 +97,7 @@ function PinPopup({
                         onReportClick={() => setReportDialogOpen(true)}
                         onEditClick={() => setEditDialogOpen(true)}
                         onDeleteClick={() => setDeleteDialogOpen(true)}
+                        hideDetail
                       />
                     )}
                   </ProfileBoundary>
@@ -120,55 +105,37 @@ function PinPopup({
                 </Box>
               }
             />
-            {/* Only the details scroll, so the close button and the actions
-                stay in view however long the comment is. */}
+            {/* Only the content below the header scrolls, so the close
+                button stays in view however many notes there are. */}
             <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
-              {pin && <PinImageCarousel key={pin.id} pin={pin} />}
-              <CardContent
-                sx={{ pt: (pin?.images.length ?? 0) > 0 ? 2 : 0, pb: 2 }}
-              >
-                <Typography variant="h6" gutterBottom>
-                  {pin?.name}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  component="p"
-                  sx={{ whiteSpace: 'pre-wrap' }}
-                >
-                  {pin?.comment}
-                </Typography>
-                {pin && (
-                  <PinTags
-                    key={pin.id}
-                    pin={pin}
-                    map={map}
-                    pinProperties={pinProperties}
-                    onSaved={onSaved}
-                  />
-                )}
-              </CardContent>
+              {pin && (
+                <>
+                  <CardContent sx={{ pt: 0 }}>
+                    <PinTags
+                      key={pin.id}
+                      pin={pin}
+                      map={map}
+                      pinProperties={pinProperties}
+                      onSaved={onSaved}
+                    />
+                    <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+                      <CreateNoteButton
+                        key={pin.id}
+                        pin={pin}
+                        onCreated={onSaved}
+                      />
+                      <ShareButton
+                        title={pin.name}
+                        path={`/maps/${pin.map.id}/pins/${pin.id}`}
+                        labeled
+                      />
+                    </Stack>
+                  </CardContent>
+                  <Divider />
+                  <PinNotes key={pin.id} pin={pin} onChanged={onSaved} />
+                </>
+              )}
             </Box>
-            <CardActions
-              sx={{
-                flexShrink: 0,
-                borderTop: '1px solid',
-                borderColor: 'divider'
-              }}
-            >
-              {pin && <LikePinButton pin={pin} onSaved={onSaved} />}
-
-              <IconButton
-                LinkComponent={Link}
-                href={localePath(`/pins/${pin?.id}`)}
-                disabled={!pin}
-                title={dictionary.comment}
-                aria-label={dictionary.comment}
-              >
-                <Comment />
-              </IconButton>
-
-              {pin && <ShareButton title={pin.name} path={`/pins/${pin.id}`} />}
-            </CardActions>
           </Box>
         )}
       </MapPopup>

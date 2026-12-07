@@ -238,9 +238,6 @@
   "sign in to continue": "このページを表示するにはログインが必要です。",
   "page not found or sign in": "このページは存在しないか、表示するにはログインが必要です。",
   "add photos": "写真を追加",
-  "photos": "写真",
-  "photo position": "{count} 枚中 {index} 枚目",
-  "show photo": "{index} 枚目の写真を表示",
   "create map success": "地図を作成しました！",
   "edit map success": "地図を更新しました！",
   "edit profile success": "プロフィールを更新しました！",
@@ -554,5 +551,8 @@
   "edit note success": "ノートを更新しました",
   "sure to delete note": "このノートを削除してもよろしいですか？",
   "delete note success": "ノートを削除しました",
-  "delete note failed": "ノートの削除に失敗しました"
+  "delete note failed": "ノートの削除に失敗しました",
+  "create note": "ノートを書く",
+  "notes": "ノート",
+  "create note success": "ノートを書きました"
 }
