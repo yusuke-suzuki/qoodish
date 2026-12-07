@@ -158,6 +158,17 @@ export function publicPin(): SQL | undefined {
   return and(shownPin(), onMap(pins.mapId, publicMap()));
 }
 
+function onPin(condition: SQL | undefined): SQL {
+  return inArray(
+    posts.pinId,
+    qb.select({ id: pins.id }).from(pins).where(condition)
+  );
+}
+
+export function publicPost(): SQL | undefined {
+  return and(visiblePost(), onPin(publicPin()));
+}
+
 export function publicChapter(): SQL | undefined {
   return and(
     eq(chapters.status, 'published'),
@@ -259,6 +270,20 @@ export function feedPin(viewer: Viewer): SQL | undefined {
     shownPin(),
     onMap(pins.mapId, relatedMap(viewer)),
     shownTo(viewer, pins.userId)
+  );
+}
+
+export function feedPost(viewer: Viewer): SQL | undefined {
+  return and(
+    visiblePost(),
+    shownTo(viewer, posts.userId),
+    onPin(
+      and(
+        shownPin(),
+        onMap(pins.mapId, relatedMap(viewer)),
+        notBlocking(viewer, pins.userId)
+      )
+    )
   );
 }
 

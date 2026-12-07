@@ -39,6 +39,15 @@ export type GuestPost = PostAttributes & {
   comments: GuestPinComment[];
 };
 
+export type PinRef = Pick<
+  PinAttributes,
+  'id' | 'name' | 'latitude' | 'longitude' | 'property_option_ids' | 'map'
+>;
+
+export type PostWithPin = Post & { pin: PinRef };
+
+export type GuestPostWithPin = GuestPost & { pin: PinRef };
+
 export type Pin = PinAttributes & {
   author: PostAuthor;
   comments: PinComment[];

@@ -127,6 +127,13 @@
       "when": 1796535579820,
       "tag": "0017_detach_pin_revisions_from_user",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796646159478,
+      "tag": "0018_index_posts_by_status_and_created_at",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import type {
   Image,
   MapRef,
   Pin,
+  PinRef,
   Post
 } from '@qoodish/api-contract';
 import {
@@ -183,14 +184,20 @@ export type PinParts = {
 export async function loadPins(
   db: Database,
   rows: readonly PinRow[],
-  options: CommentsOptions & { editable?: SQL }
+  options: CommentsOptions & {
+    editable?: SQL;
+    postIds?: readonly number[];
+  }
 ): Promise<PinParts[]> {
   if (rows.length === 0) {
     return [];
   }
 
   const pinIds = idList(rows.map((row) => row.id));
-  const postScope = postsOn(pinIds);
+  const postScope = and(
+    postsOn(pinIds),
+    options.postIds && inIds(posts.id, options.postIds)
+  );
   const revisionIds = uniqueIds(rows.map((row) => row.currentRevisionId));
 
   const [
@@ -308,9 +315,10 @@ export async function loadPins(
 
 export async function guestPins(
   db: Database,
-  rows: readonly PinRow[]
+  rows: readonly PinRow[],
+  postIds?: readonly number[]
 ): Promise<GuestPin[]> {
-  const parts = await loadPins(db, rows, { visibleOnly: true });
+  const parts = await loadPins(db, rows, { visibleOnly: true, postIds });
 
   return parts.map(({ row, author, map, ...pin }) => ({
     id: row.id,
@@ -352,13 +360,15 @@ export async function guestPins(
 export async function viewerPins(
   db: Database,
   viewer: Viewer,
-  rows: readonly PinRow[]
+  rows: readonly PinRow[],
+  postIds?: readonly number[]
 ): Promise<Pin[]> {
   const parts = await loadPins(db, rows, {
     visibleOnly: true,
     condition: shownTo(viewer, comments.userId),
     viewerId: viewer.id,
-    editable: editablePin(viewer)
+    editable: editablePin(viewer),
+    postIds
   });
 
   return parts.map(({ row, author, map, ...pin }) => ({
@@ -406,6 +416,37 @@ export async function viewerPins(
     created_at: row.createdAt,
     updated_at: row.updatedAt
   }));
+}
+
+export type PostOnPinRow = { id: number; pin: PinRow };
+
+function pinRef(pin: Pin | GuestPin): PinRef {
+  return {
+    id: pin.id,
+    name: pin.name,
+    latitude: pin.latitude,
+    longitude: pin.longitude,
+    property_option_ids: pin.property_option_ids,
+    map: pin.map
+  };
+}
+
+export function withPins<P extends Pin | GuestPin>(
+  rows: readonly PostOnPinRow[],
+  loaded: readonly P[]
+): (P['posts'][number] & { pin: PinRef })[] {
+  const pinsById = new Map(loaded.map((pin) => [pin.id, pin]));
+
+  return rows.flatMap((row) => {
+    const pin = pinsById.get(row.pin.id);
+    const post = pin?.posts.find(({ id }) => id === row.id);
+
+    return pin && post ? [{ ...post, pin: pinRef(pin) }] : [];
+  });
+}
+
+export function distinctPins(rows: readonly PostOnPinRow[]): PinRow[] {
+  return [...new Map(rows.map(({ pin }) => [pin.id, pin])).values()];
 }
 
 const PIN_NAME_LIMIT = 100;
