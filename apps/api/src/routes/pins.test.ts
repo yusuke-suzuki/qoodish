@@ -55,10 +55,26 @@ describe('pins', () => {
           pin_id: ids.shoyu
         }
       ],
-      editable: false,
+      editable: true,
       liked: true,
       likes_count: 2
     });
+  });
+
+  it('marks the pin editable for every editor of its map and for no one else', async () => {
+    const responses = await Promise.all(
+      (['alice', 'carol', 'bob'] as const).map((user) =>
+        get(`/pins/${ids.shoyu}`, user)
+      )
+    );
+
+    expect(
+      responses.map(({ status, body }) => [status, body.editable])
+    ).toEqual([
+      [200, true],
+      [200, true],
+      [200, false]
+    ]);
   });
 
   it('lists the posts on a pin the viewer may see, oldest first', async () => {

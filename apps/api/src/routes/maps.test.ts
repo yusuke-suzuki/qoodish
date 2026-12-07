@@ -471,7 +471,7 @@ describe('PUT /maps/:mapId/pins/:id/property_options', () => {
         name: 'Tsukemen',
         property_option_ids: [thick],
         images: [{ id: ids.shoyuImage }],
-        editable: false
+        editable: true
       }
     });
     expect(cleared.body.property_option_ids).toEqual([]);
