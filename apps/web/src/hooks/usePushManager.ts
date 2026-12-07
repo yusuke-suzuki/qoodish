@@ -1,7 +1,14 @@
-import { getMessaging, getToken } from 'firebase/messaging';
 import { useContext, useEffect, useEffectEvent, useState } from 'react';
-import { registerDevice, unregisterDevice } from '../actions/devices.ts';
+import {
+  registerPushRegistration,
+  unregisterPushRegistration
+} from '../actions/pushRegistrations.ts';
 import AuthContext from '../context/AuthContext.ts';
+import {
+  onFcmRegistered,
+  registerFcm,
+  unregisterFcm
+} from '../utils/fcmMessaging.ts';
 
 export function usePushManager(registration: ServiceWorkerRegistration | null) {
   const [subscription, setSubscription] = useState<PushSubscription | null>(
@@ -11,30 +18,43 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
   const { authenticated, isLoading, addSignOutCleanup } =
     useContext(AuthContext);
 
-  const [registrationToken, setRegistrationToken] = useState<string | null>(
-    null
-  );
+  const [fid, setFid] = useState<string | null>(null);
 
   const registerSignOutCleanup = useEffectEvent(addSignOutCleanup);
 
+  const forgetRemovedSubscription = useEffectEvent(
+    (removed: PushSubscription) => {
+      if (subscription === removed) {
+        setSubscription(null);
+        setFid(null);
+      }
+    }
+  );
+
   useEffect(() => {
-    if (!registrationToken) {
+    if (!fid) {
       return;
     }
 
     return registerSignOutCleanup(async () => {
-      const { success, error } = await unregisterDevice(registrationToken);
+      const { success, error } = await unregisterPushRegistration(fid);
 
       if (!success) {
-        console.error('Failed to remove registration token', error);
+        console.error('Failed to remove push registration', error);
       }
     });
-  }, [registrationToken]);
+  }, [fid]);
 
   const subscribe = async () => {
     if (!registration) {
       throw new Error('Service worker is not registered');
     }
+
+    // register() skips FCM when its stored FID is under a week old, even if
+    // the push subscription behind it has been replaced since.
+    await unregisterFcm().catch((error) => {
+      console.warn('Failed to unregister from FCM', error);
+    });
 
     const sub = await registration.pushManager.subscribe({
       userVisibleOnly: true,
@@ -55,18 +75,22 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
       console.warn('Push subscription was already inactive');
     }
 
-    // The server would otherwise keep sending to a token no browser holds.
-    if (registrationToken) {
-      const { success, error } = await unregisterDevice(registrationToken);
+    // The server would otherwise keep sending to an FID no browser holds.
+    if (fid) {
+      const { success, error } = await unregisterPushRegistration(fid);
 
       if (!success) {
-        console.error('Failed to remove registration token', error);
+        console.error('Failed to remove push registration', error);
         return false;
       }
     }
 
+    await unregisterFcm().catch((error) => {
+      console.warn('Failed to unregister from FCM', error);
+    });
+
     setSubscription(null);
-    setRegistrationToken(null);
+    setFid(null);
 
     return true;
   };
@@ -89,10 +113,7 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
           console.warn('Push subscription was already inactive');
         }
 
-        setSubscription((current) =>
-          current === subscriptionToRemove ? null : current
-        );
-        setRegistrationToken(null);
+        forgetRemovedSubscription(subscriptionToRemove);
       })
       .catch((error) => {
         if (!cancelled) {
@@ -106,25 +127,25 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
   }, [authenticated, isLoading, subscription]);
 
   useEffect(() => {
-    // Signing out does not change the token, so without this guard a token
+    // Signing out does not change the FID, so without this guard an FID
     // resolved just before sign-out would still be registered against the
     // session that just ended.
-    if (!registrationToken || !authenticated) {
+    if (!fid || !authenticated) {
       return;
     }
 
-    const persistRegistrationToken = async () => {
-      const { success, error } = await registerDevice(registrationToken);
+    const persistFid = async () => {
+      const { success, error } = await registerPushRegistration(fid);
 
       if (!success) {
-        console.error('Failed to send registration token', error);
+        console.error('Failed to send push registration', error);
       }
     };
 
-    persistRegistrationToken().catch((error) => {
-      console.error('Failed to send registration token', error);
+    persistFid().catch((error) => {
+      console.error('Failed to send push registration', error);
     });
-  }, [registrationToken, authenticated]);
+  }, [fid, authenticated]);
 
   useEffect(() => {
     if (!subscription || !registration || !authenticated) {
@@ -132,35 +153,29 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
     }
 
     let cancelled = false;
-
-    const getRegistrationToken = async () => {
-      const messaging = getMessaging();
-      const token = await getToken(messaging, {
-        serviceWorkerRegistration: registration,
-        vapidKey: process.env.NEXT_PUBLIC_VAPID_KEY
-      });
-
-      if (cancelled) {
-        return;
+    const stopListening = onFcmRegistered((registeredFid) => {
+      if (!cancelled) {
+        setFid(registeredFid);
       }
+    });
 
-      if (!token) {
-        console.log('Unable to get registration token.');
-        setRegistrationToken(null);
-        return;
+    const registerWithFcm = async () => {
+      const registeredFid = await registerFcm(registration);
+
+      if (!cancelled) {
+        setFid(registeredFid);
       }
-
-      setRegistrationToken(token);
     };
 
-    getRegistrationToken().catch((error) => {
+    registerWithFcm().catch((error) => {
       if (!cancelled) {
-        console.error('Failed to get registration token', error);
+        console.error('Failed to register with FCM', error);
       }
     });
 
     return () => {
       cancelled = true;
+      stopListening();
     };
   }, [subscription, registration, authenticated]);
 
@@ -197,7 +212,6 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
   return {
     subscribe: subscribe,
     unsubscribe: unsubscribe,
-    isSubscribed: !!subscription,
-    registrationToken: registrationToken
+    isSubscribed: !!subscription
   };
 }
