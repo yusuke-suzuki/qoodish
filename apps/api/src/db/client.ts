@@ -95,7 +95,8 @@ export function unrevisedRecord(
     id: AnySQLiteColumn;
     currentRevisionId: AnySQLiteColumn;
   },
-  record: { id: number; currentRevisionId: number | null }
+  record: { id: number; currentRevisionId: number | null },
+  condition?: SQL
 ): SQL<number> {
   return scalar(
     db
@@ -104,21 +105,28 @@ export function unrevisedRecord(
       .where(
         and(
           eq(table.id, record.id),
-          sql`${table.currentRevisionId} IS ${record.currentRevisionId}`
+          sql`${table.currentRevisionId} IS ${record.currentRevisionId}`,
+          condition
         )
       )
   );
 }
 
 export async function reviseUntilCurrent<T>(
-  revisionParent: Column,
+  revisionParents: Column | readonly Column[],
   revise: () => Promise<T>
 ): Promise<T> {
+  const parents = Array.isArray(revisionParents)
+    ? revisionParents
+    : [revisionParents];
+
   for (let attempt = 1; attempt <= REVISION_ATTEMPTS; attempt++) {
     try {
       return await revise();
     } catch (error) {
-      if (!constraintViolated(error, 'NOT NULL', revisionParent)) {
+      if (
+        !parents.some((parent) => constraintViolated(error, 'NOT NULL', parent))
+      ) {
         throw error;
       }
     }

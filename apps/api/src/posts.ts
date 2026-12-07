@@ -5,11 +5,21 @@ import {
   eq,
   inArray,
   max,
+  ne,
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
+import { z } from 'zod';
+import { commentBody } from './comments.ts';
 import { FEED_PER_PAGE, type FeedCursor } from './cursor.ts';
-import { type Database, inIds, scalar } from './db/client.ts';
+import {
+  constraintViolated,
+  currentTimestamp,
+  type Database,
+  inIds,
+  scalar,
+  unrevisedRecord
+} from './db/client.ts';
 import {
   images,
   pins,
@@ -17,7 +27,12 @@ import {
   postRevisions,
   posts
 } from './db/schema.ts';
+import { ApiError } from './errors.ts';
+import type { MessageKey } from './i18n/index.ts';
+import { sameIds, unownedImageErrors } from './images.ts';
 import { feedPage, first } from './routing.ts';
+import { imageIds } from './validation.ts';
+import { postablePinBy } from './visibility.ts';
 
 export type PostContent = {
   body: string;
@@ -25,6 +40,31 @@ export type PostContent = {
 };
 
 export type PostRow = typeof posts.$inferSelect;
+
+export const POST_IMAGE_LIMIT = 4;
+
+const postImageIds = imageIds({
+  max: POST_IMAGE_LIMIT,
+  error: 'pin_images_exceed'
+});
+
+function withImageIds<Input extends { image_ids?: number[] }>({
+  image_ids,
+  ...input
+}: Input) {
+  return { ...input, imageIds: image_ids };
+}
+
+export const newPostInput = z
+  .object({ body: commentBody, image_ids: postImageIds.optional() })
+  .transform(withImageIds);
+
+export const postInput = z
+  .object({
+    body: commentBody.optional(),
+    image_ids: postImageIds.optional()
+  })
+  .transform(withImageIds);
 
 function newestPostOf(
   db: Database,
@@ -44,14 +84,6 @@ function byPinAuthor() {
     eq(pins.userId, posts.userId),
     eq(posts.status, 'published')
   );
-}
-
-export function pinAuthorPostIds(db: Database, pinIds: SQLWrapper) {
-  return db
-    .select({ id: posts.id })
-    .from(posts)
-    .innerJoin(pins, byPinAuthor())
-    .where(inArray(pins.id, pinIds));
 }
 
 export function pinAuthorPostsQuery(db: Database, pinIds: readonly number[]) {
@@ -195,22 +227,30 @@ export function newPostStatements(
     authorId,
     body,
     imageIds,
-    now
+    now,
+    pinCondition
   }: {
     pinId: number | SQL;
     authorId: number;
     body: string;
     imageIds: readonly number[];
     now: string;
+    pinCondition?: SQL;
   }
 ) {
   const content: PostContent = { body, status: 'published' };
   const postId = newestPostOf(db, { pinId, authorId });
+  const postablePinId = scalar(
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .where(and(eq(pins.id, pinId), postablePinBy(authorId), pinCondition))
+  );
 
   return [
     db.insert(posts).values({
       ...content,
-      pinId,
+      pinId: postablePinId,
       userId: authorId,
       createdAt: now,
       updatedAt: now
@@ -260,11 +300,7 @@ export function postRevisionStatements(
   ] as const;
 }
 
-export function postsOfPinsDeletion(db: Database, pinIds: SQLWrapper) {
-  const postIds = db
-    .select({ id: posts.id })
-    .from(posts)
-    .where(inArray(posts.pinId, pinIds));
+export function postsDeletion(db: Database, postIds: SQLWrapper) {
   const revisionIds = db
     .select({ id: postRevisions.id })
     .from(postRevisions)
@@ -275,7 +311,7 @@ export function postsOfPinsDeletion(db: Database, pinIds: SQLWrapper) {
       .delete(postRevisionImages)
       .where(inArray(postRevisionImages.postRevisionId, revisionIds)),
     db.delete(postRevisions).where(inArray(postRevisions.postId, postIds)),
-    db.delete(posts).where(inArray(posts.pinId, pinIds))
+    db.delete(posts).where(inArray(posts.id, postIds))
   ] as const;
 }
 
@@ -312,4 +348,127 @@ export function postedPinsPage(
     )
     .orderBy(desc(posts.createdAt), desc(posts.id))
     .limit(FEED_PER_PAGE);
+}
+
+export async function createPost(
+  db: Database,
+  {
+    pinId,
+    authorId,
+    body,
+    imageIds
+  }: {
+    pinId: number;
+    authorId: number;
+    body: string;
+    imageIds: readonly number[];
+  }
+): Promise<void> {
+  const [existing, imageErrors] = await Promise.all([
+    publishedPostOf(db, { pinId, authorId }),
+    unownedImageErrors(db, imageIds, authorId)
+  ]);
+  const errors: MessageKey[] = [
+    ...(existing ? (['duplicate_post'] as const) : []),
+    ...imageErrors
+  ];
+
+  if (errors.length > 0) {
+    throw ApiError.invalid(errors);
+  }
+
+  try {
+    await db.batch(
+      newPostStatements(db, {
+        pinId,
+        authorId,
+        body,
+        imageIds,
+        now: currentTimestamp(),
+        pinCondition: ne(pins.userId, authorId)
+      })
+    );
+  } catch (error) {
+    if (constraintViolated(error, 'UNIQUE', posts.pinId, posts.userId)) {
+      throw ApiError.invalid(['duplicate_post']);
+    }
+
+    throw error;
+  }
+}
+
+function currentPostContent(post: PostRow): PostContent {
+  return {
+    body: post.body,
+    status: post.status === 'deleted' ? 'deleted' : 'published'
+  };
+}
+
+export async function postRevisionWrites(
+  db: Database,
+  post: PostRow,
+  {
+    editorId,
+    body,
+    submittedImageIds,
+    condition
+  }: {
+    editorId: number;
+    body: string | undefined;
+    submittedImageIds: readonly number[] | undefined;
+    condition: SQL;
+  }
+) {
+  const carried = await currentPostImageIds(db, post);
+  const imageIds = submittedImageIds ?? carried;
+  const current = currentPostContent(post);
+  const content: PostContent = { ...current, body: body ?? current.body };
+
+  if (content.body === current.body && sameIds(imageIds, carried)) {
+    return [];
+  }
+
+  const imageErrors = await unownedImageErrors(
+    db,
+    submittedImageIds ?? [],
+    editorId
+  );
+
+  if (imageErrors.length > 0) {
+    throw ApiError.invalid(imageErrors);
+  }
+
+  return postRevisionStatements(db, {
+    postId: post.id,
+    revisionParent: unrevisedRecord(db, posts, post, condition),
+    editorId,
+    content,
+    imageIds,
+    now: currentTimestamp()
+  });
+}
+
+export async function postDiscardStatements(
+  db: Database,
+  post: PostRow,
+  { editorId, condition }: { editorId: number; condition: SQL }
+) {
+  return postRevisionStatements(db, {
+    postId: post.id,
+    revisionParent: unrevisedRecord(db, posts, post, condition),
+    editorId,
+    content: { ...currentPostContent(post), status: 'deleted' },
+    imageIds: await currentPostImageIds(db, post),
+    now: currentTimestamp()
+  });
+}
+
+export async function publishedPostsCount(
+  db: Database,
+  pinId: number
+): Promise<number> {
+  return db.$count(
+    posts,
+    and(eq(posts.pinId, pinId), eq(posts.status, 'published'))
+  );
 }

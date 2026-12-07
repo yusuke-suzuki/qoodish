@@ -1,0 +1,240 @@
+import { env } from 'cloudflare:test';
+import { eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { currentTimestamp, database } from './db/client.ts';
+import { pinPropertyOptions, pins } from './db/schema.ts';
+import {
+  createPin,
+  handOverPinsOf,
+  ownPostOnPin,
+  postOnPin,
+  revisePin,
+  revisePostOnPin
+} from './pins.ts';
+import { createPost, publishedPostOf } from './posts.ts';
+import { first } from './routing.ts';
+import { pinPostOf, pinRevisionsOf } from './test/records.ts';
+import { ids, seedWorld } from './test/world.ts';
+
+const db = () => database(env.DB);
+const readShoyu = async () =>
+  first(await db().select().from(pins).where(eq(pins.id, ids.shoyu)));
+
+beforeAll(async () => {
+  await seedWorld(env.DB);
+});
+
+describe('revisePin', () => {
+  it('answers 404 when the post to edit is no longer the author post', async () => {
+    const before = await readShoyu();
+
+    await expect(
+      revisePin(db(), readShoyu, {
+        editorId: ids.alice,
+        changes: {
+          comment: 'Replaced',
+          imageIds: undefined,
+          propertyOptionIds: undefined
+        },
+        authorPostId: (await pinPostOf(ids.shoyu)) + 1000
+      })
+    ).rejects.toMatchObject({ status: 404 });
+    expect((await readShoyu()).comment).toBe(before.comment);
+  });
+});
+
+describe('handOverPinsOf', () => {
+  it('mirrors the heir post images even when its text matches the pin', async () => {
+    const now = currentTimestamp();
+    const { id: pinId } = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.ramen,
+        userId: ids.carol,
+        name: 'Carol pin',
+        comment: 'Same text',
+        latitude: 35,
+        longitude: 139,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning({ id: pins.id })
+      .get();
+
+    await createPost(db(), {
+      pinId,
+      authorId: ids.alice,
+      body: 'Same text',
+      imageIds: [ids.aliceImage]
+    });
+    await handOverPinsOf(db(), ids.carol);
+
+    const pin = first(await db().select().from(pins).where(eq(pins.id, pinId)));
+    const revisions = await pinRevisionsOf(pinId);
+
+    expect(pin).toMatchObject({ userId: ids.alice, comment: 'Same text' });
+    expect(revisions.at(-1)).toMatchObject({
+      id: pin.currentRevisionId,
+      imageIds: [ids.aliceImage]
+    });
+  });
+});
+
+async function pinOnRamen(userId: number) {
+  const now = currentTimestamp();
+
+  return db()
+    .insert(pins)
+    .values({
+      mapId: ids.ramen,
+      userId,
+      name: 'Pin on Ramen',
+      comment: '',
+      latitude: 35,
+      longitude: 139,
+      createdAt: now,
+      updatedAt: now
+    })
+    .returning()
+    .get();
+}
+
+function readOwnedByCarolFirst(pinId: number) {
+  let reads = 0;
+
+  return async () => {
+    const pin = first(await db().select().from(pins).where(eq(pins.id, pinId)));
+
+    reads += 1;
+
+    return reads === 1 ? { ...pin, userId: ids.carol } : pin;
+  };
+}
+
+describe('postOnPin', () => {
+  it('mirrors the post on the pin when its author took the pin over after the read', async () => {
+    const { id: pinId } = await pinOnRamen(ids.alice);
+
+    await postOnPin(db(), readOwnedByCarolFirst(pinId), {
+      authorId: ids.alice,
+      body: 'Now mine',
+      imageIds: []
+    });
+
+    const pin = first(await db().select().from(pins).where(eq(pins.id, pinId)));
+
+    expect(pin.comment).toBe('Now mine');
+    expect(
+      await publishedPostOf(db(), { pinId, authorId: ids.alice })
+    ).toMatchObject({ body: 'Now mine' });
+  });
+});
+
+describe('postOnPin by the pin owner', () => {
+  it('answers 404 without writing when the owner can no longer post on the pin', async () => {
+    const { id: pinId } = await pinOnRamen(ids.bob);
+    const revisionsBefore = await pinRevisionsOf(pinId);
+
+    await expect(
+      postOnPin(
+        db(),
+        async () =>
+          first(await db().select().from(pins).where(eq(pins.id, pinId))),
+        { authorId: ids.bob, body: 'Not an editor any more', imageIds: [] }
+      )
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await publishedPostOf(db(), { pinId, authorId: ids.bob })).toBe(
+      undefined
+    );
+    expect(
+      first(await db().select().from(pins).where(eq(pins.id, pinId)))
+    ).toMatchObject({ comment: '', currentRevisionId: null });
+    expect(await pinRevisionsOf(pinId)).toEqual(revisionsBefore);
+  });
+});
+
+describe('revisePostOnPin', () => {
+  it('mirrors the edit on the pin when its author took the pin over after the read', async () => {
+    const created = await pinOnRamen(ids.alice);
+    const readPin = readOwnedByCarolFirst(created.id);
+
+    await postOnPin(
+      db(),
+      async () =>
+        first(await db().select().from(pins).where(eq(pins.id, created.id))),
+      { authorId: ids.alice, body: 'Before', imageIds: [] }
+    );
+    await revisePostOnPin(
+      db(),
+      async () => ({
+        pin: await readPin(),
+        post: (await ownPostOnPin(db(), ids.alice, { pinId: created.id })).post
+      }),
+      { editorId: ids.alice, body: 'After', imageIds: undefined }
+    );
+
+    const pin = first(
+      await db().select().from(pins).where(eq(pins.id, created.id))
+    );
+
+    expect(pin.comment).toBe('After');
+    expect(
+      await publishedPostOf(db(), { pinId: created.id, authorId: ids.alice })
+    ).toMatchObject({ body: 'After' });
+  });
+});
+
+describe('revisePostOnPin by the pin owner', () => {
+  it('keeps the pin property options when it carries twenty of them', async () => {
+    const now = currentTimestamp();
+    const optionIds: number[] = [];
+
+    for (const offset of [0, 10]) {
+      const options = await db()
+        .insert(pinPropertyOptions)
+        .values(
+          Array.from({ length: 10 }, (_, index) => ({
+            pinPropertyId: ids.taste,
+            name: `Option ${offset + index}`,
+            position: offset + index + 2,
+            createdAt: now,
+            updatedAt: now
+          }))
+        )
+        .returning({ id: pinPropertyOptions.id });
+
+      optionIds.push(...options.map(({ id }) => id));
+    }
+    const created = await createPin(db(), {
+      mapId: ids.ramen,
+      userId: ids.alice,
+      changes: {
+        name: 'Many options',
+        comment: 'Before',
+        latitude: 35,
+        longitude: 139,
+        imageIds: undefined,
+        propertyOptionIds: optionIds
+      }
+    });
+    const readPin = async () =>
+      first(await db().select().from(pins).where(eq(pins.id, created.id)));
+
+    await revisePostOnPin(
+      db(),
+      async () => ({
+        pin: await readPin(),
+        post: (await ownPostOnPin(db(), ids.alice, { pinId: created.id })).post
+      }),
+      { editorId: ids.alice, body: 'After', imageIds: undefined }
+    );
+
+    const pin = await readPin();
+
+    expect(pin.comment).toBe('After');
+    expect((await pinRevisionsOf(created.id)).at(-1)).toMatchObject({
+      id: pin.currentRevisionId,
+      propertyOptionIds: optionIds
+    });
+  });
+});
