@@ -58,7 +58,7 @@ export default function PinMenuButton({
 
   const isAuthor = currentProfile?.id === pin?.author.id;
 
-  const pinPath = `/pins/${pin?.id}`;
+  const pinPath = `/maps/${pin?.map.id}/pins/${pin?.id}`;
 
   const handleReportClick = () => {
     setAnchorEl(null);

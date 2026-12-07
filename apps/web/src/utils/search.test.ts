@@ -126,7 +126,7 @@ describe('toSearchResults', () => {
         name: 'Shoyu',
         detail: 'Ramen',
         avatar: 'pin.png',
-        href: '/ja/pins/2'
+        href: '/ja/maps/1/pins/2'
       },
       {
         type: 'user',

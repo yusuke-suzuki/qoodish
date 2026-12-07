@@ -1,12 +1,30 @@
-import type { CursorPage, PostItem, PostWithPin } from '../../types/index.ts';
+import type {
+  CursorPage,
+  GuestPostWithPin,
+  PostItem,
+  PostWithPin
+} from '../../types/index.ts';
 import { apiFetch, apiFetchPage, assertApiAvailable } from './api.ts';
-import { CONTENT_TAG, mapTag, pinTag } from './cacheTags.ts';
+import { CONTENT_TAG, mapTag, PINS_TAG, pinTag } from './cacheTags.ts';
 import { cachePublic } from './publicCache.ts';
 
 export function getTimelinePosts(
   cursor?: string
 ): Promise<CursorPage<PostWithPin>> {
   return apiFetchPage<PostWithPin>('/posts', { cursor });
+}
+
+export async function getPostFeed(
+  lang: string,
+  cursor?: string
+): Promise<CursorPage<GuestPostWithPin>> {
+  'use cache';
+  await cachePublic(cursor ? 300 : 900, [PINS_TAG]);
+  return apiFetchPage<GuestPostWithPin>('/posts', {
+    lang,
+    guest: true,
+    cursor
+  });
 }
 
 async function fetchPost(
