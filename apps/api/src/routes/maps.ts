@@ -63,7 +63,7 @@ import {
   createPin,
   newPinInput,
   pinPropertyOptionsInput,
-  revisePin,
+  reviseSharedPin,
   viewerPins
 } from '../pins.ts';
 import { first } from '../routing.ts';
@@ -71,6 +71,7 @@ import { findUser } from '../users.ts';
 import { id, jsonBody, optionalId, pathParams } from '../validation.ts';
 import {
   editableMap,
+  postablePinBy,
   referenceableChapter,
   referenceableMap,
   referenceablePin,
@@ -399,10 +400,11 @@ app.put(
     const pinOnEditableMap = and(
       referenceablePin(viewer),
       eq(pins.id, params.id),
-      eq(pins.mapId, editableMapId(db, viewer, params.mapId))
+      eq(pins.mapId, editableMapId(db, viewer, params.mapId)),
+      postablePinBy(viewer.id)
     );
 
-    await revisePin(
+    await reviseSharedPin(
       db,
       async () => first(await db.select().from(pins).where(pinOnEditableMap)),
       { editorId: viewer.id, changes: c.req.valid('json') }
