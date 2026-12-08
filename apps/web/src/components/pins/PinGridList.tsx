@@ -1,46 +1,32 @@
 'use client';
 
-import { Grid, Skeleton } from '@mui/material';
 import type { Pin } from '../../../types/index.ts';
-import PinCard from './PinCard.tsx';
+import useLocalePath from '../../hooks/useLocalePath.ts';
+import PlaceTile from '../common/PlaceTile.tsx';
+import TileGrid from '../common/TileGrid.tsx';
 
 type Props = {
   pins: Pin[];
   loading?: boolean;
 };
 
-const loadingTileKeys = [
-  'loading-1',
-  'loading-2',
-  'loading-3',
-  'loading-4',
-  'loading-5',
-  'loading-6'
-];
-
-const SIZE = { xs: 6, sm: 4, md: 3 };
-
 function PinGridList({ pins, loading }: Props) {
-  return (
-    <Grid container spacing={2} aria-busy={loading}>
-      {pins.map((pin) => (
-        <Grid key={pin.id} size={SIZE}>
-          <PinCard pin={pin} />
-        </Grid>
-      ))}
+  const localePath = useLocalePath();
 
-      {loading &&
-        loadingTileKeys.map((key) => (
-          <Grid key={key} size={SIZE}>
-            {/* Skeleton keeps a 1.2em height unless it is cleared, which
-                would override the aspect ratio. */}
-            <Skeleton
-              variant="rounded"
-              sx={{ height: 'auto', aspectRatio: '1 / 1' }}
-            />
-          </Grid>
-        ))}
-    </Grid>
+  return (
+    <TileGrid
+      items={pins}
+      itemKey={(pin) => pin.id}
+      loading={loading}
+      renderItem={(pin) => (
+        <PlaceTile
+          href={localePath(`/maps/${pin.map.id}/pins/${pin.id}`)}
+          images={pin.images}
+          name={pin.name}
+          mapName={pin.map.name}
+        />
+      )}
+    />
   );
 }
 

@@ -7,7 +7,7 @@ const ORIGINAL_WIDTH = 2048;
 export const CARD_GRID_SIZES =
   '(min-width: 1200px) 376px, (min-width: 600px) 50vw, 100vw';
 
-export const PIN_GRID_SIZES =
+export const TILE_GRID_SIZES =
   '(min-width: 1200px) 276px, (min-width: 900px) 25vw, (min-width: 600px) 33vw, 50vw';
 
 export type ResponsiveImageProps = {

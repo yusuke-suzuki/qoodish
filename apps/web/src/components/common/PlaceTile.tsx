@@ -2,28 +2,28 @@
 
 import { PhotoLibrary, Place } from '@mui/icons-material';
 import { Box, ButtonBase, Typography } from '@mui/material';
-import type { Pin } from '../../../types/index.ts';
-import useLocalePath from '../../hooks/useLocalePath.ts';
+import type { ImageVariants } from '../../../types/index.ts';
 import {
-  PIN_GRID_SIZES,
-  responsiveImage
+  responsiveImage,
+  TILE_GRID_SIZES
 } from '../../utils/responsiveImage.ts';
-import Link from '../common/Link.tsx';
-import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
+import Link from './Link.tsx';
+import MediaPlaceholder from './MediaPlaceholder.tsx';
 
 type Props = {
-  pin: Pin;
+  href: string;
+  images: ImageVariants[];
+  name: string;
+  mapName: string;
 };
 
-export default function PinCard({ pin }: Props) {
-  const localePath = useLocalePath();
-
-  const [image] = pin.images;
+export default function PlaceTile({ href, images, name, mapName }: Props) {
+  const [image] = images;
 
   return (
     <ButtonBase
       component={Link}
-      href={localePath(`/maps/${pin.map.id}/pins/${pin.id}`)}
+      href={href}
       sx={{
         display: 'block',
         width: '100%',
@@ -35,7 +35,7 @@ export default function PinCard({ pin }: Props) {
         {image ? (
           <Box
             component="img"
-            {...responsiveImage(image, PIN_GRID_SIZES)}
+            {...responsiveImage(image, TILE_GRID_SIZES)}
             alt=""
             loading="lazy"
             sx={{
@@ -53,7 +53,7 @@ export default function PinCard({ pin }: Props) {
           />
         )}
 
-        {pin.images.length > 1 && (
+        {images.length > 1 && (
           <PhotoLibrary
             htmlColor="white"
             fontSize="small"
@@ -63,7 +63,7 @@ export default function PinCard({ pin }: Props) {
       </Box>
 
       <Typography variant="subtitle2" component="h3" noWrap sx={{ mt: 1 }}>
-        {pin.name}
+        {name}
       </Typography>
 
       <Typography
@@ -72,7 +72,7 @@ export default function PinCard({ pin }: Props) {
         noWrap
         sx={{ display: 'block' }}
       >
-        {pin.map.name}
+        {mapName}
       </Typography>
     </ButtonBase>
   );
