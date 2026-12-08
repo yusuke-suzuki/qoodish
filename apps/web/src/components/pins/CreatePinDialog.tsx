@@ -1,4 +1,4 @@
-import { Box } from '@mui/material';
+import { Box, Divider } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useState, useTransition } from 'react';
 import type { AppMap, PinProperty } from '../../../types/index.ts';
@@ -9,8 +9,7 @@ import { offeredOptionIds } from '../../utils/pinPropertyOptions.ts';
 import { uploadFailureMessage } from '../../utils/uploadImage.ts';
 import AddPhotoButton from '../common/AddPhotoButton.tsx';
 import AppDialog from '../common/AppDialog.tsx';
-import DescriptionField from '../common/DescriptionField.tsx';
-import PhotoPreviewList from '../common/PhotoPreviewList.tsx';
+import NoteComposer from '../common/NoteComposer.tsx';
 import PositionForm from '../maps/PositionForm.tsx';
 import PinNameForm from './PinNameForm.tsx';
 import PinPropertyOptionsField from './PinPropertyOptionsField.tsx';
@@ -144,8 +143,6 @@ export default function CreatePinDialog({
 
       <PinNameForm defaultValue={defaultName} onChange={setName} />
 
-      <DescriptionField onChange={setComment} />
-
       <PinPropertyOptionsField
         map={map}
         pinProperties={pinProperties}
@@ -154,7 +151,16 @@ export default function CreatePinDialog({
         onChange={setOptionIds}
       />
 
-      <PhotoPreviewList items={items} onDelete={removeAt} />
+      <Divider sx={{ my: 2 }} />
+
+      <NoteComposer
+        mapName={map?.name ?? ''}
+        placeName={name}
+        value={comment}
+        onChange={setComment}
+        photos={items}
+        onPhotoDelete={removeAt}
+      />
     </AppDialog>
   );
 }
