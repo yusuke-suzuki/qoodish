@@ -4,7 +4,6 @@ import {
   CardContent,
   Divider,
   Skeleton,
-  Stack,
   SwipeableDrawer,
   type Theme,
   Typography
@@ -16,6 +15,7 @@ import type {
   Pin,
   Profile
 } from '../../../types/index.ts';
+import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import BookmarkButton from './BookmarkButton.tsx';
 import Coauthors from './Coauthors.tsx';
@@ -160,7 +160,7 @@ function MobileMapDrawer({
           )}
         </CardContent>
         <CardActions sx={{ p: 2 }}>
-          <Stack direction="row" spacing={2}>
+          <ActionButtonGroup>
             {map?.editable ? null : map?.bookmarking ? (
               <RemoveBookmarkButton
                 map={map}
@@ -173,7 +173,7 @@ function MobileMapDrawer({
             {map && (
               <ShareButton title={map.name} path={`/maps/${map.id}`} labeled />
             )}
-          </Stack>
+          </ActionButtonGroup>
         </CardActions>
         <Divider />
         <CardContent>

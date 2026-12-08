@@ -7,7 +7,6 @@ import {
   CardMedia,
   Divider,
   Skeleton,
-  Stack,
   Typography
 } from '@mui/material';
 import type {
@@ -19,6 +18,7 @@ import type {
 } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
+import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import BookmarkButton from './BookmarkButton.tsx';
@@ -149,7 +149,7 @@ export default function MapSummaryCard({
         )}
       </CardContent>
       <CardActions sx={{ p: 2 }}>
-        <Stack direction="row" spacing={2}>
+        <ActionButtonGroup>
           {map?.editable ? null : map?.bookmarking ? (
             <RemoveBookmarkButton
               map={map}
@@ -162,7 +162,7 @@ export default function MapSummaryCard({
           {map && (
             <ShareButton title={map.name} path={`/maps/${map.id}`} labeled />
           )}
-        </Stack>
+        </ActionButtonGroup>
       </CardActions>
       <Divider />
       <CardContent>
