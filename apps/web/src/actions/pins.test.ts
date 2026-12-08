@@ -77,15 +77,22 @@ describe('createPin', () => {
 });
 
 describe('updatePin', () => {
-  it('updates the pin and refreshes its map and author', async () => {
+  const placeParams = {
+    name: 'Kissa',
+    latitude: 35.68,
+    longitude: 139.76,
+    property_option_ids: [5]
+  };
+
+  it('updates the place and refreshes its map and author', async () => {
     const { updatePin } = await actions();
     respondWith(pin);
 
-    const result = await updatePin(3, params);
+    const result = await updatePin(3, placeParams);
 
     assert.deepEqual(result, { success: true, data: pin });
     assert.deepEqual(apiRequests(), [
-      { path: '/me/pins/3', method: 'PUT', body: params }
+      { path: '/pins/3', method: 'PATCH', body: placeParams }
     ]);
     assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
     assert.deepEqual(recordedEvents(), []);
@@ -95,7 +102,7 @@ describe('updatePin', () => {
     const { updatePin } = await actions();
     failWith();
 
-    assert.deepEqual(await updatePin(3, params), {
+    assert.deepEqual(await updatePin(3, placeParams), {
       success: false,
       error: 'Forbidden'
     });

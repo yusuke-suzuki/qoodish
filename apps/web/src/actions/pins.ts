@@ -23,7 +23,7 @@ type CreatePinParams = {
   property_option_ids: number[];
 };
 
-type UpdatePinParams = CreatePinParams;
+type UpdatePinParams = Omit<CreatePinParams, 'comment' | 'image_ids'>;
 
 type ActionResult<T = null> = {
   success: boolean;
@@ -54,8 +54,8 @@ export async function updatePin(
   pinId: number,
   params: UpdatePinParams
 ): Promise<ActionResult<Pin>> {
-  const { data, error } = await apiFetch<Pin>(`/me/pins/${pinId}`, {
-    method: 'PUT',
+  const { data, error } = await apiFetch<Pin>(`/pins/${pinId}`, {
+    method: 'PATCH',
     body: JSON.stringify(params)
   });
 
