@@ -39,6 +39,80 @@ describe('panToFit', () => {
       { x: 0, y: 84 }
     );
   });
+
+  const searchBox = { top: 0, right: 400, bottom: 90, left: 0 };
+
+  it('keeps a popup below a control at the top it would sit under', () => {
+    assert.deepEqual(
+      panToFit({ top: 16, right: 500, bottom: 316, left: 200 }, view, 16, [
+        searchBox
+      ]),
+      { x: 0, y: -90 }
+    );
+  });
+
+  it('keeps a popup above a control at the bottom it would sit over', () => {
+    assert.deepEqual(
+      panToFit({ top: 240, right: 500, bottom: 540, left: 200 }, view, 16, [
+        { top: 520, right: 800, bottom: 600, left: 400 }
+      ]),
+      { x: 0, y: 36 }
+    );
+  });
+
+  it('ignores a control beside the popup', () => {
+    assert.deepEqual(
+      panToFit({ top: 16, right: 760, bottom: 316, left: 460 }, view, 16, [
+        searchBox
+      ]),
+      { x: 0, y: 0 }
+    );
+  });
+
+  it('checks the control against where the popup is panned to', () => {
+    assert.deepEqual(
+      panToFit({ top: 16, right: 1000, bottom: 316, left: 700 }, view, 16, [
+        { top: 0, right: 600, bottom: 90, left: 400 }
+      ]),
+      { x: 216, y: -90 }
+    );
+  });
+
+  it('reads a view whose sides are getters, as a DOMRect has', () => {
+    class Rect {
+      get top() {
+        return 0;
+      }
+      get right() {
+        return 800;
+      }
+      get bottom() {
+        return 600;
+      }
+      get left() {
+        return 0;
+      }
+    }
+
+    assert.deepEqual(
+      panToFit(
+        { top: 16, right: 500, bottom: 316, left: 200 },
+        new Rect(),
+        16,
+        [searchBox]
+      ),
+      { x: 0, y: -90 }
+    );
+  });
+
+  it('ignores a control that is not laid out', () => {
+    assert.deepEqual(
+      panToFit({ top: 16, right: 500, bottom: 316, left: 200 }, view, 16, [
+        { top: 0, right: 0, bottom: 0, left: 0 }
+      ]),
+      { x: 0, y: 0 }
+    );
+  });
 });
 
 const boxOf = (box: {
