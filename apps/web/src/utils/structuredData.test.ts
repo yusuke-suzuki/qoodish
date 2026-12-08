@@ -47,6 +47,7 @@ const pin = {
   longitude: 135.72,
   map: appMap,
   editable: false,
+  deletable: false,
   liked: false,
   likes_count: 3,
   posts: [],

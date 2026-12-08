@@ -18,6 +18,7 @@ import {
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
 import {
+  discardPin,
   editablePinOf,
   ownPostOnPin,
   postOnPin,
@@ -132,6 +133,12 @@ app.patch(
     return c.json<Pin>(first(await viewerPins(db, viewer, [revised])));
   }
 );
+
+app.delete('/:id', pathParams(z.object({ id })), async (c) => {
+  await discardPin(c.get('db'), c.get('viewer'), c.req.valid('param').id);
+
+  return c.body(null, 204);
+});
 
 app.get('/:pinId/likes', pinParams, async (c) => {
   await referenceablePinOf(
