@@ -20,6 +20,7 @@ import NoteMenuButton from '../notes/NoteMenuButton.tsx';
 import CommentForm from './CommentForm.tsx';
 import CommentList from './CommentList.tsx';
 import ContentCardHeader from './ContentCardHeader.tsx';
+import ExpandableText from './ExpandableText.tsx';
 import Link from './Link.tsx';
 import NoteDialogs, { type NoteDialog } from './NoteDialogs.tsx';
 import PhotoGrid from './PhotoGrid.tsx';
@@ -93,9 +94,9 @@ export default function NoteCard({
           </MuiLink>
         </Typography>
 
-        <Typography component="p" gutterBottom sx={{ whiteSpace: 'pre-wrap' }}>
+        <ExpandableText lines={detail ? undefined : 6} sx={{ mb: 1 }}>
           {note.body}
-        </Typography>
+        </ExpandableText>
 
         {note.images.length > 0 && (
           <PhotoGrid images={note.images} title={pin.name} />

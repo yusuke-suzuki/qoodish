@@ -7,8 +7,7 @@ import {
   CardHeader,
   IconButton,
   Link as MuiLink,
-  Stack,
-  Typography
+  Stack
 } from '@mui/material';
 import { useState } from 'react';
 import type { NoteItem } from '../../../types/index.ts';
@@ -18,6 +17,7 @@ import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';
+import ExpandableText from '../common/ExpandableText.tsx';
 import Link from '../common/Link.tsx';
 import NoteDialogs, { type NoteDialog } from '../common/NoteDialogs.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -75,9 +75,9 @@ export default function PinNoteItem({ note, onChanged }: Props) {
       />
 
       <CardContent sx={{ pt: 0 }}>
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+        <ExpandableText variant="body2" lines={4}>
           {note.body}
-        </Typography>
+        </ExpandableText>
 
         {note.images.length > 0 && (
           <Stack direction="row" spacing={1} sx={{ mt: 1, overflowX: 'auto' }}>
