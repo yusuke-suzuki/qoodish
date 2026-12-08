@@ -7,7 +7,6 @@ import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import CreatePostButton from '../pins/CreatePostButton.tsx';
-import DeletePinDialog from '../pins/DeletePinDialog.tsx';
 import EditPinDialog from '../pins/EditPinDialog.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
 import PinPosts from '../pins/PinPosts.tsx';
@@ -44,7 +43,6 @@ function PinPopup({
   onDeleted
 }: Props) {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
   const pin = currentPin;
@@ -86,7 +84,6 @@ function PinPopup({
                         currentProfile={profile}
                         onReportClick={() => setReportDialogOpen(true)}
                         onEditClick={() => setEditDialogOpen(true)}
-                        onDeleteClick={() => setDeleteDialogOpen(true)}
                         hideDetail
                       />
                     )}
@@ -122,7 +119,12 @@ function PinPopup({
                     </ActionButtonGroup>
                   </CardContent>
                   <Divider />
-                  <PinPosts key={pin.id} pin={pin} onChanged={onSaved} />
+                  <PinPosts
+                    key={pin.id}
+                    pin={pin}
+                    onChanged={onSaved}
+                    onPinDeleted={onDeleted}
+                  />
                 </>
               )}
             </Box>
@@ -137,13 +139,6 @@ function PinPopup({
         map={map}
         pinProperties={pinProperties}
         onSaved={onSaved}
-      />
-
-      <DeletePinDialog
-        open={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        pin={pin}
-        onDeleted={onDeleted}
       />
 
       <ReportDialog

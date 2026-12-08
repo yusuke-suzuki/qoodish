@@ -7,9 +7,10 @@ import PinPostItem from './PinPostItem.tsx';
 type Props = {
   pin: Pin;
   onChanged: () => void;
+  onPinDeleted: () => void;
 };
 
-export default function PinPosts({ pin, onChanged }: Props) {
+export default function PinPosts({ pin, onChanged, onPinDeleted }: Props) {
   const dictionary = useDictionary();
   const headingId = useId();
 
@@ -38,6 +39,7 @@ export default function PinPosts({ pin, onChanged }: Props) {
             key={post.id}
             post={{ ...post, pin: pinRef }}
             onChanged={onChanged}
+            onDeleted={pin.posts.length === 1 ? onPinDeleted : onChanged}
           />
         ))}
       </Stack>

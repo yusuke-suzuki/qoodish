@@ -139,36 +139,3 @@ describe('updatePinPropertyOptions', () => {
     assert.deepEqual(revalidatedTags(), []);
   });
 });
-
-describe('deletePin', () => {
-  it('deletes the pin and refreshes its map and author', async () => {
-    const { deletePin } = await actions();
-
-    const result = await deletePin(3, 2, 9);
-
-    assert.deepEqual(result, { success: true });
-    assert.deepEqual(apiRequests(), [
-      { path: '/me/pins/3', method: 'DELETE', body: undefined }
-    ]);
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
-  });
-
-  it('refreshes only the pin lists when map and author are unknown', async () => {
-    const { deletePin } = await actions();
-
-    await deletePin(3);
-
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins']);
-  });
-
-  it('reports the API error without refreshing', async () => {
-    const { deletePin } = await actions();
-    failWith();
-
-    assert.deepEqual(await deletePin(3, 2, 9), {
-      success: false,
-      error: 'Forbidden'
-    });
-    assert.deepEqual(revalidatedTags(), []);
-  });
-});

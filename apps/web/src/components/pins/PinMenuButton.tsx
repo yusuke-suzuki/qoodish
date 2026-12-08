@@ -1,6 +1,5 @@
 import {
   ArrowForward,
-  Delete,
   Edit,
   MoreVert,
   ReportProblem
@@ -28,7 +27,6 @@ type Props = {
   pin: Pin | null;
   currentProfile?: Profile | null;
   onEditClick?: (pin: Pin) => void;
-  onDeleteClick?: (pin: Pin) => void;
   onReportClick: (pin: Pin) => void;
   onMuted?: (authorId: number) => void;
   onBlocked?: (authorId: number) => void;
@@ -39,7 +37,6 @@ export default function PinMenuButton({
   pin,
   currentProfile,
   onEditClick,
-  onDeleteClick,
   onReportClick,
   onMuted,
   onBlocked,
@@ -73,14 +70,6 @@ export default function PinMenuButton({
 
     if (pin) {
       onEditClick?.(pin);
-    }
-  };
-
-  const handleDeleteClick = () => {
-    setAnchorEl(null);
-
-    if (pin) {
-      onDeleteClick?.(pin);
     }
   };
 
@@ -184,28 +173,13 @@ export default function PinMenuButton({
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
-        {(isAuthor || pin?.editable) && <Divider />}
+        {onEditClick && pin?.editable && <Divider />}
         {onEditClick && pin?.editable && (
           <MenuItem onClick={handleEditClick}>
             <ListItemIcon>
               <Edit fontSize="small" />
             </ListItemIcon>
             <ListItemText primary={dictionary.edit} />
-          </MenuItem>
-        )}
-        {onDeleteClick && isAuthor && (
-          <MenuItem onClick={handleDeleteClick}>
-            <ListItemIcon>
-              <Delete color="error" fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={dictionary.delete}
-              slotProps={{
-                primary: {
-                  color: 'error'
-                }
-              }}
-            />
           </MenuItem>
         )}
       </Menu>

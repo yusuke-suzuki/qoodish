@@ -10,7 +10,6 @@ import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import CreatePostButton from '../pins/CreatePostButton.tsx';
-import DeletePinDialog from '../pins/DeletePinDialog.tsx';
 import EditPinDialog from '../pins/EditPinDialog.tsx';
 import PinMenuButton from '../pins/PinMenuButton.tsx';
 import PinPosts from '../pins/PinPosts.tsx';
@@ -48,7 +47,6 @@ function PinDrawer({
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [milestoneLoading, setMilestoneLoading] = useState(false);
 
   const handlePinDeleted = () => {
@@ -95,7 +93,6 @@ function PinDrawer({
                   currentProfile={profile}
                   onReportClick={() => setReportDialogOpen(true)}
                   onEditClick={() => setEditDialogOpen(true)}
-                  onDeleteClick={() => setDeleteDialogOpen(true)}
                   hideDetail
                 />
               )}
@@ -139,7 +136,12 @@ function PinDrawer({
                 </ActionButtonGroup>
               </CardContent>
               <Divider />
-              <PinPosts key={pin.id} pin={pin} onChanged={onSaved} />
+              <PinPosts
+                key={pin.id}
+                pin={pin}
+                onChanged={onSaved}
+                onPinDeleted={handlePinDeleted}
+              />
             </>
           )}
         </Box>
@@ -151,12 +153,6 @@ function PinDrawer({
         map={map}
         pinProperties={pinProperties}
         onSaved={onSaved}
-      />
-      <DeletePinDialog
-        open={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        pin={pin}
-        onDeleted={handlePinDeleted}
       />
       <ReportDialog
         open={reportDialogOpen}

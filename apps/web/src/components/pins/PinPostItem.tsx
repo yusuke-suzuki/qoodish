@@ -28,9 +28,10 @@ const THUMBNAIL_SIZE = 96;
 type Props = {
   post: PostItem;
   onChanged: () => void;
+  onDeleted: () => void;
 };
 
-export default function PinPostItem({ post, onChanged }: Props) {
+export default function PinPostItem({ post, onChanged, onDeleted }: Props) {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
   const formatRelativeTime = useRelativeTime();
@@ -135,7 +136,7 @@ export default function PinPostItem({ post, onChanged }: Props) {
         dialog={dialog}
         onClose={() => setDialog(null)}
         onEdited={onChanged}
-        onDeleted={onChanged}
+        onDeleted={onDeleted}
       />
     </Box>
   );
