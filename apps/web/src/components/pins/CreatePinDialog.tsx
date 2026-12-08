@@ -1,6 +1,6 @@
-import { Box } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
-import { type FormEvent, useState, useTransition } from 'react';
+import { type FormEvent, useId, useState, useTransition } from 'react';
 import type { AppMap, PinProperty } from '../../../types/index.ts';
 import { createPin } from '../../actions/pins.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
@@ -9,8 +9,7 @@ import { offeredOptionIds } from '../../utils/pinPropertyOptions.ts';
 import { uploadFailureMessage } from '../../utils/uploadImage.ts';
 import AddPhotoButton from '../common/AddPhotoButton.tsx';
 import AppDialog from '../common/AppDialog.tsx';
-import DescriptionField from '../common/DescriptionField.tsx';
-import PhotoPreviewList from '../common/PhotoPreviewList.tsx';
+import NoteComposer from '../common/NoteComposer.tsx';
 import PositionForm from '../maps/PositionForm.tsx';
 import PinNameForm from './PinNameForm.tsx';
 import PinPropertyOptionsField from './PinPropertyOptionsField.tsx';
@@ -37,6 +36,7 @@ export default function CreatePinDialog({
   defaultName
 }: Props) {
   const dictionary = useDictionary();
+  const noteHeadingId = useId();
 
   const [name, setName] = useState('');
   const [comment, setComment] = useState('');
@@ -144,8 +144,6 @@ export default function CreatePinDialog({
 
       <PinNameForm defaultValue={defaultName} onChange={setName} />
 
-      <DescriptionField onChange={setComment} />
-
       <PinPropertyOptionsField
         map={map}
         pinProperties={pinProperties}
@@ -154,7 +152,21 @@ export default function CreatePinDialog({
         onChange={setOptionIds}
       />
 
-      <PhotoPreviewList items={items} onDelete={removeAt} />
+      <Box component="section" aria-labelledby={noteHeadingId} sx={{ mt: 2 }}>
+        <Typography id={noteHeadingId} variant="subtitle1" component="h3">
+          {dictionary.notes}
+        </Typography>
+        <Box sx={{ mt: 1 }}>
+          <NoteComposer
+            mapName={map?.name ?? ''}
+            placeName={name}
+            value={comment}
+            onChange={setComment}
+            photos={items}
+            onPhotoDelete={removeAt}
+          />
+        </Box>
+      </Box>
     </AppDialog>
   );
 }
