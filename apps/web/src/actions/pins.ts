@@ -102,12 +102,10 @@ export async function updatePinPropertyOptions(
 
 export async function deletePin(
   pinId: number,
-  mapId?: number,
-  authorId?: number
+  mapId: number,
+  authorIds: number[]
 ): Promise<ActionResult> {
-  const { error } = await apiFetch(`/me/pins/${pinId}`, {
-    method: 'DELETE'
-  });
+  const { error } = await apiFetch(`/pins/${pinId}`, { method: 'DELETE' });
 
   if (error) {
     return { success: false, error };
@@ -116,8 +114,8 @@ export async function deletePin(
   revalidateTags([
     pinTag(pinId),
     PINS_TAG,
-    mapId && mapTag(mapId),
-    authorId && userTag(authorId)
+    mapTag(mapId),
+    ...authorIds.map(userTag)
   ]);
 
   return { success: true };

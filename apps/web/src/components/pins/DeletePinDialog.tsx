@@ -11,17 +11,25 @@ type Props = {
   onDeleted: (pin: Pin) => void;
 };
 
-const DeletePinDialog = ({ pin, open, onClose, onDeleted }: Props) => {
+export default function DeletePinDialog({
+  pin,
+  open,
+  onClose,
+  onDeleted
+}: Props) {
   const dictionary = useDictionary();
 
   const handleConfirm = async () => {
     if (!pin) {
-      enqueueSnackbar(dictionary['delete pin failed'], { variant: 'error' });
       return;
     }
 
     try {
-      const result = await deletePin(pin.id, pin.map.id, pin.author.id);
+      const result = await deletePin(
+        pin.id,
+        pin.map.id,
+        pin.notes.map((note) => note.author.id)
+      );
 
       if (result.success) {
         enqueueSnackbar(dictionary['delete pin success'], {
@@ -36,6 +44,7 @@ const DeletePinDialog = ({ pin, open, onClose, onDeleted }: Props) => {
       enqueueSnackbar(result.error ?? dictionary['delete pin failed'], {
         variant: 'error'
       });
+      onClose();
     } catch (_error) {
       enqueueSnackbar(dictionary['delete pin failed'], { variant: 'error' });
     }
@@ -45,10 +54,9 @@ const DeletePinDialog = ({ pin, open, onClose, onDeleted }: Props) => {
     <ConfirmDeleteDialog
       open={open}
       title={dictionary['sure to delete pin']}
+      description={dictionary['delete pin detail']}
       onClose={onClose}
       onConfirm={handleConfirm}
     />
   );
-};
-
-export default DeletePinDialog;
+}
