@@ -184,7 +184,8 @@ export default function PinMenuButton({
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
-        {(isAuthor || pin?.editable) && <Divider />}
+        {((onEditClick && pin?.editable) ||
+          (onDeleteClick && pin?.deletable)) && <Divider />}
         {onEditClick && pin?.editable && (
           <MenuItem onClick={handleEditClick}>
             <ListItemIcon>
@@ -193,18 +194,14 @@ export default function PinMenuButton({
             <ListItemText primary={dictionary.edit} />
           </MenuItem>
         )}
-        {onDeleteClick && isAuthor && (
+        {onDeleteClick && pin?.deletable && (
           <MenuItem onClick={handleDeleteClick}>
             <ListItemIcon>
               <Delete color="error" fontSize="small" />
             </ListItemIcon>
             <ListItemText
               primary={dictionary.delete}
-              slotProps={{
-                primary: {
-                  color: 'error'
-                }
-              }}
+              slotProps={{ primary: { color: 'error' } }}
             />
           </MenuItem>
         )}
