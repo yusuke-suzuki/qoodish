@@ -551,6 +551,7 @@
   "delete post success": "ノートを削除しました",
   "delete post failed": "ノートの削除に失敗しました",
   "create post": "ノートを書く",
+  "note placeholder": "この場所の魅力や思い出を書き残しましょう。",
   "notes": "ノート",
   "create post success": "ノートを書きました"
 }

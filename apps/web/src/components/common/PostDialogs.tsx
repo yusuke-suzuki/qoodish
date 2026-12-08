@@ -37,6 +37,7 @@ export default function PostDialogs({
       <PostFormDialog
         open={dialog === 'edit'}
         title={dictionary['edit a post']}
+        pin={post.pin}
         successMessage={dictionary['edit post success']}
         defaultBody={post.body}
         defaultImages={post.images}

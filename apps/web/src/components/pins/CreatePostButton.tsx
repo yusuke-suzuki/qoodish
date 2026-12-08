@@ -31,6 +31,7 @@ export default function CreatePostButton({ pin, onCreated }: Props) {
       <PostFormDialog
         open={dialogOpen}
         title={dictionary['create post']}
+        pin={pin}
         successMessage={dictionary['create post success']}
         onClose={() => setDialogOpen(false)}
         onSubmit={(params) => createPost(pin.id, params)}

@@ -561,6 +561,7 @@
   "delete post success": "Note deleted.",
   "delete post failed": "Failed to delete the note.",
   "create post": "Write a note",
+  "note placeholder": "Leave what makes this place special, or what you remember of it.",
   "notes": "Notes",
   "create post success": "Note added."
 }
