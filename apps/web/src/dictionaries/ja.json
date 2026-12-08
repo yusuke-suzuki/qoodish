@@ -550,6 +550,7 @@
   "delete note success": "ノートを削除しました",
   "delete note failed": "ノートの削除に失敗しました",
   "create note": "ノートを書く",
+  "note placeholder": "この場所の魅力や思い出を書き残しましょう。",
   "notes": "ノート",
   "create note success": "ノートを書きました"
 }

@@ -37,6 +37,7 @@ export default function NoteDialogs({
       <NoteFormDialog
         open={dialog === 'edit'}
         title={dictionary['edit a note']}
+        pin={note.pin}
         successMessage={dictionary['edit note success']}
         defaultBody={note.body}
         defaultImages={note.images}
