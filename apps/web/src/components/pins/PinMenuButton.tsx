@@ -184,8 +184,8 @@ export default function PinMenuButton({
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
-        {isAuthor && <Divider />}
-        {onEditClick && isAuthor && (
+        {(isAuthor || pin?.editable) && <Divider />}
+        {onEditClick && pin?.editable && (
           <MenuItem onClick={handleEditClick}>
             <ListItemIcon>
               <Edit fontSize="small" />
