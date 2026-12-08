@@ -52,7 +52,7 @@ export default function ActionButton({
       </IconButton>
       <Typography
         variant="caption"
-        color={disabled ? 'text.disabled' : 'text.secondary'}
+        color={disabled ? 'text.disabled' : 'secondary'}
         aria-hidden
       >
         {label}
