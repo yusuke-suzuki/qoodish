@@ -848,6 +848,106 @@ describe('PATCH /pins/:id', () => {
   });
 });
 
+describe('DELETE /pins/:id', () => {
+  async function carolPin(withAlice: boolean) {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'carol', {
+      name: 'Soba Shop',
+      comment: 'Carol on soba',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+
+    if (withAlice) {
+      await send('POST', `/pins/${body.id}/posts`, 'alice', {
+        body: 'Alice on soba'
+      });
+    }
+
+    return body.id as number;
+  }
+
+  const postStatuses = async (pinId: number) =>
+    (
+      await db()
+        .select({ status: posts.status })
+        .from(posts)
+        .where(eq(posts.pinId, pinId))
+    ).map(({ status }) => status);
+
+  it('marks the pin deletable for the author of its map and for those with a post on it', async () => {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'carol', {
+      name: 'Ramen Stall',
+      comment: 'Carol on ramen',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+    const responses = await Promise.all(
+      (['alice', 'carol', 'dave'] as const).map((user) =>
+        get(`/pins/${body.id}`, user)
+      )
+    );
+
+    expect(
+      responses.map(({ status, body }) => [status, body.deletable])
+    ).toEqual([
+      [200, true],
+      [200, true],
+      [200, false]
+    ]);
+  });
+
+  it('lets the author of the map delete a pin with every post on it', async () => {
+    const pinId = await carolPin(true);
+
+    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(204);
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(404);
+    expect(await postStatuses(pinId)).toEqual(['deleted', 'deleted']);
+    expect((await pinRevisionsOf(pinId)).at(-1)).toMatchObject({
+      userId: ids.alice,
+      status: 'deleted'
+    });
+    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(404);
+  });
+
+  it('lets a coauthor delete a pin only with their own post as its last', async () => {
+    const shared = await carolPin(true);
+    const refused = await send(
+      'DELETE',
+      `/pins/${shared}`,
+      'carol',
+      undefined,
+      'ja'
+    );
+
+    expect(refused.status).toBe(409);
+    expect(refused.body.detail).toBe(
+      'ほかの人のノートがあるため、このピンは削除できません。自分のノートはノートのメニューから削除できます。'
+    );
+    expect(await postStatuses(shared)).toEqual(['published', 'published']);
+
+    const own = await carolPin(false);
+
+    expect((await send('DELETE', `/pins/${own}`, 'carol')).status).toBe(204);
+    expect((await get(`/pins/${own}`, 'alice')).status).toBe(404);
+    expect(await postStatuses(own)).toEqual(['deleted']);
+  });
+
+  it('answers 404 to someone without a post on the pin who does not own the map', async () => {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Udon Bar',
+      comment: 'Alice on udon',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+
+    expect((await send('DELETE', `/pins/${body.id}`, 'bob')).status).toBe(404);
+    expect((await send('DELETE', `/pins/${body.id}`, 'carol')).status).toBe(
+      404
+    );
+    expect(await postStatuses(body.id)).toEqual(['published']);
+  });
+});
+
 describe('posts removed by moderation', () => {
   let decisionDay = 1;
 

@@ -52,6 +52,7 @@ export type Pin = PinAttributes & {
   author: PostAuthor;
   comments: PinComment[];
   editable: boolean;
+  deletable: boolean;
   liked: boolean;
   posts: Post[];
 };

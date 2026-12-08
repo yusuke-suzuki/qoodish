@@ -30,6 +30,8 @@ export const ja: Messages = {
   pin_name_exceed: 'ピンの名前が長すぎます。(最大: 100 文字)',
   pin_location_required: 'ピンの場所を選んでください。',
   duplicate_post: 'このピンには既に投稿しています。',
+  pin_has_others_posts:
+    'ほかの人のノートがあるため、このピンは削除できません。自分のノートはノートのメニューから削除できます。',
   pin_images_exceed: 'ピンに添付できる画像は 4 枚までです。',
   pin_property_options_invalid:
     '選んだタグの中に、このピンには使えないものがあります。',

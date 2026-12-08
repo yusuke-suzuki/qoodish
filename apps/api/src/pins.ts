@@ -91,7 +91,8 @@ import {
   postablePinBy,
   referenceablePin,
   shownTo,
-  type Viewer
+  type Viewer,
+  visiblePost
 } from './visibility.ts';
 import { type Likes, likesByVotable, likesQuery } from './votes.ts';
 
@@ -118,6 +119,35 @@ export async function referenceablePinOf(
 
 export function editablePin(viewer: Viewer): SQL | undefined {
   return and(referenceablePin(viewer), postablePinBy(viewer.id));
+}
+
+function onMapOf(db: Database, userId: number): SQL {
+  return inArray(
+    pins.mapId,
+    db.select({ id: maps.id }).from(maps).where(eq(maps.userId, userId))
+  );
+}
+
+export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
+  return and(
+    referenceablePin(viewer),
+    or(
+      onMapOf(db, viewer.id),
+      exists(
+        db
+          .select({ id: posts.id })
+          .from(posts)
+          .where(
+            and(
+              eq(posts.pinId, pins.id),
+              eq(posts.userId, viewer.id),
+              eq(posts.status, 'published'),
+              visiblePost()
+            )
+          )
+      )
+    )
+  );
 }
 
 export async function editablePinOf(
@@ -181,6 +211,7 @@ export type PinParts = {
   comments: CommentRow[];
   posts: PostParts[];
   editable: boolean;
+  deletable: boolean;
 };
 
 export async function loadPins(
@@ -188,6 +219,7 @@ export async function loadPins(
   rows: readonly PinRow[],
   options: CommentsOptions & {
     editable?: SQL;
+    deletable?: SQL;
     postIds?: readonly number[];
   }
 ): Promise<PinParts[]> {
@@ -210,7 +242,8 @@ export async function loadPins(
     postImages,
     likes,
     comments,
-    editablePins
+    editablePins,
+    deletablePins
   ] = await db.batch([
     db
       .select(userColumns)
@@ -241,7 +274,11 @@ export async function loadPins(
     db
       .select({ id: pins.id })
       .from(pins)
-      .where(and(inArray(pins.id, pinIds), options.editable ?? sql`false`))
+      .where(and(inArray(pins.id, pinIds), options.editable ?? sql`false`)),
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .where(and(inArray(pins.id, pinIds), options.deletable ?? sql`false`))
   ]);
 
   const authorsById = new Map<number, UserRow>(
@@ -256,6 +293,7 @@ export async function loadPins(
   const likesOf = likesByVotable(likes);
   const commentsByPost = Map.groupBy(comments, (row) => row.commentableId);
   const editableIds = new Set(editablePins.map((pin) => pin.id));
+  const deletableIds = new Set(deletablePins.map((pin) => pin.id));
   const postsByPin = Map.groupBy(
     postRows.flatMap((post): (PostParts & { pinId: number })[] => {
       const postAuthor = authorsById.get(post.authorId);
@@ -309,7 +347,8 @@ export async function loadPins(
         likes: authorPost?.likes ?? { likes: 0, liked: false },
         comments: authorPost?.comments ?? [],
         posts: pinPosts,
-        editable: editableIds.has(row.id)
+        editable: editableIds.has(row.id),
+        deletable: deletableIds.has(row.id)
       }
     ];
   });
@@ -370,6 +409,7 @@ export async function viewerPins(
     condition: shownTo(viewer, comments.userId),
     viewerId: viewer.id,
     editable: editablePin(viewer),
+    deletable: deletablePin(db, viewer),
     postIds
   });
 
@@ -388,6 +428,7 @@ export async function viewerPins(
     property_option_ids: pin.propertyOptionIds,
     map,
     editable: pin.editable,
+    deletable: pin.deletable,
     liked: pin.likes.liked,
     likes_count: pin.likes.likes,
     posts: pin.posts
@@ -1096,7 +1137,8 @@ export function postOnPin(
 
 export function withdrawPost(
   db: Database,
-  { pin, post }: { pin: PinRow; post: PostRow }
+  { pin, post }: { pin: PinRow; post: PostRow },
+  { withPin = false }: { withPin?: boolean } = {}
 ): Promise<void> {
   const others = alias(posts, 'others');
   const otherPosts = db
@@ -1116,6 +1158,11 @@ export function withdrawPost(
       postId: post.id
     });
     const othersCount = (await publishedPostsCount(db, pin.id)) - 1;
+
+    if (withPin && othersCount > 0) {
+      throw new ApiError('Conflict', undefined, ['pin_has_others_posts']);
+    }
+
     const pinContent = currentPinContent(current.pin);
     const sameOwner = exists(
       db
@@ -1147,6 +1194,66 @@ export function withdrawPost(
               mirrorsPost: false
             })
           : [])
+    ]);
+  });
+}
+
+export async function discardPin(
+  db: Database,
+  viewer: Viewer,
+  pinId: number
+): Promise<void> {
+  const onOwnMap = onMapOf(db, viewer.id);
+  const [onMapOfViewer] = await db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(and(referenceablePin(viewer), eq(pins.id, pinId), onOwnMap));
+
+  if (!onMapOfViewer) {
+    return withdrawPost(
+      db,
+      await ownPostOnPin(db, viewer.id, { pinId }, visiblePost()),
+      { withPin: true }
+    );
+  }
+
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    const pin = first(
+      await db
+        .select()
+        .from(pins)
+        .where(and(eq(pins.id, pinId), eq(pins.status, 'published'), onOwnMap))
+    );
+    const published = await db
+      .select()
+      .from(posts)
+      .where(and(eq(posts.pinId, pin.id), eq(posts.status, 'published')));
+    const others = alias(posts, 'others');
+    const noUnreadPosts = notExists(
+      db
+        .select({ id: others.id })
+        .from(others)
+        .where(
+          and(
+            eq(others.pinId, pin.id),
+            eq(others.status, 'published'),
+            notInArray(others.id, idList(published.map(({ id }) => id)))
+          )
+        )
+    );
+
+    await runBatch(db, [
+      ...(await postDiscardStatements(db, published, {
+        editorId: viewer.id,
+        condition: noUnreadPosts
+      })),
+      ...(await pinRevisionWrites(db, pin, {
+        editorId: viewer.id,
+        content: { ...currentPinContent(pin), status: 'deleted' },
+        submitted: {},
+        mirrorsPost: false,
+        pinCondition: noUnreadPosts
+      }))
     ]);
   });
 }
