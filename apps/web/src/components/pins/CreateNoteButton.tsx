@@ -31,6 +31,7 @@ export default function CreateNoteButton({ pin, onCreated }: Props) {
       <NoteFormDialog
         open={dialogOpen}
         title={dictionary['create note']}
+        pin={pin}
         successMessage={dictionary['create note success']}
         onClose={() => setDialogOpen(false)}
         onSubmit={(params) => createNote(pin.id, params)}

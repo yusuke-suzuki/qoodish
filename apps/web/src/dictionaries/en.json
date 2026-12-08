@@ -560,6 +560,7 @@
   "delete note success": "Note deleted.",
   "delete note failed": "Failed to delete the note.",
   "create note": "Write a note",
+  "note placeholder": "Leave what makes this place special, or what you remember of it.",
   "notes": "Notes",
   "create note success": "Note added."
 }
