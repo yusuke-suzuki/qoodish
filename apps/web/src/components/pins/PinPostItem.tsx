@@ -7,8 +7,7 @@ import {
   CardHeader,
   IconButton,
   Link as MuiLink,
-  Stack,
-  Typography
+  Stack
 } from '@mui/material';
 import { useState } from 'react';
 import type { PostItem } from '../../../types/index.ts';
@@ -17,6 +16,7 @@ import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';
+import ExpandableText from '../common/ExpandableText.tsx';
 import Link from '../common/Link.tsx';
 import PostDialogs, { type PostDialog } from '../common/PostDialogs.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -74,9 +74,9 @@ export default function PinPostItem({ post, onChanged }: Props) {
       />
 
       <CardContent sx={{ pt: 0 }}>
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+        <ExpandableText variant="body2" lines={4}>
           {post.body}
-        </Typography>
+        </ExpandableText>
 
         {post.images.length > 0 && (
           <Stack direction="row" spacing={1} sx={{ mt: 1, overflowX: 'auto' }}>

@@ -19,6 +19,7 @@ import PostMenuButton from '../posts/PostMenuButton.tsx';
 import CommentForm from './CommentForm.tsx';
 import CommentList from './CommentList.tsx';
 import ContentCardHeader from './ContentCardHeader.tsx';
+import ExpandableText from './ExpandableText.tsx';
 import Link from './Link.tsx';
 import PhotoGrid from './PhotoGrid.tsx';
 import PostDialogs, { type PostDialog } from './PostDialogs.tsx';
@@ -92,9 +93,9 @@ export default function PostCard({
           </MuiLink>
         </Typography>
 
-        <Typography component="p" gutterBottom sx={{ whiteSpace: 'pre-wrap' }}>
+        <ExpandableText lines={detail ? undefined : 6} sx={{ mb: 1 }}>
           {post.body}
-        </Typography>
+        </ExpandableText>
 
         {post.images.length > 0 && (
           <PhotoGrid images={post.images} title={pin.name} />
