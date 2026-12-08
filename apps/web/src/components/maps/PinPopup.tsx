@@ -1,7 +1,8 @@
-import { Box, CardContent, CardHeader, Divider, Stack } from '@mui/material';
+import { Box, CardContent, CardHeader, Divider } from '@mui/material';
 import { useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
+import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -118,7 +119,7 @@ function PinPopup({
                       pinProperties={pinProperties}
                       onSaved={onSaved}
                     />
-                    <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+                    <ActionButtonGroup sx={{ mt: 2 }}>
                       <CreateNoteButton
                         key={pin.id}
                         pin={pin}
@@ -129,7 +130,7 @@ function PinPopup({
                         path={`/maps/${pin.map.id}/pins/${pin.id}`}
                         labeled
                       />
-                    </Stack>
+                    </ActionButtonGroup>
                   </CardContent>
                   <Divider />
                   <PinNotes key={pin.id} pin={pin} onChanged={onSaved} />

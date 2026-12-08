@@ -1,9 +1,10 @@
 import { Flag, OutlinedFlag } from '@mui/icons-material';
-import { Box, CardContent, CardHeader, Divider, Stack } from '@mui/material';
+import { Box, CardContent, CardHeader, Divider } from '@mui/material';
 import { useState } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import ActionButton from '../common/ActionButton.tsx';
+import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import BottomSheet from '../common/BottomSheet.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
@@ -118,7 +119,7 @@ function PinDrawer({
                   pinProperties={pinProperties}
                   onSaved={onSaved}
                 />
-                <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+                <ActionButtonGroup sx={{ mt: 2 }}>
                   <CreateNoteButton
                     key={pin.id}
                     pin={pin}
@@ -134,18 +135,14 @@ function PinDrawer({
                       icon={
                         milestoneAction.selected ? <Flag /> : <OutlinedFlag />
                       }
-                      label={
-                        milestoneAction.selected
-                          ? dictionary['milestone added']
-                          : dictionary['add milestone']
-                      }
+                      label={dictionary.milestone}
                       active={milestoneAction.selected}
                       disabled={milestoneAction.selected}
                       loading={milestoneLoading}
                       onClick={handleAddMilestone}
                     />
                   )}
-                </Stack>
+                </ActionButtonGroup>
               </CardContent>
               <Divider />
               <PinNotes key={pin.id} pin={pin} onChanged={onSaved} />
