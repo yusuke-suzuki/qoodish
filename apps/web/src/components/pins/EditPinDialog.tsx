@@ -4,13 +4,8 @@ import { type FormEvent, useState, useTransition } from 'react';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { updatePin } from '../../actions/pins.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import usePhotoUploads from '../../hooks/usePhotoUploads.ts';
 import { offeredOptionIds } from '../../utils/pinPropertyOptions.ts';
-import { uploadFailureMessage } from '../../utils/uploadImage.ts';
-import AddPhotoButton from '../common/AddPhotoButton.tsx';
 import AppDialog from '../common/AppDialog.tsx';
-import DescriptionField from '../common/DescriptionField.tsx';
-import PhotoPreviewList from '../common/PhotoPreviewList.tsx';
 import PositionForm from '../maps/PositionForm.tsx';
 import PinNameForm from './PinNameForm.tsx';
 import PinPropertyOptionsField from './PinPropertyOptionsField.tsx';
@@ -35,15 +30,12 @@ export default function EditPinDialog({
   const dictionary = useDictionary();
 
   const [name, setName] = useState('');
-  const [comment, setComment] = useState('');
   const [optionIds, setOptionIds] = useState<number[]>([]);
-  const { items, isUploading, uploadedImages, upload, removeAt, reset } =
-    usePhotoUploads();
   const [position, setPosition] = useState<google.maps.LatLngLiteral | null>(
     null
   );
 
-  const disabled = !(name && comment && position) || isUploading;
+  const disabled = !(name && position);
 
   const [isPending, startTransition] = useTransition();
 
@@ -59,10 +51,8 @@ export default function EditPinDialog({
       try {
         const result = await updatePin(currentPin.id, {
           name,
-          comment,
           latitude: position.lat,
           longitude: position.lng,
-          image_ids: uploadedImages.map((image) => image.id),
           property_option_ids: offeredOptionIds(pinProperties, optionIds)
         });
 
@@ -89,20 +79,8 @@ export default function EditPinDialog({
 
   const handleExited = () => {
     setName('');
-    setComment('');
     setOptionIds([]);
-    reset();
     setPosition(null);
-  };
-
-  const handleImagesChange = async (files: File[]) => {
-    try {
-      await upload(files);
-    } catch (error) {
-      enqueueSnackbar(uploadFailureMessage(error, dictionary), {
-        variant: 'error'
-      });
-    }
   };
 
   const handleEnter = () => {
@@ -110,7 +88,6 @@ export default function EditPinDialog({
       return;
     }
 
-    reset(currentPin.images);
     setOptionIds(
       offeredOptionIds(pinProperties, currentPin.property_option_ids)
     );
@@ -135,13 +112,6 @@ export default function EditPinDialog({
       onSubmit={handleSubmit}
       onEnter={handleEnter}
       onExited={handleExited}
-      secondaryActions={
-        <AddPhotoButton
-          onChange={handleImagesChange}
-          multiple
-          disabled={isUploading || isPending}
-        />
-      }
       disableClose={isPending}
       confirmAction={{
         label: dictionary.save,
@@ -156,11 +126,6 @@ export default function EditPinDialog({
 
       <PinNameForm defaultValue={currentPin?.name} onChange={setName} />
 
-      <DescriptionField
-        defaultValue={currentPin?.comment}
-        onChange={setComment}
-      />
-
       <PinPropertyOptionsField
         map={map}
         pinProperties={pinProperties}
@@ -168,8 +133,6 @@ export default function EditPinDialog({
         disabled={isPending}
         onChange={setOptionIds}
       />
-
-      <PhotoPreviewList items={items} onDelete={removeAt} />
     </AppDialog>
   );
 }
