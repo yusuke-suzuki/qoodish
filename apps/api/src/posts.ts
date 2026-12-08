@@ -451,17 +451,43 @@ export async function postRevisionWrites(
 
 export async function postDiscardStatements(
   db: Database,
-  post: PostRow,
+  discarded: readonly PostRow[],
   { editorId, condition }: { editorId: number; condition: SQL }
 ) {
-  return postRevisionStatements(db, {
-    postId: post.id,
-    revisionParent: unrevisedRecord(db, posts, post, condition),
-    editorId,
-    content: { ...currentPostContent(post), status: 'deleted' },
-    imageIds: await currentPostImageIds(db, post),
-    now: currentTimestamp()
-  });
+  const revisionIds = discarded.flatMap(({ currentRevisionId }) =>
+    currentRevisionId === null ? [] : [currentRevisionId]
+  );
+  const revisionImages =
+    revisionIds.length === 0
+      ? []
+      : await db
+          .select({
+            revisionId: postRevisionImages.postRevisionId,
+            imageId: postRevisionImages.imageId
+          })
+          .from(postRevisionImages)
+          .where(inIds(postRevisionImages.postRevisionId, revisionIds))
+          .orderBy(asc(postRevisionImages.imageId));
+  const imagesByRevision = Map.groupBy(
+    revisionImages,
+    ({ revisionId }) => revisionId
+  );
+  const now = currentTimestamp();
+
+  return discarded.flatMap((post) =>
+    postRevisionStatements(db, {
+      postId: post.id,
+      revisionParent: unrevisedRecord(db, posts, post, condition),
+      editorId,
+      content: { ...currentPostContent(post), status: 'deleted' },
+      imageIds: (
+        (post.currentRevisionId === null
+          ? undefined
+          : imagesByRevision.get(post.currentRevisionId)) ?? []
+      ).map(({ imageId }) => imageId),
+      now
+    })
+  );
 }
 
 export async function publishedPostsCount(

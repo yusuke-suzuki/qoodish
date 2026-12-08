@@ -1125,7 +1125,7 @@ export function withdrawPost(
     );
 
     await runBatch(db, [
-      ...(await postDiscardStatements(db, current.post, {
+      ...(await postDiscardStatements(db, [current.post], {
         editorId: post.userId,
         condition: and(
           sameOwner,
