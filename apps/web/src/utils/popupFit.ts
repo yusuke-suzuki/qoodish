@@ -16,23 +16,63 @@ function overflowBy(start: number, end: number, min: number, max: number) {
   return 0;
 }
 
+function overlaps(a: Pick<Box, 'left' | 'right'>, b: Box) {
+  return b.left < a.right && b.right > a.left && b.top < b.bottom;
+}
+
+function clearOf(
+  view: Box,
+  popup: Pick<Box, 'left' | 'right'>,
+  obstacles: readonly Box[]
+): Box {
+  const middle = (view.top + view.bottom) / 2;
+  const clear = {
+    top: view.top,
+    right: view.right,
+    bottom: view.bottom,
+    left: view.left
+  };
+
+  for (const obstacle of obstacles) {
+    if (!overlaps(popup, obstacle)) {
+      continue;
+    }
+
+    if ((obstacle.top + obstacle.bottom) / 2 < middle) {
+      clear.top = Math.max(clear.top, obstacle.bottom);
+    } else {
+      clear.bottom = Math.min(clear.bottom, obstacle.top);
+    }
+  }
+
+  return clear;
+}
+
 export function panToFit(
   popup: Box,
   view: Box,
-  margin: number
+  margin: number,
+  obstacles: readonly Box[] = []
 ): { x: number; y: number } {
+  const x = overflowBy(
+    popup.left,
+    popup.right,
+    view.left + margin,
+    view.right - margin
+  );
+  const clear = clearOf(
+    view,
+    { left: popup.left - x, right: popup.right - x },
+    obstacles
+  );
+
   return {
-    x: overflowBy(
-      popup.left,
-      popup.right,
-      view.left + margin,
-      view.right - margin
-    ),
+    x,
     y: overflowBy(
       popup.top,
       popup.bottom,
-      view.top + margin,
-      view.bottom - margin
+      clear.top + margin,
+      clear.bottom - margin
     )
   };
 }
@@ -66,12 +106,14 @@ type PannableMap = {
 export function panIntoView(
   map: PannableMap,
   element: Pick<Element, 'getBoundingClientRect'>,
-  margin: number
+  margin: number,
+  obstacles: readonly Pick<Element, 'getBoundingClientRect'>[] = []
 ): void {
   const { x, y } = panToFit(
     element.getBoundingClientRect(),
     map.getDiv().getBoundingClientRect(),
-    margin
+    margin,
+    obstacles.map((obstacle) => obstacle.getBoundingClientRect())
   );
 
   if (x !== 0 || y !== 0) {

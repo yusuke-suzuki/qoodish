@@ -22,6 +22,15 @@ import {
 const ARROW_SIZE = 16;
 const VIEW_MARGIN = 16;
 
+function fitIntoView(map: google.maps.Map, popup: HTMLElement) {
+  panIntoView(
+    map,
+    popup,
+    VIEW_MARGIN,
+    map.controls.flatMap((controls) => controls.getArray())
+  );
+}
+
 type Props = {
   children: (closeButton: ReactNode) => ReactNode;
   label: string;
@@ -144,8 +153,63 @@ function BrowserMapPopup({
 
   const handleLaidOut = useEffectEvent((map: google.maps.Map, key: string) => {
     setLaidOutKey(key);
-    panIntoView(map, content, VIEW_MARGIN);
+    fitIntoView(map, content);
   });
+
+  const refit = useEffectEvent((map: google.maps.Map) =>
+    fitIntoView(map, content)
+  );
+
+  // The Maps API lays out its controls once the map has loaded, which can
+  // be long after the popup opened over the space they take.
+  useEffect(() => {
+    if (!googleMap || !open || !laidOut) {
+      return;
+    }
+
+    const sizeOf = (element: Element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return `${width}x${height}`;
+    };
+    const sizes = new Map<Element, string>();
+
+    const observer = new ResizeObserver((entries) => {
+      let resized = false;
+
+      for (const { target } of entries) {
+        const size = sizeOf(target);
+        resized ||= size !== sizes.get(target);
+        sizes.set(target, size);
+      }
+
+      if (resized) {
+        refit(googleMap);
+      }
+    });
+
+    const observe = (element: HTMLElement) => {
+      sizes.set(element, sizeOf(element));
+      observer.observe(element);
+    };
+
+    const listeners = googleMap.controls.flatMap((controls) => {
+      controls.forEach(observe);
+
+      return [
+        controls.addListener('insert_at', (index: number) =>
+          observe(controls.getAt(index))
+        )
+      ];
+    });
+
+    return () => {
+      observer.disconnect();
+
+      for (const listener of listeners) {
+        listener.remove();
+      }
+    };
+  }, [googleMap, open, laidOut]);
 
   const centersOnPosition = useEffectEvent(() => align === 'anchor');
 
