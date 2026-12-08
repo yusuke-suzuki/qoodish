@@ -69,7 +69,7 @@ export default function Loading() {
         </Box>
       </Card>
 
-      {/* The sizes PinGridList gives the photographs it draws. Skeleton
+      {/* The sizes TileGrid gives the photographs it draws. Skeleton
           keeps a 1.2em height unless it is cleared, which would override the
           aspect ratio. */}
       <Grid container spacing={2} sx={{ mt: 2 }}>
