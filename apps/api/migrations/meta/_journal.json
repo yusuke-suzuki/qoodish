@@ -141,6 +141,13 @@
       "when": 1796817331952,
       "tag": "0019_rename_posts_to_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796819713202,
+      "tag": "0020_drop_post_views",
+      "breakpoints": true
     }
   ]
 }
