@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { encodeCursor } from '../../../cursor.ts';
 import { get, idsOf } from '../../../test/client.ts';
+import { withEmptyPin } from '../../../test/records.ts';
 import { at, ids, seedWorld } from '../../../test/world.ts';
 
 beforeAll(async () => {
@@ -29,6 +30,12 @@ describe('GET /guest/v2/pins', () => {
     expect(
       (second.body as { data: { id: number }[] }).data.map((pin) => pin.id)
     ).toEqual([100, ids.latte, ids.shoyu]);
+  });
+
+  it('leaves out a pin without notes', async () => {
+    await withEmptyPin({ mapId: ids.cafe, userId: ids.bob }, async () => {
+      expect((await idsOf('/guest/v2/pins')).slice(0, 2)).toEqual([112, 111]);
+    });
   });
 
   it('answers 400 for a malformed cursor', async () => {

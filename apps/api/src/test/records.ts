@@ -12,6 +12,7 @@ import {
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
+  pins,
   postRevisionImages,
   postRevisions,
   posts,
@@ -20,9 +21,35 @@ import {
   votes
 } from '../db/schema.ts';
 import { pinAuthorPostOf } from '../posts.ts';
-import { ids } from './world.ts';
+import { at, ids } from './world.ts';
 
 const db = () => database(env.DB);
+
+export async function withEmptyPin(
+  { mapId, userId }: { mapId: number; userId: number },
+  use: (pinId: number) => Promise<void>
+): Promise<void> {
+  const { id } = await db()
+    .insert(pins)
+    .values({
+      mapId,
+      userId,
+      name: 'Without notes',
+      comment: '',
+      latitude: 35.7,
+      longitude: 139.7,
+      createdAt: at(40),
+      updatedAt: at(40)
+    })
+    .returning({ id: pins.id })
+    .get();
+
+  try {
+    await use(id);
+  } finally {
+    await db().delete(pins).where(eq(pins.id, id));
+  }
+}
 
 export async function accountOf(uid: string) {
   const [user] = await db().select().from(users).where(eq(users.uid, uid));

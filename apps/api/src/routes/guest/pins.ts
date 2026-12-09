@@ -15,7 +15,7 @@ import {
   queryParams,
   searchInput
 } from '../../validation.ts';
-import { publicPin, visiblePost } from '../../visibility.ts';
+import { notedPin, publicPin, visiblePost } from '../../visibility.ts';
 
 const RECENT_PINS_LIMIT = 8;
 const POPULAR_PINS_LIMIT = 10;
@@ -61,7 +61,7 @@ app.get('/', listingQuery, async (c) => {
         await db
           .select()
           .from(pins)
-          .where(publicPin())
+          .where(and(publicPin(), notedPin()))
           .orderBy(desc(pins.createdAt), asc(pins.id))
           .limit(RECENT_PINS_LIMIT)
       )

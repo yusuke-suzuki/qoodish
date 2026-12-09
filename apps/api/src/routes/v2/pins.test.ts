@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { encodeCursor } from '../../cursor.ts';
-import { get } from '../../test/client.ts';
+import { get, idsOf } from '../../test/client.ts';
+import { withEmptyPin } from '../../test/records.ts';
 import { seedDave, seedRelations } from '../../test/relations.ts';
 import { FEED_PIN_COUNT, ids, seedWorld } from '../../test/world.ts';
 
@@ -19,6 +20,15 @@ describe('GET /v2/pins', () => {
         data: [{ id: ids.secretPin }, { id: ids.shoyu }],
         next_cursor: null
       }
+    });
+  });
+
+  it('leaves out a pin without notes', async () => {
+    await withEmptyPin({ mapId: ids.ramen, userId: ids.alice }, async () => {
+      expect(await idsOf('/v2/pins', 'alice')).toEqual([
+        ids.secretPin,
+        ids.shoyu
+      ]);
     });
   });
 

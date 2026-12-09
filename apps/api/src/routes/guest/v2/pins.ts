@@ -1,5 +1,5 @@
 import type { ApiCursorPage, GuestPin } from '@qoodish/api-contract';
-import { desc } from 'drizzle-orm';
+import { and, desc } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../../app.ts';
 import { FEED_PER_PAGE, nextCursor } from '../../../cursor.ts';
@@ -7,7 +7,7 @@ import { pins } from '../../../db/schema.ts';
 import { guestPins } from '../../../pins.ts';
 import { feedPage } from '../../../routing.ts';
 import { feedCursorQuery } from '../../../validation.ts';
-import { publicPin } from '../../../visibility.ts';
+import { notedPin, publicPin } from '../../../visibility.ts';
 
 const app = new Hono<AppEnv>();
 
@@ -21,7 +21,7 @@ app.get('/', feedCursorQuery, async (c) => {
         c.req.valid('query').cursor,
         pins.createdAt,
         pins.id,
-        publicPin()
+        and(publicPin(), notedPin())
       )
     )
     .orderBy(desc(pins.createdAt), desc(pins.id))
