@@ -2,6 +2,7 @@
 
 import type { Pin } from '../../../types/index.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import { pinPhotos } from '../../utils/pinPhotos.ts';
 import PlaceTile from '../common/PlaceTile.tsx';
 import TileGrid from '../common/TileGrid.tsx';
 
@@ -21,7 +22,7 @@ function PinGridList({ pins, loading }: Props) {
       renderItem={(pin) => (
         <PlaceTile
           href={localePath(`/maps/${pin.map.id}/pins/${pin.id}`)}
-          images={pin.images}
+          images={pinPhotos(pin)}
           name={pin.name}
           mapName={pin.map.name}
         />

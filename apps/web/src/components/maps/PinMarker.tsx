@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import { pinPhotos } from '../../utils/pinPhotos.ts';
 import { spreadFrom } from '../../utils/spreadTransition.ts';
 import { MARKER_SIZE } from './constants.ts';
 import MarkerView from './MarkerView.tsx';
@@ -110,7 +111,7 @@ function PinMarker({
       {stack.map((stackedPin) => (
         <Avatar
           key={stackedPin.id}
-          src={stackedPin.images[0]?.avatar}
+          src={pinPhotos(stackedPin)[0]?.avatar}
           sx={{
             width: AVATAR_SIZE,
             height: AVATAR_SIZE,

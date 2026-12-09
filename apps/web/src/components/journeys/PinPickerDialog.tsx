@@ -8,7 +8,9 @@ import {
   ListItemText
 } from '@mui/material';
 import type { Pin } from '../../../types/index.ts';
+import useCountLabel from '../../hooks/useCountLabel.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { pinPhotos } from '../../utils/pinPhotos.ts';
 import AppDialog from '../common/AppDialog.tsx';
 import NoContents from '../common/NoContents.tsx';
 
@@ -28,6 +30,7 @@ export default function PinPickerDialog({
   usedPinIds
 }: Props) {
   const dictionary = useDictionary();
+  const countLabel = useCountLabel();
 
   return (
     <AppDialog
@@ -46,21 +49,17 @@ export default function PinPickerDialog({
           {pins.map((pin) => (
             <ListItemButton key={pin.id} divider onClick={() => onSelect(pin)}>
               <ListItemAvatar>
-                {pin.images.length > 0 ? (
-                  <Avatar
-                    alt={pin.name}
-                    variant="rounded"
-                    src={pin.images[0].avatar}
-                  />
-                ) : (
-                  <Avatar alt={pin.name} variant="rounded">
-                    <HistoryEdu />
-                  </Avatar>
-                )}
+                <Avatar
+                  alt={pin.name}
+                  variant="rounded"
+                  src={pinPhotos(pin)[0]?.avatar}
+                >
+                  <HistoryEdu />
+                </Avatar>
               </ListItemAvatar>
               <ListItemText
                 primary={pin.name}
-                secondary={pin.comment}
+                secondary={countLabel('notes count', pin.notes.length)}
                 slotProps={{
                   primary: {
                     noWrap: true

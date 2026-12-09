@@ -6,6 +6,7 @@ import type {
   UserSummary
 } from '../../types/index.ts';
 import fetchApiList from './fetchApiList.ts';
+import { pinPhotos } from './pinPhotos.ts';
 
 const MIN_TERM_LENGTH = 2;
 
@@ -57,7 +58,7 @@ export function toSearchResults(
       id: pin.id,
       name: pin.name,
       detail: pin.map.name,
-      avatar: pin.images[0]?.avatar,
+      avatar: pinPhotos(pin)[0]?.avatar,
       href: localePath(`/maps/${pin.map.id}/pins/${pin.id}`)
     })),
     ...users.map((user) => ({

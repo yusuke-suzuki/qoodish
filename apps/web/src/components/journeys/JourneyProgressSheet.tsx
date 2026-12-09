@@ -35,6 +35,7 @@ import type {
 } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
+import { pinPhotos } from '../../utils/pinPhotos.ts';
 import BottomSheet from '../common/BottomSheet.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
@@ -233,7 +234,7 @@ function JourneyProgressSheet({
   const formatLocal = useLocalDateTime();
 
   const imagesByPin = new Map<number | null, string | undefined>(
-    pins.map((pin) => [pin.id, pin.images[0]?.avatar])
+    pins.map((pin) => [pin.id, pinPhotos(pin)[0]?.avatar])
   );
 
   const checkinsByPin = new Map<number | null, JourneyCheckin>();
