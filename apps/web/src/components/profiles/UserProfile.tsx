@@ -136,7 +136,7 @@ function UserProfile({
                     {profile.pins_count ?? 0}
                   </Typography>
                   <Typography variant="subtitle2" color="text.secondary">
-                    {dictionary.pins}
+                    {dictionary.notes}
                   </Typography>
                 </Box>
 
@@ -245,7 +245,7 @@ function UserProfile({
 
           {!postsBlocked && (
             <TabList onChange={handleTabChange}>
-              <Tab label={dictionary.pins} value="1" />
+              <Tab label={dictionary.notes} value="1" />
               <Tab label={dictionary.maps} value="2" />
               <Tab label={dictionary.chapters} value="3" />
             </TabList>

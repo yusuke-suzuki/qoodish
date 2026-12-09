@@ -58,7 +58,10 @@ export default function UserNotes({
   return (
     <>
       {notes.length < 1 && !isPending && !cursor && (
-        <NoContents message={dictionary['pins will see here']} icon={Reviews} />
+        <NoContents
+          message={dictionary['notes will see here']}
+          icon={Reviews}
+        />
       )}
 
       <LoadingStatus loading={isPending} />
