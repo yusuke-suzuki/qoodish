@@ -1,7 +1,9 @@
+import { Reviews } from '@mui/icons-material';
 import { Box, CardHeader, Divider, Stack } from '@mui/material';
 import { useId } from 'react';
 import type { Pin, PinRef } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import NoContents from '../common/NoContents.tsx';
 import PinNoteItem from './PinNoteItem.tsx';
 
 type Props = {
@@ -32,15 +34,19 @@ export default function PinNotes({ pin, onChanged }: Props) {
         sx={{ pb: 0 }}
       />
 
-      <Stack divider={<Divider variant="middle" />}>
-        {pin.notes.map((note) => (
-          <PinNoteItem
-            key={note.id}
-            note={{ ...note, pin: pinRef }}
-            onChanged={onChanged}
-          />
-        ))}
-      </Stack>
+      {pin.notes.length > 0 ? (
+        <Stack divider={<Divider variant="middle" />}>
+          {pin.notes.map((note) => (
+            <PinNoteItem
+              key={note.id}
+              note={{ ...note, pin: pinRef }}
+              onChanged={onChanged}
+            />
+          ))}
+        </Stack>
+      ) : (
+        <NoContents icon={Reviews} message={dictionary['no notes yet']} />
+      )}
     </Box>
   );
 }
