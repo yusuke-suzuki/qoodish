@@ -1,6 +1,7 @@
 import { HistoryEdu, Place } from '@mui/icons-material';
 import {
   Avatar,
+  AvatarGroup,
   Box,
   List,
   ListItemAvatar,
@@ -8,9 +9,13 @@ import {
   ListItemText
 } from '@mui/material';
 import type { Pin } from '../../../types/index.ts';
+import useCountLabel from '../../hooks/useCountLabel.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import AuthorAvatar from '../common/AuthorAvatar.tsx';
+import { pinPhotos } from '../../utils/pinPhotos.ts';
 import NoContents from '../common/NoContents.tsx';
+
+const MAX_WRITERS = 3;
+const WRITER_SIZE = 24;
 
 type Props = {
   pins: Pin[];
@@ -19,6 +24,7 @@ type Props = {
 
 function MapPinList({ pins, onPinClick }: Props) {
   const dictionary = useDictionary();
+  const countLabel = useCountLabel();
 
   // The rows carry their own padding, so the panel around this list has none
   // to give the empty state.
@@ -32,48 +38,60 @@ function MapPinList({ pins, onPinClick }: Props) {
 
   return (
     <List disablePadding>
-      {pins.map((pin) => (
-        <ListItemButton
-          key={pin.id}
-          divider
-          onClick={() => onPinClick(pin)}
-          disableGutters
-        >
-          <ListItemAvatar>
-            {pin.images.length > 0 ? (
-              <Avatar
-                alt={pin.name}
-                variant="rounded"
-                src={pin.images[0].avatar}
-              />
-            ) : (
-              <Avatar alt={pin.name} variant="rounded">
+      {pins.map((pin) => {
+        const [photo] = pinPhotos(pin);
+
+        return (
+          <ListItemButton
+            key={pin.id}
+            divider
+            onClick={() => onPinClick(pin)}
+            disableGutters
+          >
+            <ListItemAvatar>
+              <Avatar alt={pin.name} variant="rounded" src={photo?.avatar}>
                 <HistoryEdu />
               </Avatar>
-            )}
-          </ListItemAvatar>
-          <ListItemText
-            primary={pin.name}
-            secondary={pin.comment}
-            slotProps={{
-              primary: {
-                noWrap: true
-              },
-              secondary: {
-                noWrap: true
-              }
-            }}
-          />
-          <AuthorAvatar
-            key={pin.id}
-            author={pin.author}
-            sx={{
-              width: 24,
-              height: 24
-            }}
-          />
-        </ListItemButton>
-      ))}
+            </ListItemAvatar>
+            <ListItemText
+              primary={pin.name}
+              secondary={countLabel('notes count', pin.notes.length)}
+              slotProps={{
+                primary: {
+                  noWrap: true
+                },
+                secondary: {
+                  noWrap: true
+                }
+              }}
+            />
+            <AvatarGroup
+              max={MAX_WRITERS}
+              sx={{
+                flexShrink: 0,
+                '& .MuiAvatar-root': {
+                  width: WRITER_SIZE,
+                  height: WRITER_SIZE,
+                  fontSize: 12
+                }
+              }}
+            >
+              {pin.notes.map((note) => (
+                <Avatar
+                  key={note.id}
+                  src={note.author.image?.avatar}
+                  alt={note.author.name}
+                  slotProps={{
+                    img: {
+                      loading: 'lazy'
+                    }
+                  }}
+                />
+              ))}
+            </AvatarGroup>
+          </ListItemButton>
+        );
+      })}
     </List>
   );
 }
