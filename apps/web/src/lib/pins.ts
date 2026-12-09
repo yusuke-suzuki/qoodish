@@ -45,12 +45,6 @@ export async function getPopularPins(lang: string): Promise<Pin[]> {
   return apiFetchList<Pin>('/pins?popular=true', { lang, guest: true });
 }
 
-export async function getRecentPins(lang: string): Promise<Pin[]> {
-  'use cache';
-  await cachePublic(900, [PINS_TAG]);
-  return apiFetchList<Pin>('/pins?recent=true', { lang, guest: true });
-}
-
 export async function getPinFeed(
   lang: string,
   cursor?: string

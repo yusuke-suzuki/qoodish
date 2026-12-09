@@ -6,14 +6,14 @@ import PageHeader from '../../../../components/common/PageHeader.tsx';
 import SectionHeading from '../../../../components/common/SectionHeading.tsx';
 import PickUpMap from '../../../../components/discover/PickUpMap.tsx';
 import MapGridList from '../../../../components/maps/MapGridList.tsx';
-import PinGridList from '../../../../components/pins/PinGridList.tsx';
+import NoteGridList from '../../../../components/notes/NoteGridList.tsx';
 import { getRecentChapters } from '../../../../lib/chapters.ts';
 import {
   getActiveMaps,
   getFeaturedMap,
   getRecentMaps
 } from '../../../../lib/maps.ts';
-import { getRecentPins } from '../../../../lib/pins.ts';
+import { getNoteFeed } from '../../../../lib/notes.ts';
 import { getDictionary } from '../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../utils/locales.ts';
 import {
@@ -21,6 +21,8 @@ import {
   defaultOgImage,
   ogImages
 } from '../../../../utils/metadata.ts';
+
+const RECENT_NOTES_COUNT = 8;
 
 type Props = {
   params: Promise<{ lang: string }>;
@@ -57,14 +59,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DiscoverPage({ params }: Props) {
   const { lang } = await params;
   const dict = getDictionary(lang);
-  const [recentPins, recentChapters, activeMaps, recentMaps, pickUpMap] =
+  const [noteFeed, recentChapters, activeMaps, recentMaps, pickUpMap] =
     await Promise.all([
-      getRecentPins(lang),
+      getNoteFeed(lang),
       getRecentChapters(lang),
       getActiveMaps(lang),
       getRecentMaps(lang),
       getFeaturedMap(lang)
     ]);
+
+  const recentNotes = noteFeed.items.slice(0, RECENT_NOTES_COUNT);
 
   return (
     <>
@@ -82,16 +86,16 @@ export default async function DiscoverPage({ params }: Props) {
           </Box>
         )}
 
-        {recentPins.length > 0 && (
+        {recentNotes.length > 0 && (
           <Box component="section">
             <SectionHeading
               icon={<FiberNew color="secondary" />}
-              title={dict['recent pins']}
-              href={localePath(lang, '/pins')}
+              title={dict['recent notes']}
+              href={localePath(lang, '/notes')}
               linkLabel={dict['see all']}
             />
 
-            <PinGridList pins={recentPins} />
+            <NoteGridList notes={recentNotes} />
           </Box>
         )}
 

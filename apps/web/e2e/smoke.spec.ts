@@ -6,7 +6,7 @@ const LOCALES = ['ja', 'en'] as const;
 const PUBLIC_PATHS = [
   '',
   '/discover',
-  '/pins',
+  '/notes',
   '/chapters',
   '/terms',
   '/privacy'
