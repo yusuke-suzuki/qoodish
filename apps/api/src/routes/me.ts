@@ -15,7 +15,17 @@ import type {
   Profile,
   WebPushPreferences
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  ne,
+  notExists,
+  or,
+  type SQL
+} from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -44,7 +54,8 @@ import {
   journalBookmarks,
   journals,
   maps,
-  pins
+  pins,
+  posts
 } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import type { Env } from '../env.ts';
@@ -77,6 +88,7 @@ import {
 } from '../middleware/authenticate-user.ts';
 import { readNotification } from '../notifications.ts';
 import {
+  discardPin,
   ownPostOnPin,
   pinInput,
   revisePin,
@@ -244,16 +256,33 @@ app.on(
 app.delete('/pins/:id', idParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
+  const pinId = c.req.valid('param').id;
+  const [ownPinWithoutNotes] = await db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(
+      and(
+        referenceablePin(viewer),
+        eq(pins.id, pinId),
+        eq(pins.userId, viewer.id),
+        notExists(
+          db
+            .select({ id: posts.id })
+            .from(posts)
+            .where(and(eq(posts.pinId, pins.id), eq(posts.status, 'published')))
+        )
+      )
+    );
 
-  await withdrawPost(
-    db,
-    await ownPostOnPin(
+  if (ownPinWithoutNotes) {
+    await discardPin(db, viewer, pinId);
+  } else {
+    await withdrawPost(
       db,
-      viewer.id,
-      { pinId: c.req.valid('param').id },
-      visiblePost()
-    )
-  );
+      await ownPostOnPin(db, viewer.id, { pinId }, visiblePost()),
+      { deletesEmptyPin: true }
+    );
+  }
 
   return c.body(null, 204);
 });

@@ -133,6 +133,7 @@ export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
     referenceablePin(viewer),
     or(
       onMapOf(db, viewer.id),
+      eq(pins.userId, viewer.id),
       exists(
         db
           .select({ id: posts.id })
@@ -1138,7 +1139,7 @@ export function postOnPin(
 export function withdrawPost(
   db: Database,
   { pin, post }: { pin: PinRow; post: PostRow },
-  { withPin = false }: { withPin?: boolean } = {}
+  { deletesEmptyPin = false }: { deletesEmptyPin?: boolean } = {}
 ): Promise<void> {
   const others = alias(posts, 'others');
   const otherPosts = db
@@ -1157,12 +1158,8 @@ export function withdrawPost(
       pinId: pin.id,
       postId: post.id
     });
-    const othersCount = (await publishedPostsCount(db, pin.id)) - 1;
-
-    if (withPin && othersCount > 0) {
-      throw new ApiError('Conflict', undefined, ['pin_has_others_posts']);
-    }
-
+    const deletesPin =
+      deletesEmptyPin && (await publishedPostsCount(db, pin.id)) === 1;
     const pinContent = currentPinContent(current.pin);
     const sameOwner = exists(
       db
@@ -1176,10 +1173,14 @@ export function withdrawPost(
         editorId: post.userId,
         condition: and(
           sameOwner,
-          othersCount === 0 ? notExists(otherPosts) : exists(otherPosts)
+          deletesEmptyPin
+            ? deletesPin
+              ? notExists(otherPosts)
+              : exists(otherPosts)
+            : undefined
         ) as SQL
       })),
-      ...(othersCount === 0
+      ...(deletesPin
         ? await pinRevisionWrites(db, current.pin, {
             editorId: post.userId,
             content: { ...pinContent, status: 'deleted' },
@@ -1198,36 +1199,31 @@ export function withdrawPost(
   });
 }
 
-export async function discardPin(
+export function discardPin(
   db: Database,
   viewer: Viewer,
   pinId: number
 ): Promise<void> {
-  const onOwnMap = onMapOf(db, viewer.id);
-  const [onMapOfViewer] = await db
-    .select({ id: pins.id })
-    .from(pins)
-    .where(and(referenceablePin(viewer), eq(pins.id, pinId), onOwnMap));
-
-  if (!onMapOfViewer) {
-    return withdrawPost(
-      db,
-      await ownPostOnPin(db, viewer.id, { pinId }, visiblePost()),
-      { withPin: true }
-    );
-  }
-
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const pin = first(
+    const { pin, mapAuthorId } = first(
       await db
-        .select()
+        .select({ pin: pins, mapAuthorId: maps.userId })
         .from(pins)
-        .where(and(eq(pins.id, pinId), eq(pins.status, 'published'), onOwnMap))
+        .innerJoin(maps, eq(maps.id, pins.mapId))
+        .where(and(deletablePin(db, viewer), eq(pins.id, pinId)))
     );
     const published = await db
       .select()
       .from(posts)
       .where(and(eq(posts.pinId, pin.id), eq(posts.status, 'published')));
+
+    if (
+      mapAuthorId !== viewer.id &&
+      published.some(({ userId }) => userId !== viewer.id)
+    ) {
+      throw new ApiError('Conflict', undefined, ['pin_has_others_posts']);
+    }
+
     const others = alias(posts, 'others');
     const noUnreadPosts = notExists(
       db
