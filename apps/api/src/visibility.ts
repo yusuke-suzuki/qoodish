@@ -150,22 +150,6 @@ export function shownPin(): SQL | undefined {
   );
 }
 
-export function withoutRemovedNoteBy(userId: number): SQL {
-  return notInArray(
-    pins.id,
-    qb
-      .select({ id: notes.pinId })
-      .from(notes)
-      .where(
-        and(
-          eq(notes.userId, userId),
-          eq(notes.status, 'published'),
-          not(visible(notes.id, 'Note'))
-        )
-      )
-  );
-}
-
 export function publicPin(): SQL | undefined {
   return and(shownPin(), onMap(pins.mapId, publicMap()));
 }

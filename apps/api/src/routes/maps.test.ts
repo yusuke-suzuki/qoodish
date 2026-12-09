@@ -423,11 +423,7 @@ describe('pins with many tag options', () => {
       longitude: 139.6,
       property_option_ids: optionIds
     });
-    const discarded = await send(
-      'DELETE',
-      `/me/pins/${created.body.id}`,
-      'alice'
-    );
+    const discarded = await send('DELETE', `/pins/${created.body.id}`, 'alice');
     const revisions = await pinRevisionsOf(created.body.id);
 
     expect(created.status).toBe(200);

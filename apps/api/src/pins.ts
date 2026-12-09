@@ -80,8 +80,7 @@ import {
   noteRevisionWrites,
   notesOn,
   notesOnQuery,
-  publishedNoteOf,
-  publishedNotesCount
+  publishedNoteOf
 } from './notes.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
@@ -1035,27 +1034,6 @@ function pinEditWrites(
   });
 }
 
-export function revisePin(
-  db: Database,
-  read: () => Promise<PinRow>,
-  {
-    editorId,
-    changes,
-    authorNoteId
-  }: {
-    editorId: number;
-    changes: z.output<typeof pinInput>;
-    authorNoteId?: number;
-  }
-): Promise<void> {
-  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    await runBatch(
-      db,
-      await pinEditWrites(db, await read(), { editorId, changes, authorNoteId })
-    );
-  });
-}
-
 export function reviseSharedPin(
   db: Database,
   read: () => Promise<PinRow>,
@@ -1160,28 +1138,13 @@ export function writeNoteOnPin(
 
 export function withdrawNote(
   db: Database,
-  { pin, note }: { pin: PinRow; note: NoteRow },
-  { deletesEmptyPin = false }: { deletesEmptyPin?: boolean } = {}
+  { pin, note }: { pin: PinRow; note: NoteRow }
 ): Promise<void> {
-  const others = alias(notes, 'others');
-  const otherNotes = db
-    .select({ id: others.id })
-    .from(others)
-    .where(
-      and(
-        eq(others.pinId, pin.id),
-        eq(others.status, 'published'),
-        ne(others.id, note.id)
-      )
-    );
-
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const current = await ownNoteOnPin(db, note.userId, {
       pinId: pin.id,
       noteId: note.id
     });
-    const deletesPin =
-      deletesEmptyPin && (await publishedNotesCount(db, pin.id)) === 1;
     const pinContent = currentPinContent(current.pin);
     const sameOwner = exists(
       db
@@ -1193,30 +1156,16 @@ export function withdrawNote(
     await runBatch(db, [
       ...(await noteDiscardStatements(db, [current.note], {
         editorId: note.userId,
-        condition: and(
-          sameOwner,
-          deletesEmptyPin
-            ? deletesPin
-              ? notExists(otherNotes)
-              : exists(otherNotes)
-            : undefined
-        ) as SQL
+        condition: sameOwner
       })),
-      ...(deletesPin
+      ...(current.pin.userId === note.userId
         ? await pinRevisionWrites(db, current.pin, {
             editorId: note.userId,
-            content: { ...pinContent, status: 'deleted' },
-            submitted: {},
+            content: { ...pinContent, comment: '' },
+            submitted: { imageIds: [] },
             mirrorsNote: false
           })
-        : current.pin.userId === note.userId
-          ? await pinRevisionWrites(db, current.pin, {
-              editorId: note.userId,
-              content: { ...pinContent, comment: '' },
-              submitted: { imageIds: [] },
-              mirrorsNote: false
-            })
-          : [])
+        : [])
     ]);
   });
 }

@@ -489,13 +489,3 @@ export async function noteDiscardStatements(
     })
   );
 }
-
-export async function publishedNotesCount(
-  db: Database,
-  pinId: number
-): Promise<number> {
-  return db.$count(
-    notes,
-    and(eq(notes.pinId, pinId), eq(notes.status, 'published'))
-  );
-}

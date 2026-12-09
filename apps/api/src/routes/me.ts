@@ -11,21 +11,10 @@ import type {
   Milestone,
   NoteWithPin,
   Notification,
-  Pin,
   Profile,
   WebPushPreferences
 } from '@qoodish/api-contract';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  ne,
-  notExists,
-  or,
-  type SQL
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -54,7 +43,6 @@ import {
   journalBookmarks,
   journals,
   maps,
-  notes,
   pins
 } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
@@ -88,15 +76,7 @@ import {
 } from '../middleware/authenticate-user.ts';
 import { postedPinsPage } from '../notes.ts';
 import { readNotification } from '../notifications.ts';
-import {
-  discardPin,
-  ownNoteOnPin,
-  pinInput,
-  revisePin,
-  viewerNotesWithPins,
-  viewerPins,
-  withdrawNote
-} from '../pins.ts';
+import { viewerNotesWithPins } from '../pins.ts';
 import { first } from '../routing.ts';
 import { profileInput, updateProfile } from '../users.ts';
 import {
@@ -112,9 +92,7 @@ import {
   referenceablePin,
   shownPin,
   type Viewer,
-  visible,
-  visibleNote,
-  withoutRemovedNoteBy
+  visible
 } from '../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
@@ -213,79 +191,6 @@ app.on(['PUT', 'PATCH'], '/notifications/:id', idParams, async (c) =>
     )
   )
 );
-
-async function ownPin(db: Database, viewer: Viewer, pinId: number) {
-  return first(
-    await db
-      .select()
-      .from(pins)
-      .where(
-        and(
-          eq(pins.id, pinId),
-          eq(pins.userId, viewer.id),
-          eq(pins.status, 'published'),
-          withoutRemovedNoteBy(viewer.id)
-        )
-      )
-  );
-}
-
-app.on(
-  ['PUT', 'PATCH'],
-  '/pins/:id',
-  idParams,
-  jsonBody(pinInput),
-  async (c) => {
-    const db = c.get('db');
-    const viewer = c.get('viewer');
-    const pinId = c.req.valid('param').id;
-
-    await revisePin(db, () => ownPin(db, viewer, pinId), {
-      editorId: viewer.id,
-      changes: c.req.valid('json')
-    });
-
-    const revised = first(
-      await db.select().from(pins).where(eq(pins.id, pinId))
-    );
-
-    return c.json<Pin>(first(await viewerPins(db, viewer, [revised])));
-  }
-);
-
-app.delete('/pins/:id', idParams, async (c) => {
-  const db = c.get('db');
-  const viewer = c.get('viewer');
-  const pinId = c.req.valid('param').id;
-  const [ownPinWithoutNotes] = await db
-    .select({ id: pins.id })
-    .from(pins)
-    .where(
-      and(
-        referenceablePin(viewer),
-        eq(pins.id, pinId),
-        eq(pins.userId, viewer.id),
-        notExists(
-          db
-            .select({ id: notes.id })
-            .from(notes)
-            .where(and(eq(notes.pinId, pins.id), eq(notes.status, 'published')))
-        )
-      )
-    );
-
-  if (ownPinWithoutNotes) {
-    await discardPin(db, viewer, pinId);
-  } else {
-    await withdrawNote(
-      db,
-      await ownNoteOnPin(db, viewer.id, { pinId }, visibleNote()),
-      { deletesEmptyPin: true }
-    );
-  }
-
-  return c.body(null, 204);
-});
 
 app.get('/notes', feedCursorQuery, async (c) => {
   const db = c.get('db');

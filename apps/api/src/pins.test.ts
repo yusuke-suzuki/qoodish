@@ -15,12 +15,11 @@ import {
   handOverPinsOf,
   ownNoteOnPin,
   reviseNoteOnPin,
-  revisePin,
   reviseSharedPin,
   writeNoteOnPin
 } from './pins.ts';
 import { first } from './routing.ts';
-import { pinNoteOf, pinRevisionsOf } from './test/records.ts';
+import { pinRevisionsOf } from './test/records.ts';
 import { ids, seedWorld } from './test/world.ts';
 import { shownPin } from './visibility.ts';
 
@@ -32,20 +31,22 @@ beforeAll(async () => {
   await seedWorld(env.DB);
 });
 
-describe('revisePin', () => {
+describe('reviseNoteOnPin by the pin owner', () => {
   it('answers 404 when the note to edit is no longer the author note', async () => {
     const before = await readShoyu();
+    const authorNote = (
+      await ownNoteOnPin(db(), ids.alice, { pinId: ids.shoyu })
+    ).note;
 
     await expect(
-      revisePin(db(), readShoyu, {
-        editorId: ids.alice,
-        changes: {
-          comment: 'Replaced',
-          imageIds: undefined,
-          propertyOptionIds: undefined
-        },
-        authorNoteId: (await pinNoteOf(ids.shoyu)) + 1000
-      })
+      reviseNoteOnPin(
+        db(),
+        async () => ({
+          pin: await readShoyu(),
+          note: { ...authorNote, id: authorNote.id + 1000 }
+        }),
+        { editorId: ids.alice, body: 'Replaced', imageIds: undefined }
+      )
     ).rejects.toMatchObject({ status: 404 });
     expect((await readShoyu()).comment).toBe(before.comment);
   });

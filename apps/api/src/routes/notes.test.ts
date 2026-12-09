@@ -113,7 +113,7 @@ describe('GET /notes', () => {
         `/pins/${created.body.id}/notes/${posted.body.notes.at(-1)?.id}`,
         'alice'
       );
-      await send('DELETE', `/me/pins/${created.body.id}`, 'carol');
+      await send('DELETE', `/pins/${created.body.id}`, 'carol');
     }
   });
 
