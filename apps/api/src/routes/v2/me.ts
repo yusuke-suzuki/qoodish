@@ -14,9 +14,9 @@ import {
   authenticateUser,
   type ViewerEnv
 } from '../../middleware/authenticate-user.ts';
+import { postedPinsPage } from '../../notes.ts';
 import { notificationGroups } from '../../notifications.ts';
 import { viewerPins } from '../../pins.ts';
-import { postedPinsPage } from '../../posts.ts';
 import { present } from '../../routing.ts';
 import { feedCursorQuery, optionalId, queryParams } from '../../validation.ts';
 import { referenceablePin, shownPin } from '../../visibility.ts';

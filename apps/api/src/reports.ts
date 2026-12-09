@@ -30,17 +30,17 @@ import {
   mapRevisionImages,
   maps,
   moderationDecisions,
+  noteRevisionImages,
+  notes,
   pinRevisionImages,
   pins,
-  postRevisionImages,
-  posts,
   reports,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
-import { postIdsOn, postsOn } from './posts.ts';
+import { noteIdsOn, notesOn } from './notes.ts';
 import { present } from './routing.ts';
 import { truncate } from './text.ts';
 import {
@@ -50,7 +50,7 @@ import {
   referenceablePin,
   type Viewer,
   visible,
-  visiblePost
+  visibleNote
 } from './visibility.ts';
 
 export const REPORT_CATEGORIES = [
@@ -133,44 +133,44 @@ async function moderatablePin(
   );
 }
 
-function reportablePost(db: Database, viewer: Viewer) {
+function reportableNote(db: Database, viewer: Viewer) {
   return and(
-    visiblePost(),
+    visibleNote(),
     inArray(
-      posts.pinId,
+      notes.pinId,
       db.select({ id: pins.id }).from(pins).where(referenceablePin(viewer))
     ),
-    notBlocking(viewer, posts.userId)
+    notBlocking(viewer, notes.userId)
   );
 }
 
-async function moderatablePost(
+async function moderatableNote(
   db: Database,
   id: number,
   viewer: Viewer | undefined
 ): Promise<ModeratableContent | undefined> {
-  const [[post], postImages] = await db.batch([
+  const [[note], noteImages] = await db.batch([
     db
       .select({
-        authorId: posts.userId,
-        currentRevisionId: posts.currentRevisionId,
-        body: posts.body
+        authorId: notes.userId,
+        currentRevisionId: notes.currentRevisionId,
+        body: notes.body
       })
-      .from(posts)
-      .where(and(eq(posts.id, id), viewer && reportablePost(db, viewer))),
+      .from(notes)
+      .where(and(eq(notes.id, id), viewer && reportableNote(db, viewer))),
     db
       .select({ url: images.url })
-      .from(posts)
+      .from(notes)
       .innerJoin(
-        postRevisionImages,
-        eq(postRevisionImages.postRevisionId, posts.currentRevisionId)
+        noteRevisionImages,
+        eq(noteRevisionImages.noteRevisionId, notes.currentRevisionId)
       )
-      .innerJoin(images, eq(images.id, postRevisionImages.imageId))
-      .where(eq(posts.id, id))
+      .innerJoin(images, eq(images.id, noteRevisionImages.imageId))
+      .where(eq(notes.id, id))
       .orderBy(asc(images.id))
   ]);
 
-  return post && { ...post, imageUrls: urls(postImages) };
+  return note && { ...note, imageUrls: urls(noteImages) };
 }
 
 function reportableComment(db: Database, viewer: Viewer) {
@@ -182,7 +182,7 @@ function reportableComment(db: Database, viewer: Viewer) {
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
-    commentsOn('Post', postIdsOn(db, postsOn(referenceablePins)))
+    commentsOn('Post', noteIdsOn(db, notesOn(referenceablePins)))
   );
 }
 
@@ -339,7 +339,7 @@ export function moderatableContent(
     case 'Pin':
       return moderatablePin(db, id, viewer);
     case 'Post':
-      return moderatablePost(db, id, viewer);
+      return moderatableNote(db, id, viewer);
     case 'Comment':
       return moderatableComment(db, id, viewer);
     case 'Map':

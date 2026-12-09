@@ -1,22 +1,22 @@
-import type { ApiCursorPage, PostWithPin } from '@qoodish/api-contract';
+import type { ApiCursorPage, NoteWithPin } from '@qoodish/api-contract';
 import { and, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { FEED_PER_PAGE, nextCursor } from '../cursor.ts';
-import { posts } from '../db/schema.ts';
+import { notes } from '../db/schema.ts';
 import {
   authenticateUser,
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
-import { viewerPostsWithPins } from '../pins.ts';
-import { postsOnPins } from '../posts.ts';
+import { notesOnPins } from '../notes.ts';
+import { viewerNotesWithPins } from '../pins.ts';
 import { feedPage, first } from '../routing.ts';
 import { feedCursorQuery, id, pathParams } from '../validation.ts';
 import {
-  feedPost,
+  feedNote,
   referenceablePin,
   shownTo,
-  visiblePost
+  visibleNote
 } from '../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
@@ -26,20 +26,20 @@ app.use(authenticateUser);
 app.get('/', feedCursorQuery, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const rows = await postsOnPins(
+  const rows = await notesOnPins(
     db,
     feedPage(
       c.req.valid('query').cursor,
-      posts.createdAt,
-      posts.id,
-      feedPost(viewer)
+      notes.createdAt,
+      notes.id,
+      feedNote(viewer)
     )
   )
-    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .orderBy(desc(notes.createdAt), desc(notes.id))
     .limit(FEED_PER_PAGE);
 
-  return c.json<ApiCursorPage<PostWithPin>>({
-    data: await viewerPostsWithPins(db, viewer, rows),
+  return c.json<ApiCursorPage<NoteWithPin>>({
+    data: await viewerNotesWithPins(db, viewer, rows),
     next_cursor: nextCursor(rows)
   });
 });
@@ -47,18 +47,18 @@ app.get('/', feedCursorQuery, async (c) => {
 app.get('/:id', pathParams(z.object({ id })), async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const rows = await postsOnPins(
+  const rows = await notesOnPins(
     db,
     and(
-      eq(posts.id, c.req.valid('param').id),
-      visiblePost(),
-      shownTo(viewer, posts.userId),
+      eq(notes.id, c.req.valid('param').id),
+      visibleNote(),
+      shownTo(viewer, notes.userId),
       referenceablePin(viewer)
     )
   );
 
-  return c.json<PostWithPin>(
-    first(await viewerPostsWithPins(db, viewer, rows))
+  return c.json<NoteWithPin>(
+    first(await viewerNotesWithPins(db, viewer, rows))
   );
 });
 

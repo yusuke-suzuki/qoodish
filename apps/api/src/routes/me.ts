@@ -9,9 +9,9 @@ import type {
   JourneyCheckin,
   JourneySummary,
   Milestone,
+  NoteWithPin,
   Notification,
   Pin,
-  PostWithPin,
   Profile,
   WebPushPreferences
 } from '@qoodish/api-contract';
@@ -54,8 +54,8 @@ import {
   journalBookmarks,
   journals,
   maps,
-  pins,
-  posts
+  notes,
+  pins
 } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import type { Env } from '../env.ts';
@@ -86,17 +86,17 @@ import {
   authenticateUser,
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
+import { postedPinsPage } from '../notes.ts';
 import { readNotification } from '../notifications.ts';
 import {
   discardPin,
-  ownPostOnPin,
+  ownNoteOnPin,
   pinInput,
   revisePin,
+  viewerNotesWithPins,
   viewerPins,
-  viewerPostsWithPins,
-  withdrawPost
+  withdrawNote
 } from '../pins.ts';
-import { postedPinsPage } from '../posts.ts';
 import { first } from '../routing.ts';
 import { profileInput, updateProfile } from '../users.ts';
 import {
@@ -113,8 +113,8 @@ import {
   shownPin,
   type Viewer,
   visible,
-  visiblePost,
-  withoutRemovedPostBy
+  visibleNote,
+  withoutRemovedNoteBy
 } from '../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
@@ -224,7 +224,7 @@ async function ownPin(db: Database, viewer: Viewer, pinId: number) {
           eq(pins.id, pinId),
           eq(pins.userId, viewer.id),
           eq(pins.status, 'published'),
-          withoutRemovedPostBy(viewer.id)
+          withoutRemovedNoteBy(viewer.id)
         )
       )
   );
@@ -267,9 +267,9 @@ app.delete('/pins/:id', idParams, async (c) => {
         eq(pins.userId, viewer.id),
         notExists(
           db
-            .select({ id: posts.id })
-            .from(posts)
-            .where(and(eq(posts.pinId, pins.id), eq(posts.status, 'published')))
+            .select({ id: notes.id })
+            .from(notes)
+            .where(and(eq(notes.pinId, pins.id), eq(notes.status, 'published')))
         )
       )
     );
@@ -277,9 +277,9 @@ app.delete('/pins/:id', idParams, async (c) => {
   if (ownPinWithoutNotes) {
     await discardPin(db, viewer, pinId);
   } else {
-    await withdrawPost(
+    await withdrawNote(
       db,
-      await ownPostOnPin(db, viewer.id, { pinId }, visiblePost()),
+      await ownNoteOnPin(db, viewer.id, { pinId }, visibleNote()),
       { deletesEmptyPin: true }
     );
   }
@@ -297,8 +297,8 @@ app.get('/posts', feedCursorQuery, async (c) => {
     and(shownPin(), or(eq(pins.userId, viewer.id), referenceablePin(viewer)))
   );
 
-  return c.json<ApiCursorPage<PostWithPin>>({
-    data: await viewerPostsWithPins(db, viewer, rows),
+  return c.json<ApiCursorPage<NoteWithPin>>({
+    data: await viewerNotesWithPins(db, viewer, rows),
     next_cursor: nextCursor(rows)
   });
 });

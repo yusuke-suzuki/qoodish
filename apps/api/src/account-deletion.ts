@@ -31,9 +31,9 @@ import {
   journals,
   journeys,
   maps,
+  notes,
   pinProperties,
-  pins,
-  posts
+  pins
 } from './db/schema.ts';
 import type { Env } from './env.ts';
 import { imagesDeletion } from './images.ts';
@@ -53,6 +53,7 @@ import {
   mapRevisionsDeletion,
   mapsDeletion
 } from './maps.ts';
+import { noteRevisionImagesOfImagesDeletion, notesDeletion } from './notes.ts';
 import {
   notificationsOfUserDeletion,
   notificationsOnDeletion
@@ -64,9 +65,8 @@ import {
   pinRevisionImagesOfImagesDeletion,
   pinRevisionsDeletion,
   pinsDeletion,
-  withdrawPostsOf
+  withdrawNotesOf
 } from './pins.ts';
-import { postRevisionImagesOfImagesDeletion, postsDeletion } from './posts.ts';
 import { detachReportsFromUser } from './reports.ts';
 import { userDeletion, userRevisionsDeletion } from './users.ts';
 import { votesByUserDeletion, votesOnDeletion } from './votes.ts';
@@ -84,7 +84,7 @@ function accountDeletion(
     .select({ id: maps.id })
     .from(maps)
     .where(eq(maps.userId, userId));
-  const otherPosts = alias(posts, 'other_posts');
+  const otherNotes = alias(notes, 'other_posts');
   const removedPins = db
     .select({ id: pins.id })
     .from(pins)
@@ -94,13 +94,13 @@ function accountDeletion(
           eq(pins.userId, userId),
           notExists(
             db
-              .select({ id: otherPosts.id })
-              .from(otherPosts)
+              .select({ id: otherNotes.id })
+              .from(otherNotes)
               .where(
                 and(
-                  eq(otherPosts.pinId, pins.id),
-                  eq(otherPosts.status, 'published'),
-                  ne(otherPosts.userId, userId)
+                  eq(otherNotes.pinId, pins.id),
+                  eq(otherNotes.status, 'published'),
+                  ne(otherNotes.userId, userId)
                 )
               )
           )
@@ -108,17 +108,17 @@ function accountDeletion(
         inArray(pins.mapId, ownedMaps)
       )
     );
-  const removedPosts = db
-    .select({ id: posts.id })
-    .from(posts)
+  const removedNotes = db
+    .select({ id: notes.id })
+    .from(notes)
     .where(
       or(
         and(
-          eq(posts.userId, userId),
+          eq(notes.userId, userId),
           or(
-            ne(posts.status, 'published'),
+            ne(notes.status, 'published'),
             notInArray(
-              posts.pinId,
+              notes.pinId,
               db
                 .select({ id: pins.id })
                 .from(pins)
@@ -126,7 +126,7 @@ function accountDeletion(
             )
           )
         ),
-        inArray(posts.pinId, removedPins)
+        inArray(notes.pinId, removedPins)
       )
     );
   const ownedChapters = db
@@ -141,7 +141,7 @@ function accountDeletion(
         eq(comments.userId, userId),
         and(
           eq(comments.commentableType, 'Post'),
-          inArray(comments.commentableId, removedPosts)
+          inArray(comments.commentableId, removedNotes)
         ),
         and(
           eq(comments.commentableType, 'Chapter'),
@@ -174,9 +174,9 @@ function accountDeletion(
     commentsDeletion(db, removedComments),
     ...pinRevisionsDeletion(db, removedPins),
     ...detachJourneysFromPins(db, removedPins),
-    votesOnDeletion(db, 'Post', removedPosts),
-    notificationsOnDeletion(db, 'Post', removedPosts),
-    ...postsDeletion(db, removedPosts),
+    votesOnDeletion(db, 'Post', removedNotes),
+    notificationsOnDeletion(db, 'Post', removedNotes),
+    ...notesDeletion(db, removedNotes),
     pinsDeletion(db, removedPins),
     detachPinRevisionsFromUser(db, userId),
     ...pinPropertiesDeletion(db, removedProperties),
@@ -203,7 +203,7 @@ function accountDeletion(
     userRevisionsDeletion(db, userId),
     mapRevisionImagesOfImagesDeletion(db, ownedImages),
     pinRevisionImagesOfImagesDeletion(db, ownedImages),
-    postRevisionImagesOfImagesDeletion(db, ownedImages),
+    noteRevisionImagesOfImagesDeletion(db, ownedImages),
     chapterRevisionImagesOfImagesDeletion(db, ownedImages),
     checkinImagesOfImagesDeletion(db, ownedImages),
     imagesDeletion(db, ownedImages, deletedImageIds),
@@ -225,7 +225,7 @@ async function deleteOwnedRecords(env: Env, userId: number): Promise<void> {
     .filter((imageId) => imageId !== undefined);
 
   await handOverPinsOf(db, userId);
-  await withdrawPostsOf(db, userId);
+  await withdrawNotesOf(db, userId);
 
   for (const group of chunks(cloudflareIds, IMAGE_DELETION_CONCURRENCY)) {
     await Promise.all(

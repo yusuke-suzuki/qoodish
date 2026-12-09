@@ -22,6 +22,7 @@ import {
   maps,
   milestones,
   moderationDecisions,
+  notes,
   notifications,
   pinProperties,
   pinPropertyOptions,
@@ -29,7 +30,6 @@ import {
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
-  posts,
   reports,
   userPreferences,
   userRevisions,
@@ -43,9 +43,9 @@ import {
   accountOf,
   chapterRevisionsOf,
   checkinImageIdsOf,
-  pinPostOf,
-  pinRevisionsOf,
-  postsOf
+  notesOf,
+  pinNoteOf,
+  pinRevisionsOf
 } from '../test/records.ts';
 import { alice, bob, notFound, variants } from '../test/serialized.ts';
 import {
@@ -157,7 +157,7 @@ describe('GET /me/posts', () => {
       })
       .returning({ id: pins.id });
     const added = await db
-      .insert(posts)
+      .insert(notes)
       .values(
         [ids.latte, hidden?.id ?? 0].map((pinId, index) => ({
           pinId,
@@ -167,7 +167,7 @@ describe('GET /me/posts', () => {
           updatedAt: at(41 + index)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       const { body } = await get('/me/posts', 'alice');
@@ -185,9 +185,9 @@ describe('GET /me/posts', () => {
       });
       expect(body.next_cursor).toBeNull();
     } finally {
-      await db.delete(posts).where(
+      await db.delete(notes).where(
         inArray(
-          posts.id,
+          notes.id,
           added.map(({ id }) => id)
         )
       );
@@ -836,7 +836,7 @@ describe('PUT /me/pins/:id', () => {
       imageIds: [ids.shoyuImage, ids.shoyuSecondImage],
       propertyOptionIds: [ids.salty, ids.sweet]
     });
-    expect((await postsOf(ids.shoyu))[0]?.revisions).toHaveLength(1);
+    expect((await notesOf(ids.shoyu))[0]?.revisions).toHaveLength(1);
   });
 
   it("revises the author's post when the words or the images change", async () => {
@@ -850,18 +850,18 @@ describe('PUT /me/pins/:id', () => {
       image_ids: [ids.shoyuImage, ids.shoyuSecondImage]
     });
 
-    const [post, ...others] = await postsOf(ids.shoyu);
+    const [note, ...others] = await notesOf(ids.shoyu);
 
     expect(others).toEqual([]);
-    expect(post).toMatchObject({
-      id: ids.shoyuPost,
+    expect(note).toMatchObject({
+      id: ids.shoyuNote,
       userId: ids.alice,
       body: 'Richer broth',
       status: 'published',
-      currentRevisionId: post?.revisions.at(-1)?.id
+      currentRevisionId: note?.revisions.at(-1)?.id
     });
     expect(
-      post?.revisions.map(({ userId, body, imageIds }) => ({
+      note?.revisions.map(({ userId, body, imageIds }) => ({
         userId,
         body,
         imageIds
@@ -1009,10 +1009,10 @@ describe('DELETE /me/pins/:id', () => {
       'carol',
       { name: 'Udon', comment: 'Carol on udon', latitude: 35, longitude: 139 }
     );
-    const [post] = created.posts;
+    const [note] = created.posts;
     const path = `/me/pins/${created.id}`;
 
-    await send('DELETE', `/pins/${created.id}/posts/${post.id}`, 'carol');
+    await send('DELETE', `/pins/${created.id}/posts/${note.id}`, 'carol');
     expect((await get(`/pins/${created.id}`, 'carol')).body.posts).toEqual([]);
     expect((await send('DELETE', path, 'alice')).status).toBe(404);
     expect((await send('DELETE', path, 'carol')).status).toBe(204);
@@ -1039,11 +1039,11 @@ describe('DELETE /me/pins/:id', () => {
       userId: ids.alice,
       imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
     });
-    const [post] = await postsOf(ids.shoyu);
+    const [note] = await notesOf(ids.shoyu);
 
-    expect(post?.status).toBe('deleted');
-    expect(post?.revisions.at(-1)).toMatchObject({
-      id: post?.currentRevisionId,
+    expect(note?.status).toBe('deleted');
+    expect(note?.revisions.at(-1)).toMatchObject({
+      id: note?.currentRevisionId,
       status: 'deleted',
       userId: ids.alice,
       imageIds: [ids.shoyuImage, ids.shoyuSecondImage]
@@ -2040,7 +2040,7 @@ describe('DELETE /me/account', () => {
         ...stamp
       });
     await db()
-      .insert(posts)
+      .insert(notes)
       .values({ pinId: bobPin.id, userId: ids.bob, body: 'By Bob', ...stamp });
     const bobPinLeftToAlice = await db()
       .insert(pins)
@@ -2058,7 +2058,7 @@ describe('DELETE /me/account', () => {
 
     fixture.bobPinLeftToAlice = bobPinLeftToAlice.id;
     await db()
-      .insert(posts)
+      .insert(notes)
       .values([
         {
           pinId: bobPinLeftToAlice.id,
@@ -2091,7 +2091,7 @@ describe('DELETE /me/account', () => {
 
     fixture.alicePinOnCafe = alicePinOnCafe.id;
     await db()
-      .insert(posts)
+      .insert(notes)
       .values([
         {
           pinId: alicePinOnCafe.id,
@@ -2177,7 +2177,7 @@ describe('DELETE /me/account', () => {
       .insert(comments)
       .values({
         commentableType: 'Post',
-        commentableId: await pinPostOf(ids.latte),
+        commentableId: await pinNoteOf(ids.latte),
         userId: ids.alice,
         body: 'Nice',
         ...stamp
@@ -2186,7 +2186,7 @@ describe('DELETE /me/account', () => {
       .insert(comments)
       .values({
         commentableType: 'Post',
-        commentableId: ids.shoyuPost,
+        commentableId: ids.shoyuNote,
         userId: ids.bob,
         body: 'On the post',
         ...stamp
@@ -2196,7 +2196,7 @@ describe('DELETE /me/account', () => {
       .values({
         key: 'liked',
         notifiableType: 'Post',
-        notifiableId: ids.shoyuPost,
+        notifiableId: ids.shoyuNote,
         notifierType: 'User',
         notifierId: ids.bob,
         recipientType: 'User',
@@ -2363,8 +2363,8 @@ describe('DELETE /me/account', () => {
 
     const owned = await db().batch([
       db().select().from(pins).where(eq(pins.userId, ids.alice)),
-      db().select().from(posts).where(eq(posts.userId, ids.alice)),
-      db().select().from(posts).where(eq(posts.pinId, fixture.bobPinOnRamen)),
+      db().select().from(notes).where(eq(notes.userId, ids.alice)),
+      db().select().from(notes).where(eq(notes.pinId, fixture.bobPinOnRamen)),
       db().select().from(chapters).where(eq(chapters.userId, ids.alice)),
       db().select().from(comments).where(eq(comments.userId, ids.alice)),
       db().select().from(journeys).where(eq(journeys.userId, ids.alice)),
@@ -2397,7 +2397,7 @@ describe('DELETE /me/account', () => {
         .select()
         .from(votes)
         .where(
-          and(eq(votes.votableType, 'Post'), eq(votes.votableId, ids.shoyuPost))
+          and(eq(votes.votableType, 'Post'), eq(votes.votableId, ids.shoyuNote))
         ),
       db()
         .select()
@@ -2405,7 +2405,7 @@ describe('DELETE /me/account', () => {
         .where(
           and(
             eq(comments.commentableType, 'Post'),
-            eq(comments.commentableId, ids.shoyuPost)
+            eq(comments.commentableId, ids.shoyuNote)
           )
         ),
       db()
@@ -2414,7 +2414,7 @@ describe('DELETE /me/account', () => {
         .where(
           and(
             eq(notifications.notifiableType, 'Post'),
-            eq(notifications.notifiableId, ids.shoyuPost)
+            eq(notifications.notifiableId, ids.shoyuNote)
           )
         ),
       db()
@@ -2529,17 +2529,17 @@ describe('DELETE /me/account', () => {
     );
     expect(bobsImage).toEqual({ id: fixture.bobImage });
 
-    const [pinsOnCafe, postsOnCafe, leftPinRevisions] = await db().batch([
+    const [pinsOnCafe, notesOnCafe, leftPinRevisions] = await db().batch([
       db()
         .select({ id: pins.id, status: pins.status })
         .from(pins)
         .where(inArray(pins.id, [ids.latte, fixture.bobPinLeftToAlice]))
         .orderBy(asc(pins.id)),
       db()
-        .select({ pinId: posts.pinId, userId: posts.userId })
-        .from(posts)
-        .where(inArray(posts.pinId, [ids.latte, fixture.bobPinLeftToAlice]))
-        .orderBy(asc(posts.id)),
+        .select({ pinId: notes.pinId, userId: notes.userId })
+        .from(notes)
+        .where(inArray(notes.pinId, [ids.latte, fixture.bobPinLeftToAlice]))
+        .orderBy(asc(notes.id)),
       db()
         .select({ status: pinRevisions.status, userId: pinRevisions.userId })
         .from(pinRevisions)
@@ -2550,13 +2550,13 @@ describe('DELETE /me/account', () => {
       { id: ids.latte, status: 'published' },
       { id: fixture.bobPinLeftToAlice, status: 'published' }
     ]);
-    expect(postsOnCafe).toEqual([
+    expect(notesOnCafe).toEqual([
       { pinId: ids.latte, userId: ids.bob },
       { pinId: fixture.bobPinLeftToAlice, userId: ids.bob }
     ]);
     expect(leftPinRevisions).toEqual([]);
 
-    const [[handedOver], postsOnHandedOver, [handedOverRevision]] =
+    const [[handedOver], notesOnHandedOver, [handedOverRevision]] =
       await db().batch([
         db()
           .select({
@@ -2567,10 +2567,10 @@ describe('DELETE /me/account', () => {
           .from(pins)
           .where(eq(pins.id, fixture.alicePinOnCafe)),
         db()
-          .select({ userId: posts.userId, status: posts.status })
-          .from(posts)
-          .where(eq(posts.pinId, fixture.alicePinOnCafe))
-          .orderBy(asc(posts.id)),
+          .select({ userId: notes.userId, status: notes.status })
+          .from(notes)
+          .where(eq(notes.pinId, fixture.alicePinOnCafe))
+          .orderBy(asc(notes.id)),
         db()
           .select({
             userId: pinRevisions.userId,
@@ -2587,7 +2587,7 @@ describe('DELETE /me/account', () => {
       status: 'published',
       comment: 'Carol first'
     });
-    expect(postsOnHandedOver).toEqual([
+    expect(notesOnHandedOver).toEqual([
       { userId: ids.bob, status: 'deleted' },
       { userId: ids.carol, status: 'published' },
       { userId: ids.bob, status: 'published' }

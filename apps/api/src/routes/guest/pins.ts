@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
-import { pins, posts, votes } from '../../db/schema.ts';
+import { notes, pins, votes } from '../../db/schema.ts';
 import { ApiError } from '../../errors.ts';
 import { guestPins } from '../../pins.ts';
 import { first } from '../../routing.ts';
@@ -15,7 +15,7 @@ import {
   queryParams,
   searchInput
 } from '../../validation.ts';
-import { notedPin, publicPin, visiblePost } from '../../visibility.ts';
+import { notedPin, publicPin, visibleNote } from '../../visibility.ts';
 
 const RECENT_PINS_LIMIT = 8;
 const POPULAR_PINS_LIMIT = 10;
@@ -76,16 +76,16 @@ app.get('/', listingQuery, async (c) => {
           .select(getTableColumns(pins))
           .from(pins)
           .innerJoin(
-            posts,
+            notes,
             and(
-              eq(posts.pinId, pins.id),
-              eq(posts.userId, pins.userId),
-              visiblePost()
+              eq(notes.pinId, pins.id),
+              eq(notes.userId, pins.userId),
+              visibleNote()
             )
           )
           .innerJoin(
             votes,
-            and(eq(votes.votableType, 'Post'), eq(votes.votableId, posts.id))
+            and(eq(votes.votableType, 'Post'), eq(votes.votableId, notes.id))
           )
           .where(publicPin())
           .groupBy(pins.id)

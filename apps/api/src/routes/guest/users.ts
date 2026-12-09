@@ -2,7 +2,7 @@ import type {
   ApiCursorPage,
   GuestChapter,
   GuestMap,
-  GuestPostWithPin,
+  GuestNoteWithPin,
   GuestUserProfile
 } from '@qoodish/api-contract';
 import { and, asc, desc, eq } from 'drizzle-orm';
@@ -14,8 +14,8 @@ import { nextCursor } from '../../cursor.ts';
 import { chapters, maps } from '../../db/schema.ts';
 import { ApiError } from '../../errors.ts';
 import { guestMaps } from '../../maps.ts';
-import { guestPostsWithPins } from '../../pins.ts';
-import { postedPinsPage } from '../../posts.ts';
+import { postedPinsPage } from '../../notes.ts';
+import { guestNotesWithPins } from '../../pins.ts';
 import { guestProfile } from '../../users.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
 import { publicChapter, publicMap, publicPin } from '../../visibility.ts';
@@ -67,8 +67,8 @@ app.get('/:userId/posts', userParams, feedCursorQuery, async (c) => {
     publicPin()
   );
 
-  return c.json<ApiCursorPage<GuestPostWithPin>>({
-    data: await guestPostsWithPins(db, rows),
+  return c.json<ApiCursorPage<GuestNoteWithPin>>({
+    data: await guestNotesWithPins(db, rows),
     next_cursor: nextCursor(rows)
   });
 });

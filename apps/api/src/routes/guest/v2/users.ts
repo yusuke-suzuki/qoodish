@@ -3,8 +3,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../../app.ts';
 import { nextCursor } from '../../../cursor.ts';
+import { postedPinsPage } from '../../../notes.ts';
 import { guestPins } from '../../../pins.ts';
-import { postedPinsPage } from '../../../posts.ts';
 import { feedCursorQuery, id, pathParams } from '../../../validation.ts';
 import { publicPin } from '../../../visibility.ts';
 

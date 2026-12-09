@@ -18,7 +18,7 @@ type PinAttributes = {
   updated_at: IsoTimestamp;
 };
 
-type PostAttributes = {
+type NoteAttributes = {
   id: number;
   body: string;
   images: Image[];
@@ -27,14 +27,14 @@ type PostAttributes = {
   updated_at: IsoTimestamp;
 };
 
-export type Post = PostAttributes & {
+export type Note = NoteAttributes & {
   author: PostAuthor;
   comments: PinComment[];
   editable: boolean;
   liked: boolean;
 };
 
-export type GuestPost = PostAttributes & {
+export type GuestNote = NoteAttributes & {
   author: UserSummary;
   comments: GuestPinComment[];
 };
@@ -44,9 +44,9 @@ export type PinRef = Pick<
   'id' | 'name' | 'latitude' | 'longitude' | 'property_option_ids' | 'map'
 >;
 
-export type PostWithPin = Post & { pin: PinRef };
+export type NoteWithPin = Note & { pin: PinRef };
 
-export type GuestPostWithPin = GuestPost & { pin: PinRef };
+export type GuestNoteWithPin = GuestNote & { pin: PinRef };
 
 export type Pin = PinAttributes & {
   author: PostAuthor;
@@ -54,11 +54,11 @@ export type Pin = PinAttributes & {
   editable: boolean;
   deletable: boolean;
   liked: boolean;
-  posts: Post[];
+  posts: Note[];
 };
 
 export type GuestPin = PinAttributes & {
   author: UserSummary;
   comments: GuestPinComment[];
-  posts: GuestPost[];
+  posts: GuestNote[];
 };

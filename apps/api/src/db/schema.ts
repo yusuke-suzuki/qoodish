@@ -460,14 +460,14 @@ export const pinRevisionPropertyOptions = sqliteTable(
   ]
 );
 
-export const posts = sqliteTable(
+export const notes = sqliteTable(
   'posts',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     body: text('body').notNull(),
     createdAt: text('created_at').notNull(),
     currentRevisionId: integer('current_revision_id').references(
-      (): AnySQLiteColumn => postRevisions.id,
+      (): AnySQLiteColumn => noteRevisions.id,
       { onDelete: 'set null' }
     ),
     pinId: integer('pin_id')
@@ -490,15 +490,15 @@ export const posts = sqliteTable(
   ]
 );
 
-export const postRevisions = sqliteTable(
+export const noteRevisions = sqliteTable(
   'post_revisions',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     body: text('body').notNull(),
     createdAt: text('created_at').notNull(),
-    postId: integer('post_id')
+    noteId: integer('post_id')
       .notNull()
-      .references(() => posts.id),
+      .references(() => notes.id),
     status: text('status').notNull().default('published'),
     updatedAt: text('updated_at').notNull(),
     userId: integer('user_id')
@@ -506,12 +506,12 @@ export const postRevisions = sqliteTable(
       .references(() => users.id)
   },
   (t) => [
-    index('index_post_revisions_on_post_id_and_id').on(t.postId, t.id),
+    index('index_post_revisions_on_post_id_and_id').on(t.noteId, t.id),
     index('index_post_revisions_on_user_id').on(t.userId)
   ]
 );
 
-export const postRevisionImages = sqliteTable(
+export const noteRevisionImages = sqliteTable(
   'post_revision_images',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
@@ -519,15 +519,15 @@ export const postRevisionImages = sqliteTable(
     imageId: integer('image_id')
       .notNull()
       .references(() => images.id),
-    postRevisionId: integer('post_revision_id')
+    noteRevisionId: integer('post_revision_id')
       .notNull()
-      .references(() => postRevisions.id),
+      .references(() => noteRevisions.id),
     updatedAt: text('updated_at').notNull()
   },
   (t) => [
     uniqueIndex(
       'index_post_revision_images_on_post_revision_id_and_image_id'
-    ).on(t.postRevisionId, t.imageId),
+    ).on(t.noteRevisionId, t.imageId),
     index('index_post_revision_images_on_image_id').on(t.imageId)
   ]
 );

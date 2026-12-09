@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../../db/client.ts';
-import { posts } from '../../db/schema.ts';
+import { notes } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
 import { notFound, variants } from '../../test/serialized.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
@@ -64,7 +64,7 @@ describe('GET /guest/users/:userId/posts', () => {
     const path = `/guest/users/${ids.bob}/posts`;
     const db = database(env.DB);
     const added = await db
-      .insert(posts)
+      .insert(notes)
       .values(
         [ids.shoyu, ids.secretPin].map((pinId, index) => ({
           pinId,
@@ -74,7 +74,7 @@ describe('GET /guest/users/:userId/posts', () => {
           updatedAt: at(40 + index)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       const { body } = await get(path);
@@ -93,9 +93,9 @@ describe('GET /guest/users/:userId/posts', () => {
       ).toEqual([101, 100, ids.latte]);
       expect(second.next_cursor).toBeNull();
     } finally {
-      await db.delete(posts).where(
+      await db.delete(notes).where(
         inArray(
-          posts.id,
+          notes.id,
           added.map(({ id }) => id)
         )
       );

@@ -8,8 +8,8 @@ import {
   comments,
   moderationDecisions,
   mutes,
+  notes,
   notifications,
-  posts,
   votes
 } from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
@@ -18,8 +18,8 @@ import {
   commentRevisionsOf,
   likedNotifications,
   likesBy,
-  pinRevisionsOf,
-  postsOf
+  notesOf,
+  pinRevisionsOf
 } from '../test/records.ts';
 import { dave, seedDave, seedRelations } from '../test/relations.ts';
 import { alice, bob, carol } from '../test/serialized.ts';
@@ -78,7 +78,7 @@ describe('pins', () => {
   });
 
   it('lists the posts on a pin the viewer may see, oldest first', async () => {
-    const post = (userId: number, minute: number, status = 'published') => ({
+    const note = (userId: number, minute: number, status = 'published') => ({
       pinId: ids.shoyu,
       userId,
       body: `Post ${minute}`,
@@ -87,20 +87,20 @@ describe('pins', () => {
       updatedAt: at(minute)
     });
     const added = await db()
-      .insert(posts)
+      .insert(notes)
       .values([
-        post(ids.bob, 40),
-        post(dave.id, 41),
-        post(ids.carol, 42, 'deleted'),
-        post(ids.carol, 43)
+        note(ids.bob, 40),
+        note(dave.id, 41),
+        note(ids.carol, 42, 'deleted'),
+        note(ids.carol, 43)
       ])
-      .returning({ id: posts.id });
-    const [bobPost, davePost, , carolPost] = added.map(({ id }) => id);
+      .returning({ id: notes.id });
+    const [bobNote, daveNote, , carolNote] = added.map(({ id }) => id);
     const [like] = await db()
       .insert(votes)
       .values({
         votableType: 'Post',
-        votableId: bobPost ?? 0,
+        votableId: bobNote ?? 0,
         voterType: 'User',
         voterId: ids.carol,
         createdAt: at(44),
@@ -113,7 +113,7 @@ describe('pins', () => {
 
       expect(asCarol.body.posts).toMatchObject([
         {
-          id: ids.shoyuPost,
+          id: ids.shoyuNote,
           author: { ...alice, blocking: false, muting: false },
           body: 'Notes on Shoyu Ramen',
           comments: [{ id: ids.pinComment, pin_id: ids.shoyu }],
@@ -122,7 +122,7 @@ describe('pins', () => {
           likes_count: 2
         },
         {
-          id: bobPost,
+          id: bobNote,
           author: bob,
           body: 'Post 40',
           images: [],
@@ -132,24 +132,24 @@ describe('pins', () => {
           likes_count: 1,
           created_at: at(40)
         },
-        { id: davePost, author: { id: dave.id } },
-        { id: carolPost, author: carol, editable: true, liked: false }
+        { id: daveNote, author: { id: dave.id } },
+        { id: carolNote, author: carol, editable: true, liked: false }
       ]);
       expect(asCarol.body).toMatchObject({ liked: true, likes_count: 2 });
       expect(
         (await get(`/pins/${ids.shoyu}`, 'alice')).body.posts.map(
           ({ id }: { id: number }) => id
         )
-      ).toEqual([ids.shoyuPost, carolPost]);
+      ).toEqual([ids.shoyuNote, carolNote]);
     } finally {
       await db()
         .delete(votes)
         .where(eq(votes.id, like?.id ?? 0));
       await db()
-        .delete(posts)
+        .delete(notes)
         .where(
           inArray(
-            posts.id,
+            notes.id,
             added.map(({ id }) => id)
           )
         );
@@ -166,7 +166,7 @@ describe('pins', () => {
         (await get(`/pins/${ids.shoyu}`, 'carol')).body.posts.map(
           ({ id }: { id: number }) => id
         )
-      ).toEqual([ids.shoyuPost]);
+      ).toEqual([ids.shoyuNote]);
     } finally {
       await db().delete(mutes).where(eq(mutes.muterId, ids.carol));
     }
@@ -216,8 +216,8 @@ describe('POST/DELETE /pins/:pinId/like', () => {
     expect(missing.status).toBe(404);
     expect(liked.body).toMatchObject({ liked: true, likes_count: 2 });
     expect(again.body).toMatchObject({ liked: true, likes_count: 2 });
-    expect(await likesBy(ids.bob, 'Post', ids.shoyuPost)).toHaveLength(1);
-    expect(await likedNotifications('Post', ids.shoyuPost)).toEqual([
+    expect(await likesBy(ids.bob, 'Post', ids.shoyuNote)).toHaveLength(1);
+    expect(await likedNotifications('Post', ids.shoyuNote)).toEqual([
       { notifierId: ids.bob, recipientId: ids.alice }
     ]);
   });
@@ -226,7 +226,7 @@ describe('POST/DELETE /pins/:pinId/like', () => {
     const { body } = await send('POST', `/pins/${ids.shoyu}/like`, 'alice');
 
     expect(body).toMatchObject({ liked: true, likes_count: 3 });
-    expect(await likedNotifications('Post', ids.shoyuPost)).toHaveLength(1);
+    expect(await likedNotifications('Post', ids.shoyuNote)).toHaveLength(1);
   });
 
   it('answers 404 on a pin the user cannot see', async () => {
@@ -297,10 +297,10 @@ describe('comments on a pin', () => {
     ]);
     expect(comment).toMatchObject({
       commentableType: 'Post',
-      commentableId: ids.shoyuPost
+      commentableId: ids.shoyuNote
     });
     expect(comment?.currentRevisionId).not.toBeNull();
-    expect(await commentNotifications('Post', ids.shoyuPost)).toEqual([
+    expect(await commentNotifications('Post', ids.shoyuNote)).toEqual([
       { notifierId: ids.bob, recipientId: ids.alice }
     ]);
   });
@@ -310,7 +310,7 @@ describe('comments on a pin', () => {
       comment: 'Thanks'
     });
 
-    expect(await commentNotifications('Post', ids.shoyuPost)).toHaveLength(1);
+    expect(await commentNotifications('Post', ids.shoyuNote)).toHaveLength(1);
   });
 
   it('answers 422 for a blank or too long comment', async () => {
@@ -455,15 +455,15 @@ describe('likes without a new vote', () => {
 
     await send('POST', `/pins/${ids.shoyu}/like`, 'bob');
 
-    expect(await likedNotifications('Post', ids.shoyuPost)).toEqual([]);
+    expect(await likedNotifications('Post', ids.shoyuNote)).toEqual([]);
   });
 });
 
 describe('posts on a pin', () => {
   let pinId = 0;
-  let carolPost = 0;
+  let carolNote = 0;
 
-  const postIds = async (caller = 'carol') =>
+  const noteIds = async (caller = 'carol') =>
     (await get(`/pins/${pinId}`, caller)).body.posts.map(
       ({ id }: { id: number }) => id
     );
@@ -497,7 +497,7 @@ describe('posts on a pin', () => {
         likes_count: 0
       }
     ]);
-    carolPost = body.posts[1].id;
+    carolNote = body.posts[1].id;
     expect(await send('POST', path, 'carol', { body: 'Again' })).toMatchObject({
       status: 422,
       body: { detail: 'You have already posted on this pin.' }
@@ -527,7 +527,7 @@ describe('posts on a pin', () => {
   });
 
   it('revises only the own post, mirroring the pin author post on the pin', async () => {
-    const carolPath = `/pins/${pinId}/posts/${carolPost}`;
+    const carolPath = `/pins/${pinId}/posts/${carolNote}`;
 
     expect(
       (await send('PATCH', carolPath, 'alice', { body: 'Taken' })).status
@@ -538,15 +538,15 @@ describe('posts on a pin', () => {
     });
 
     expect(revised.body.posts[1]).toMatchObject({
-      id: carolPost,
+      id: carolNote,
       body: 'Carol again'
     });
     expect(revised.body.comment).toBe('Rich broth');
 
-    const [alicePost] = await postIds();
+    const [aliceNote] = await noteIds();
     const mirrored = await send(
       'PUT',
-      `/pins/${pinId}/posts/${alicePost}`,
+      `/pins/${pinId}/posts/${aliceNote}`,
       'alice',
       { body: 'Richer broth', image_ids: [ids.shoyuSecondImage] }
     );
@@ -556,27 +556,27 @@ describe('posts on a pin', () => {
       images: [{ id: ids.shoyuSecondImage }],
       posts: [
         {
-          id: alicePost,
+          id: aliceNote,
           body: 'Richer broth',
           images: [{ id: ids.shoyuSecondImage }]
         },
-        { id: carolPost }
+        { id: carolNote }
       ]
     });
   });
 
   it('likes and comments on a post of its own', async () => {
-    const path = `/pins/${pinId}/posts/${carolPost}`;
+    const path = `/pins/${pinId}/posts/${carolNote}`;
     const liked = await send('POST', `${path}/like`, 'dave');
 
     expect(liked.body).toMatchObject({
       likes_count: 0,
       posts: [
         { likes_count: 0 },
-        { id: carolPost, liked: true, likes_count: 1 }
+        { id: carolNote, liked: true, likes_count: 1 }
       ]
     });
-    expect(await likedNotifications('Post', carolPost)).toHaveLength(1);
+    expect(await likedNotifications('Post', carolNote)).toHaveLength(1);
 
     const commented = await send('POST', `${path}/comments`, 'dave', {
       comment: 'On Carol'
@@ -616,7 +616,7 @@ describe('posts on a pin', () => {
 
     try {
       expect(
-        (await send('POST', `/pins/${pinId}/posts/${carolPost}/like`, 'dave'))
+        (await send('POST', `/pins/${pinId}/posts/${carolNote}/like`, 'dave'))
           .status
       ).toBe(404);
       expect(
@@ -652,12 +652,12 @@ describe('posts on a pin', () => {
       longitude: 139.6
     });
     const formerPin = created.body.id;
-    const [carolOwnPost] = created.body.posts;
+    const [carolOwnNote] = created.body.posts;
 
     await send('POST', `/pins/${formerPin}/posts`, 'alice', { body: 'Alice' });
     await send(
       'DELETE',
-      `/pins/${formerPin}/posts/${carolOwnPost.id}`,
+      `/pins/${formerPin}/posts/${carolOwnNote.id}`,
       'carol'
     );
 
@@ -691,14 +691,14 @@ describe('posts on a pin', () => {
   });
 
   it('withdraws posts and keeps the pin after the last one', async () => {
-    const [alicePost] = await postIds();
+    const [aliceNote] = await noteIds();
 
     expect(
-      (await send('DELETE', `/pins/${pinId}/posts/${carolPost}`, 'alice'))
+      (await send('DELETE', `/pins/${pinId}/posts/${carolNote}`, 'alice'))
         .status
     ).toBe(404);
     expect(
-      (await send('DELETE', `/pins/${pinId}/posts/${alicePost}`, 'alice'))
+      (await send('DELETE', `/pins/${pinId}/posts/${aliceNote}`, 'alice'))
         .status
     ).toBe(204);
 
@@ -710,15 +710,15 @@ describe('posts on a pin', () => {
       comments: [],
       likes_count: 0
     });
-    expect(await postIds()).toEqual([carolPost]);
+    expect(await noteIds()).toEqual([carolNote]);
     expect((await send('POST', `/pins/${pinId}/like`, 'bob')).status).toBe(404);
 
-    const withoutPost = await send('PUT', `/me/pins/${pinId}`, 'alice', {
+    const withoutNote = await send('PUT', `/me/pins/${pinId}`, 'alice', {
       name: 'Tonkotsu Stand',
       image_ids: [ids.shoyuImage]
     });
 
-    expect(withoutPost.body).toMatchObject({
+    expect(withoutNote.body).toMatchObject({
       name: 'Tonkotsu Stand',
       comment: '',
       images: []
@@ -739,7 +739,7 @@ describe('posts on a pin', () => {
       comment: reposted.body.posts[1].body,
       images: [{ id: ids.shoyuImage }],
       posts: [
-        { id: carolPost },
+        { id: carolNote },
         { author: { id: ids.alice }, images: [{ id: ids.shoyuImage }] }
       ]
     });
@@ -753,7 +753,7 @@ describe('posts on a pin', () => {
       ).status
     ).toBe(204);
     expect(
-      (await send('DELETE', `/pins/${pinId}/posts/${carolPost}`, 'carol'))
+      (await send('DELETE', `/pins/${pinId}/posts/${carolNote}`, 'carol'))
         .status
     ).toBe(204);
 
@@ -767,7 +767,7 @@ describe('posts on a pin', () => {
       posts: []
     });
     expect(
-      (await send('DELETE', `/pins/${pinId}/posts/${carolPost}`, 'carol'))
+      (await send('DELETE', `/pins/${pinId}/posts/${carolNote}`, 'carol'))
         .status
     ).toBe(404);
   });
@@ -813,7 +813,7 @@ describe('PATCH /pins/:id', () => {
       imageIds: [ids.shoyuImage],
       propertyOptionIds: []
     });
-    expect((await postsOf(pinId))[0]?.revisions).toHaveLength(1);
+    expect((await notesOf(pinId))[0]?.revisions).toHaveLength(1);
   });
 
   it('keeps what the request leaves out and writes no revision when nothing changes', async () => {
@@ -875,25 +875,25 @@ describe('DELETE /pins/:id', () => {
     return body.id as number;
   }
 
-  const postStatuses = async (pinId: number) =>
+  const noteStatuses = async (pinId: number) =>
     (
       await db()
-        .select({ status: posts.status })
-        .from(posts)
-        .where(eq(posts.pinId, pinId))
+        .select({ status: notes.status })
+        .from(notes)
+        .where(eq(notes.pinId, pinId))
     ).map(({ status }) => status);
 
   async function emptyPinOfCarol() {
     const pinId = await carolPin(false);
-    const [post] = await db()
-      .select({ id: posts.id })
-      .from(posts)
-      .where(eq(posts.pinId, pinId));
+    const [note] = await db()
+      .select({ id: notes.id })
+      .from(notes)
+      .where(eq(notes.pinId, pinId));
 
     expect(
-      (await send('DELETE', `/pins/${pinId}/posts/${post?.id}`, 'carol')).status
+      (await send('DELETE', `/pins/${pinId}/posts/${note?.id}`, 'carol')).status
     ).toBe(204);
-    expect(await postStatuses(pinId)).toEqual(['deleted']);
+    expect(await noteStatuses(pinId)).toEqual(['deleted']);
 
     return pinId;
   }
@@ -946,7 +946,7 @@ describe('DELETE /pins/:id', () => {
 
     expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(204);
     expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(404);
-    expect(await postStatuses(pinId)).toEqual(['deleted', 'deleted']);
+    expect(await noteStatuses(pinId)).toEqual(['deleted', 'deleted']);
     expect((await pinRevisionsOf(pinId)).at(-1)).toMatchObject({
       userId: ids.alice,
       status: 'deleted'
@@ -968,13 +968,13 @@ describe('DELETE /pins/:id', () => {
     expect(refused.body.detail).toBe(
       'ほかの人のノートがあるため、このピンは削除できません。自分のノートはノートのメニューから削除できます。'
     );
-    expect(await postStatuses(shared)).toEqual(['published', 'published']);
+    expect(await noteStatuses(shared)).toEqual(['published', 'published']);
 
     const own = await carolPin(false);
 
     expect((await send('DELETE', `/pins/${own}`, 'carol')).status).toBe(204);
     expect((await get(`/pins/${own}`, 'alice')).status).toBe(404);
-    expect(await postStatuses(own)).toEqual(['deleted']);
+    expect(await noteStatuses(own)).toEqual(['deleted']);
 
     const empty = await emptyPinOfCarol();
 
@@ -998,19 +998,19 @@ describe('DELETE /pins/:id', () => {
     expect((await send('DELETE', `/pins/${body.id}`, 'carol')).status).toBe(
       404
     );
-    expect(await postStatuses(body.id)).toEqual(['published']);
+    expect(await noteStatuses(body.id)).toEqual(['published']);
   });
 });
 
 describe('posts removed by moderation', () => {
   let decisionDay = 1;
 
-  async function decide(postId: number, outcome: 'removed' | 'kept') {
+  async function decide(noteId: number, outcome: 'removed' | 'kept') {
     await db()
       .insert(moderationDecisions)
       .values({
         moderatableType: 'Post',
-        moderatableId: postId,
+        moderatableId: noteId,
         outcome,
         reason: 'Reviewed',
         staffMemberId: 1,
@@ -1029,33 +1029,33 @@ describe('posts removed by moderation', () => {
     const posted = await send('POST', `/pins/${body.id}/posts`, 'carol', {
       body: 'Carol on miso'
     });
-    const [alicePost, carolPost] = posted.body.posts.map(
+    const [aliceNote, carolNote] = posted.body.posts.map(
       ({ id }: { id: number }) => id
     );
 
-    return { pinId: body.id as number, alicePost, carolPost };
+    return { pinId: body.id as number, aliceNote, carolNote };
   }
 
   it('hides a removed post and refuses to react to or revise it', async () => {
-    const { pinId, alicePost, carolPost } = await sharedPin();
-    const postPath = `/pins/${pinId}/posts/${carolPost}`;
+    const { pinId, aliceNote, carolNote } = await sharedPin();
+    const notePath = `/pins/${pinId}/posts/${carolNote}`;
 
-    await send('POST', `${postPath}/like`, 'alice');
-    await decide(carolPost, 'removed');
+    await send('POST', `${notePath}/like`, 'alice');
+    await decide(carolNote, 'removed');
 
     const { status, body } = await get(`/pins/${pinId}`, 'alice');
 
     expect(status).toBe(200);
-    expect(body.posts.map(({ id }: { id: number }) => id)).toEqual([alicePost]);
-    expect((await send('POST', `${postPath}/like`, 'alice')).status).toBe(404);
+    expect(body.posts.map(({ id }: { id: number }) => id)).toEqual([aliceNote]);
+    expect((await send('POST', `${notePath}/like`, 'alice')).status).toBe(404);
     expect(
-      (await send('POST', `${postPath}/comments`, 'alice', { comment: 'Hi' }))
+      (await send('POST', `${notePath}/comments`, 'alice', { comment: 'Hi' }))
         .status
     ).toBe(404);
     expect(
-      (await send('PATCH', postPath, 'carol', { body: 'Edited' })).status
+      (await send('PATCH', notePath, 'carol', { body: 'Edited' })).status
     ).toBe(404);
-    expect((await send('DELETE', postPath, 'carol')).status).toBe(404);
+    expect((await send('DELETE', notePath, 'carol')).status).toBe(404);
     expect(
       (await send('POST', `/pins/${pinId}/posts`, 'carol', { body: 'Again' }))
         .status
@@ -1068,21 +1068,21 @@ describe('posts removed by moderation', () => {
   });
 
   it('answers the v1 comment and images of the pin author post only while it is shown', async () => {
-    const { pinId, carolPost } = await sharedPin();
-    const pinAuthorPost = (await postsOf(pinId))[0]?.id ?? 0;
+    const { pinId, carolNote } = await sharedPin();
+    const pinAuthorNote = (await notesOf(pinId))[0]?.id ?? 0;
 
     expect((await get(`/pins/${pinId}`, 'carol')).body).toMatchObject({
       comment: 'Alice on miso',
       images: [{ id: ids.shoyuImage }]
     });
 
-    await decide(pinAuthorPost, 'removed');
+    await decide(pinAuthorNote, 'removed');
 
     const { status, body } = await get(`/pins/${pinId}`, 'carol');
 
     expect(status).toBe(200);
     expect(body).toMatchObject({ comment: '', images: [], likes_count: 0 });
-    expect(body.posts.map(({ id }: { id: number }) => id)).toEqual([carolPost]);
+    expect(body.posts.map(({ id }: { id: number }) => id)).toEqual([carolNote]);
     expect(
       (await send('PUT', `/me/pins/${pinId}`, 'alice', { comment: 'Back' }))
         .status
@@ -1090,7 +1090,7 @@ describe('posts removed by moderation', () => {
     expect((await send('DELETE', `/me/pins/${pinId}`, 'alice')).status).toBe(
       404
     );
-    expect((await postsOf(pinId))[0]?.status).toBe('published');
+    expect((await notesOf(pinId))[0]?.status).toBe('published');
   });
 
   it('hides a pin without a shown post until a later decision keeps one', async () => {
@@ -1101,9 +1101,9 @@ describe('posts removed by moderation', () => {
       longitude: 139.6
     });
     const pinId = body.id as number;
-    const postId = (await postsOf(pinId))[0]?.id ?? 0;
+    const noteId = (await notesOf(pinId))[0]?.id ?? 0;
 
-    await decide(postId, 'removed');
+    await decide(noteId, 'removed');
 
     expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(404);
     expect((await get(`/guest/pins/${pinId}`)).status).toBe(404);
@@ -1112,7 +1112,7 @@ describe('posts removed by moderation', () => {
         .status
     ).toBe(404);
 
-    await decide(postId, 'kept');
+    await decide(noteId, 'kept');
 
     expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
     expect((await get(`/guest/pins/${pinId}`)).status).toBe(200);

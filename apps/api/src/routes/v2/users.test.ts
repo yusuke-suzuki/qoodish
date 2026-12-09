@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../../db/client.ts';
-import { posts } from '../../db/schema.ts';
+import { notes } from '../../db/schema.ts';
 import { get } from '../../test/client.ts';
 import { dave, seedDave, seedRelations } from '../../test/relations.ts';
 import { at, ids, seedWorld } from '../../test/world.ts';
@@ -41,7 +41,7 @@ describe('GET /v2/users/:userId/pins', () => {
     const before = await allPinIds(path);
     const db = database(env.DB);
     const added = await db
-      .insert(posts)
+      .insert(notes)
       .values(
         [
           { pinId: ids.shoyu, minute: 40, status: 'published' },
@@ -57,15 +57,15 @@ describe('GET /v2/users/:userId/pins', () => {
           updatedAt: at(minute)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       expect(before.length).toBeGreaterThan(12);
       expect(await allPinIds(path)).toEqual([ids.shoyu, ...before]);
     } finally {
-      await db.delete(posts).where(
+      await db.delete(notes).where(
         inArray(
-          posts.id,
+          notes.id,
           added.map(({ id }) => id)
         )
       );
@@ -75,7 +75,7 @@ describe('GET /v2/users/:userId/pins', () => {
   it('leaves out the pins by authors the viewer blocks', async () => {
     const db = database(env.DB);
     const [added] = await db
-      .insert(posts)
+      .insert(notes)
       .values({
         pinId: ids.shoyu,
         userId: ids.bob,
@@ -83,7 +83,7 @@ describe('GET /v2/users/:userId/pins', () => {
         createdAt: at(40),
         updatedAt: at(40)
       })
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       const path = `/v2/users/${ids.bob}/pins`;
@@ -96,7 +96,7 @@ describe('GET /v2/users/:userId/pins', () => {
         (await get(`/v2/users/${dave.id}/pins`, 'dave')).body
       ).toMatchObject({ data: [{ id: dave.pin }] });
     } finally {
-      await db.delete(posts).where(eq(posts.id, added?.id ?? 0));
+      await db.delete(notes).where(eq(notes.id, added?.id ?? 0));
     }
   });
 

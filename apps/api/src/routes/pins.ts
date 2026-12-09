@@ -11,91 +11,91 @@ import {
   reviseComment
 } from '../comments.ts';
 import type { Database } from '../db/client.ts';
-import { posts } from '../db/schema.ts';
+import { notes } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
 import {
   authenticateUser,
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
+import { newNoteInput, noteInput } from '../notes.ts';
 import {
   discardPin,
   editablePinOf,
-  ownPostOnPin,
-  postOnPin,
+  ownNoteOnPin,
   referenceablePinOf,
-  revisePostOnPin,
+  reviseNoteOnPin,
   reviseSharedPin,
   sharedPinInput,
   viewerPins,
-  withdrawPost
+  withdrawNote,
+  writeNoteOnPin
 } from '../pins.ts';
-import { newPostInput, postInput } from '../posts.ts';
 import { first } from '../routing.ts';
 import { id, jsonBody, pathParams } from '../validation.ts';
-import { isShownTo, type Viewer, visiblePost } from '../visibility.ts';
+import { isShownTo, type Viewer, visibleNote } from '../visibility.ts';
 import { like, unlike } from '../votes.ts';
 
-const postId = id.optional();
+const noteId = id.optional();
 const pinParams = pathParams(z.object({ pinId: id }));
-const postParams = pathParams(z.object({ pinId: id, postId: id }));
-const reactionParams = pathParams(z.object({ pinId: id, postId }));
-const ownCommentParams = pathParams(z.object({ pinId: id, postId, id }));
+const noteParams = pathParams(z.object({ pinId: id, noteId: id }));
+const reactionParams = pathParams(z.object({ pinId: id, noteId }));
+const ownCommentParams = pathParams(z.object({ pinId: id, noteId, id }));
 const commentParams = pathParams(
-  z.object({ pinId: id, postId, commentId: id })
+  z.object({ pinId: id, noteId, commentId: id })
 );
 
-async function reactablePost(
+async function reactableNote(
   db: Database,
   viewer: Viewer,
-  params: { pinId: number; postId?: number }
+  params: { pinId: number; noteId?: number }
 ) {
   const pin = await referenceablePinOf(db, viewer, params.pinId);
-  const [post] = await db
-    .select({ id: posts.id, userId: posts.userId })
-    .from(posts)
+  const [note] = await db
+    .select({ id: notes.id, userId: notes.userId })
+    .from(notes)
     .where(
       and(
-        eq(posts.pinId, pin.id),
-        visiblePost(),
-        params.postId === undefined
-          ? eq(posts.userId, pin.userId)
-          : eq(posts.id, params.postId)
+        eq(notes.pinId, pin.id),
+        visibleNote(),
+        params.noteId === undefined
+          ? eq(notes.userId, pin.userId)
+          : eq(notes.id, params.noteId)
       )
     );
 
   if (
-    !post ||
-    (post.userId !== pin.userId && !isShownTo(viewer, post.userId))
+    !note ||
+    (note.userId !== pin.userId && !isShownTo(viewer, note.userId))
   ) {
     throw new ApiError('NotFound');
   }
 
-  return { pin, post: { type: 'Post', ...post } } as const;
+  return { pin, note: { type: 'Post', ...note } } as const;
 }
 
-function ownPostComment(
+function ownNoteComment(
   db: Database,
   viewerId: number,
-  post: { type: 'Post'; id: number },
+  note: { type: 'Post'; id: number },
   commentId: number
 ) {
   return () =>
     ownComment(db, viewerId, {
-      type: post.type,
-      commentableId: post.id,
+      type: note.type,
+      commentableId: note.id,
       commentId
     });
 }
 
-async function postComment(
+async function noteComment(
   db: Database,
   viewer: Viewer,
-  params: { pinId: number; postId?: number; commentId: number }
+  params: { pinId: number; noteId?: number; commentId: number }
 ) {
-  const { pin, post } = await reactablePost(db, viewer, params);
+  const { pin, note } = await reactableNote(db, viewer, params);
   const comment = await interactableComment(db, viewer, {
-    type: post.type,
-    commentableId: post.id,
+    type: note.type,
+    commentableId: note.id,
     commentId: params.commentId
   });
 
@@ -150,13 +150,13 @@ app.get('/:pinId/likes', pinParams, async (c) => {
   return c.body(null, 204);
 });
 
-app.post('/:pinId/posts', pinParams, jsonBody(newPostInput), async (c) => {
+app.post('/:pinId/posts', pinParams, jsonBody(newNoteInput), async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const readPin = () => editablePinOf(db, viewer, c.req.valid('param').pinId);
   const { body, imageIds } = c.req.valid('json');
 
-  await postOnPin(db, readPin, {
+  await writeNoteOnPin(db, readPin, {
     authorId: viewer.id,
     body,
     imageIds: imageIds ?? []
@@ -167,9 +167,9 @@ app.post('/:pinId/posts', pinParams, jsonBody(newPostInput), async (c) => {
 
 app.on(
   ['PUT', 'PATCH'],
-  '/:pinId/posts/:postId',
-  postParams,
-  jsonBody(postInput),
+  '/:pinId/posts/:noteId',
+  noteParams,
+  jsonBody(noteInput),
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
@@ -177,11 +177,11 @@ app.on(
     const { body, imageIds } = c.req.valid('json');
     const readPin = () => referenceablePinOf(db, viewer, params.pinId);
 
-    await revisePostOnPin(
+    await reviseNoteOnPin(
       db,
       async () => ({
         pin: await readPin(),
-        post: (await ownPostOnPin(db, viewer.id, params, visiblePost())).post
+        note: (await ownNoteOnPin(db, viewer.id, params, visibleNote())).note
       }),
       { editorId: viewer.id, body, imageIds }
     );
@@ -190,16 +190,16 @@ app.on(
   }
 );
 
-app.delete('/:pinId/posts/:postId', postParams, async (c) => {
+app.delete('/:pinId/posts/:noteId', noteParams, async (c) => {
   const db = c.get('db');
 
-  await withdrawPost(
+  await withdrawNote(
     db,
-    await ownPostOnPin(
+    await ownNoteOnPin(
       db,
       c.get('viewer').id,
       c.req.valid('param'),
-      visiblePost()
+      visibleNote()
     )
   );
 
@@ -209,19 +209,19 @@ app.delete('/:pinId/posts/:postId', postParams, async (c) => {
 app.post('/:pinId/like', reactionParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, post } = await reactablePost(db, viewer, c.req.valid('param'));
+  const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
 
-  await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, post);
+  await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, note);
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
 
-app.post('/:pinId/posts/:postId/like', reactionParams, async (c) => {
+app.post('/:pinId/posts/:noteId/like', reactionParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, post } = await reactablePost(db, viewer, c.req.valid('param'));
+  const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
 
-  await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, post);
+  await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, note);
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
@@ -229,19 +229,19 @@ app.post('/:pinId/posts/:postId/like', reactionParams, async (c) => {
 app.delete('/:pinId/like', reactionParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, post } = await reactablePost(db, viewer, c.req.valid('param'));
+  const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
 
-  await unlike(db, viewer.id, post);
+  await unlike(db, viewer.id, note);
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
 
-app.delete('/:pinId/posts/:postId/like', reactionParams, async (c) => {
+app.delete('/:pinId/posts/:noteId/like', reactionParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, post } = await reactablePost(db, viewer, c.req.valid('param'));
+  const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
 
-  await unlike(db, viewer.id, post);
+  await unlike(db, viewer.id, note);
 
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
@@ -253,11 +253,11 @@ app.post(
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
-    const { pin, post } = await reactablePost(db, viewer, c.req.valid('param'));
+    const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
 
     await recordComment(db, c.env.WEB_PUSH_QUEUE, viewer.id, {
-      type: post.type,
-      commentable: post,
+      type: note.type,
+      commentable: note,
       body: c.req.valid('json').comment
     });
 
@@ -266,17 +266,17 @@ app.post(
 );
 
 app.post(
-  '/:pinId/posts/:postId/comments',
+  '/:pinId/posts/:noteId/comments',
   reactionParams,
   jsonBody(commentInput),
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
-    const { pin, post } = await reactablePost(db, viewer, c.req.valid('param'));
+    const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
 
     await recordComment(db, c.env.WEB_PUSH_QUEUE, viewer.id, {
-      type: post.type,
-      commentable: post,
+      type: note.type,
+      commentable: note,
       body: c.req.valid('json').comment
     });
 
@@ -293,9 +293,9 @@ app.on(
     const db = c.get('db');
     const viewer = c.get('viewer');
     const params = c.req.valid('param');
-    const { pin, post } = await reactablePost(db, viewer, params);
+    const { pin, note } = await reactableNote(db, viewer, params);
 
-    await reviseComment(db, ownPostComment(db, viewer.id, post, params.id), {
+    await reviseComment(db, ownNoteComment(db, viewer.id, note, params.id), {
       editorId: viewer.id,
       body: c.req.valid('json').comment
     });
@@ -306,16 +306,16 @@ app.on(
 
 app.on(
   ['PUT', 'PATCH'],
-  '/:pinId/posts/:postId/comments/:id',
+  '/:pinId/posts/:noteId/comments/:id',
   ownCommentParams,
   jsonBody(commentInput),
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
     const params = c.req.valid('param');
-    const { pin, post } = await reactablePost(db, viewer, params);
+    const { pin, note } = await reactableNote(db, viewer, params);
 
-    await reviseComment(db, ownPostComment(db, viewer.id, post, params.id), {
+    await reviseComment(db, ownNoteComment(db, viewer.id, note, params.id), {
       editorId: viewer.id,
       body: c.req.valid('json').comment
     });
@@ -328,11 +328,11 @@ app.delete('/:pinId/comments/:id', ownCommentParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const params = c.req.valid('param');
-  const { pin, post } = await reactablePost(db, viewer, params);
+  const { pin, note } = await reactableNote(db, viewer, params);
 
   await discardComment(
     db,
-    ownPostComment(db, viewer.id, post, params.id),
+    ownNoteComment(db, viewer.id, note, params.id),
     viewer.id
   );
 
@@ -340,17 +340,17 @@ app.delete('/:pinId/comments/:id', ownCommentParams, async (c) => {
 });
 
 app.delete(
-  '/:pinId/posts/:postId/comments/:id',
+  '/:pinId/posts/:noteId/comments/:id',
   ownCommentParams,
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
     const params = c.req.valid('param');
-    const { pin, post } = await reactablePost(db, viewer, params);
+    const { pin, note } = await reactableNote(db, viewer, params);
 
     await discardComment(
       db,
-      ownPostComment(db, viewer.id, post, params.id),
+      ownNoteComment(db, viewer.id, note, params.id),
       viewer.id
     );
 
@@ -359,7 +359,7 @@ app.delete(
 );
 
 app.get('/:pinId/comments/:commentId/likes', commentParams, async (c) => {
-  await postComment(c.get('db'), c.get('viewer'), c.req.valid('param'));
+  await noteComment(c.get('db'), c.get('viewer'), c.req.valid('param'));
 
   return c.body(null, 204);
 });
@@ -367,7 +367,7 @@ app.get('/:pinId/comments/:commentId/likes', commentParams, async (c) => {
 app.post('/:pinId/comments/:commentId/like', commentParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, comment } = await postComment(db, viewer, c.req.valid('param'));
+  const { pin, comment } = await noteComment(db, viewer, c.req.valid('param'));
 
   await like(db, c.env.WEB_PUSH_QUEUE, viewer.id, {
     type: 'Comment',
@@ -379,12 +379,12 @@ app.post('/:pinId/comments/:commentId/like', commentParams, async (c) => {
 });
 
 app.post(
-  '/:pinId/posts/:postId/comments/:commentId/like',
+  '/:pinId/posts/:noteId/comments/:commentId/like',
   commentParams,
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
-    const { pin, comment } = await postComment(
+    const { pin, comment } = await noteComment(
       db,
       viewer,
       c.req.valid('param')
@@ -403,7 +403,7 @@ app.post(
 app.delete('/:pinId/comments/:commentId/like', commentParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
-  const { pin, comment } = await postComment(db, viewer, c.req.valid('param'));
+  const { pin, comment } = await noteComment(db, viewer, c.req.valid('param'));
 
   await unlike(db, viewer.id, { type: 'Comment', id: comment.id });
 
@@ -411,12 +411,12 @@ app.delete('/:pinId/comments/:commentId/like', commentParams, async (c) => {
 });
 
 app.delete(
-  '/:pinId/posts/:postId/comments/:commentId/like',
+  '/:pinId/posts/:noteId/comments/:commentId/like',
   commentParams,
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
-    const { pin, comment } = await postComment(
+    const { pin, comment } = await noteComment(
       db,
       viewer,
       c.req.valid('param')

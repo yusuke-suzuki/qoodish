@@ -9,7 +9,7 @@ import {
   reports
 } from '../db/schema.ts';
 import { send } from '../test/client.ts';
-import { pinPostOf } from '../test/records.ts';
+import { pinNoteOf } from '../test/records.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
 
 const db = () => database(env.DB);
@@ -76,7 +76,7 @@ describe('POST /reports', () => {
     const targets = [
       [
         'Post',
-        ids.shoyuPost,
+        ids.shoyuNote,
         'bob',
         [
           'Notes on Shoyu Ramen',
@@ -124,7 +124,7 @@ describe('POST /reports', () => {
         .insert(comments)
         .values({
           commentableType: 'Post',
-          commentableId: await pinPostOf(pinId),
+          commentableId: await pinNoteOf(pinId),
           userId: ids.alice,
           body,
           createdAt: at(30),
@@ -190,7 +190,7 @@ describe('POST /reports', () => {
         body: 'Carol next'
       }
     );
-    const carolPost = posted.body.posts.at(-1).id as number;
+    const carolNote = posted.body.posts.at(-1).id as number;
     const report = (reporter: string, id: number) =>
       send('POST', '/reports', reporter, {
         moderatable_type: 'Post',
@@ -205,21 +205,21 @@ describe('POST /reports', () => {
     try {
       const before = await reportCount();
 
-      expect((await report('bob', carolPost)).status).toBe(404);
-      expect((await report('bob', await pinPostOf(ids.secretPin))).status).toBe(
+      expect((await report('bob', carolNote)).status).toBe(404);
+      expect((await report('bob', await pinNoteOf(ids.secretPin))).status).toBe(
         404
       );
 
       await db().insert(moderationDecisions).values({
         moderatableType: 'Post',
-        moderatableId: carolPost,
+        moderatableId: carolNote,
         outcome: 'removed',
         reason: 'Reviewed',
         staffMemberId: 1,
         createdAt: currentTimestamp()
       });
 
-      expect((await report('alice', carolPost)).status).toBe(404);
+      expect((await report('alice', carolNote)).status).toBe(404);
       expect(await reportCount()).toBe(before);
     } finally {
       await db().delete(blocks).where(eq(blocks.blockerId, ids.carol));
@@ -228,7 +228,7 @@ describe('POST /reports', () => {
         .where(
           and(
             eq(moderationDecisions.moderatableType, 'Post'),
-            eq(moderationDecisions.moderatableId, carolPost)
+            eq(moderationDecisions.moderatableId, carolNote)
           )
         );
     }

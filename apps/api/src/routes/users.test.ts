@@ -11,8 +11,8 @@ import {
   journalRevisions,
   mapRevisions,
   mutes,
-  pins,
-  posts
+  notes,
+  pins
 } from '../db/schema.ts';
 import { get, idsOf, send } from '../test/client.ts';
 import { accountOf } from '../test/records.ts';
@@ -379,7 +379,7 @@ describe('users', () => {
   it('counts the visible pins the user has a published post on', async () => {
     const db = database(env.DB);
     const added = await db
-      .insert(posts)
+      .insert(notes)
       .values(
         [
           { pinId: ids.shoyu, status: 'published' },
@@ -395,16 +395,16 @@ describe('users', () => {
           updatedAt: at(40)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       expect((await get(`/users/${dave.id}`, 'bob')).body).toMatchObject({
         pins_count: 2
       });
     } finally {
-      await db.delete(posts).where(
+      await db.delete(notes).where(
         inArray(
-          posts.id,
+          notes.id,
           added.map(({ id }) => id)
         )
       );
@@ -474,26 +474,26 @@ describe('users', () => {
 });
 
 describe('GET /users/:userId/posts', () => {
-  async function allPostIds(path: string): Promise<number[]> {
-    const postIds: number[] = [];
+  async function allNoteIds(path: string): Promise<number[]> {
+    const noteIds: number[] = [];
     let cursor: string | null = '';
 
     do {
       const { status, body } = await get(`${path}?cursor=${cursor}`, 'carol');
 
       expect(status).toBe(200);
-      postIds.push(...body.data.map(({ id }: { id: number }) => id));
+      noteIds.push(...body.data.map(({ id }: { id: number }) => id));
       cursor = body.next_cursor;
     } while (cursor);
 
-    return postIds;
+    return noteIds;
   }
 
   it('lists the posts of a user on pins the viewer may see, newest first', async () => {
     const path = `/users/${ids.bob}/posts`;
-    const before = await allPostIds(path);
+    const before = await allNoteIds(path);
     const added = await db()
-      .insert(posts)
+      .insert(notes)
       .values(
         [
           { pinId: ids.shoyu, minute: 40, status: 'published' },
@@ -509,11 +509,11 @@ describe('GET /users/:userId/posts', () => {
           updatedAt: at(minute)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       expect(before.length).toBeGreaterThan(12);
-      expect(await allPostIds(path)).toEqual([added[0]?.id, ...before]);
+      expect(await allNoteIds(path)).toEqual([added[0]?.id, ...before]);
       expect((await get(path, 'carol')).body.data[0]).toMatchObject({
         id: added[0]?.id,
         body: 'Post 40',
@@ -523,10 +523,10 @@ describe('GET /users/:userId/posts', () => {
       });
     } finally {
       await db()
-        .delete(posts)
+        .delete(notes)
         .where(
           inArray(
-            posts.id,
+            notes.id,
             added.map(({ id }) => id)
           )
         );
@@ -548,8 +548,8 @@ describe('GET /users/:userId/posts', () => {
         updatedAt: at(40)
       })
       .returning({ id: pins.id });
-    const [carolPost, bobPost] = await db()
-      .insert(posts)
+    const [carolNote, bobNote] = await db()
+      .insert(notes)
       .values(
         [ids.carol, ids.bob].map((userId, index) => ({
           pinId: pin?.id ?? 0,
@@ -559,7 +559,7 @@ describe('GET /users/:userId/posts', () => {
           updatedAt: at(41 + index)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     await db()
       .insert(blocks)
@@ -567,13 +567,13 @@ describe('GET /users/:userId/posts', () => {
 
     try {
       expect((await idsOf(`/users/${ids.bob}/posts`, 'bob'))[0]).toBe(
-        bobPost?.id
+        bobNote?.id
       );
       expect(await idsOf(`/users/${ids.bob}/posts`, 'alice')).not.toContain(
-        bobPost?.id
+        bobNote?.id
       );
       expect((await idsOf(`/users/${ids.carol}/posts`, 'alice'))[0]).toBe(
-        carolPost?.id
+        carolNote?.id
       );
     } finally {
       await db()
@@ -582,8 +582,8 @@ describe('GET /users/:userId/posts', () => {
           and(eq(blocks.blockerId, ids.alice), eq(blocks.blockedId, ids.carol))
         );
       await db()
-        .delete(posts)
-        .where(eq(posts.pinId, pin?.id ?? 0));
+        .delete(notes)
+        .where(eq(notes.pinId, pin?.id ?? 0));
       await db()
         .delete(pins)
         .where(eq(pins.id, pin?.id ?? 0));
@@ -592,7 +592,7 @@ describe('GET /users/:userId/posts', () => {
 
   it('lists no posts of a user who blocks the viewer', async () => {
     const [added] = await db()
-      .insert(posts)
+      .insert(notes)
       .values({
         pinId: ids.shoyu,
         userId: ids.bob,
@@ -600,7 +600,7 @@ describe('GET /users/:userId/posts', () => {
         createdAt: at(40),
         updatedAt: at(40)
       })
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     await db()
       .insert(blocks)
@@ -618,14 +618,14 @@ describe('GET /users/:userId/posts', () => {
           and(eq(blocks.blockerId, ids.bob), eq(blocks.blockedId, ids.carol))
         );
       await db()
-        .delete(posts)
-        .where(eq(posts.id, added?.id ?? 0));
+        .delete(notes)
+        .where(eq(notes.id, added?.id ?? 0));
     }
   });
 
   it('lists the posts of a user the viewer mutes or blocks', async () => {
     const [added] = await db()
-      .insert(posts)
+      .insert(notes)
       .values({
         pinId: ids.shoyu,
         userId: ids.bob,
@@ -633,7 +633,7 @@ describe('GET /users/:userId/posts', () => {
         createdAt: at(40),
         updatedAt: at(40)
       })
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
     const path = `/users/${ids.bob}/posts`;
     const relations = [
       db()
@@ -668,8 +668,8 @@ describe('GET /users/:userId/posts', () => {
           and(eq(blocks.blockerId, ids.carol), eq(blocks.blockedId, ids.bob))
         );
       await db()
-        .delete(posts)
-        .where(eq(posts.id, added?.id ?? 0));
+        .delete(notes)
+        .where(eq(notes.id, added?.id ?? 0));
     }
   });
 

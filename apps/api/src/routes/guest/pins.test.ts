@@ -2,9 +2,9 @@ import { env } from 'cloudflare:test';
 import { eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../../db/client.ts';
-import { moderationDecisions, posts, votes } from '../../db/schema.ts';
+import { moderationDecisions, notes, votes } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
-import { pinPostOf, withEmptyPin } from '../../test/records.ts';
+import { pinNoteOf, withEmptyPin } from '../../test/records.ts';
 import { alice, bob, variants } from '../../test/serialized.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
 
@@ -51,7 +51,7 @@ const shoyuPin = {
   likes_count: 2,
   posts: [
     {
-      id: ids.shoyuPost,
+      id: ids.shoyuNote,
       author: alice,
       body: 'Notes on Shoyu Ramen',
       images: shoyuImages,
@@ -110,9 +110,9 @@ describe('GET /guest/pins', () => {
 
   it('does not rank a pin by the likes on a removed post', async () => {
     const db = database(env.DB);
-    const lattePost = await pinPostOf(ids.latte);
+    const latteNote = await pinNoteOf(ids.latte);
     const [other] = await db
-      .insert(posts)
+      .insert(notes)
       .values({
         pinId: ids.latte,
         userId: ids.carol,
@@ -120,12 +120,12 @@ describe('GET /guest/pins', () => {
         createdAt: at(30),
         updatedAt: at(30)
       })
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
     const [decision] = await db
       .insert(moderationDecisions)
       .values({
         moderatableType: 'Post',
-        moderatableId: lattePost,
+        moderatableId: latteNote,
         outcome: 'removed',
         reason: 'Reviewed',
         staffMemberId: 1,
@@ -140,19 +140,19 @@ describe('GET /guest/pins', () => {
       await db
         .delete(moderationDecisions)
         .where(eq(moderationDecisions.id, decision?.id ?? 0));
-      await db.delete(posts).where(eq(posts.id, other?.id ?? 0));
+      await db.delete(notes).where(eq(notes.id, other?.id ?? 0));
     }
   });
 
   it('ranks pins by the likes on their posts', async () => {
     const db = database(env.DB);
-    const lattePost = await pinPostOf(ids.latte);
+    const latteNote = await pinNoteOf(ids.latte);
     const added = await db
       .insert(votes)
       .values(
         [ids.bob, ids.carol].map((voterId) => ({
           votableType: 'Post',
-          votableId: lattePost,
+          votableId: latteNote,
           voterType: 'User',
           voterId,
           createdAt: at(30),
