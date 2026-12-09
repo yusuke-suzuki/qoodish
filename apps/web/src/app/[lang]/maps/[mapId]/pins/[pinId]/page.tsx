@@ -10,6 +10,8 @@ import {
   defaultOgImage,
   ogImages
 } from '../../../../../../utils/metadata.ts';
+import { pinDescription } from '../../../../../../utils/pinDescription.ts';
+import { pinPhotos } from '../../../../../../utils/pinPhotos.ts';
 import { pinStructuredData } from '../../../../../../utils/structuredData.ts';
 
 type Props = {
@@ -23,12 +25,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pin = found && String(found.map.id) === mapId ? found : null;
 
   const title = pin ? `${pin.name} - ${pin.map.name} | Qoodish` : 'Qoodish';
-  const description = pin ? pin.comment : dict['meta description'];
+  const description = pin
+    ? pinDescription(pin, lang)
+    : dict['meta description'];
   const keywords = `${
     pin ? `${pin.map.name}, ${pin.name}, ` : ''
   }Qoodish, qoodish, 食べ物, グルメ, 食事, マップ, 地図, 友だち, グループ, 旅行, 観光, 観光スポット, maps, travel, food, group, trip`;
-  const thumbnailUrl =
-    pin && pin.images.length > 0 ? pin.images[0].ogp : defaultOgImage(lang);
+  const thumbnailUrl = (pin && pinPhotos(pin)[0]?.ogp) ?? defaultOgImage(lang);
   const path = `/maps/${mapId}/pins/${pinId}`;
 
   return {

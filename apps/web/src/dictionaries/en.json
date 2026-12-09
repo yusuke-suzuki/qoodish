@@ -563,6 +563,7 @@
   "notes": "Notes",
   "notes count one": "{count} note",
   "notes count other": "{count} notes",
+  "pin meta description": "{name} is a pin on {map}, with {notes}.",
   "no notes yet": "No notes yet.",
   "create note success": "Note added."
 }

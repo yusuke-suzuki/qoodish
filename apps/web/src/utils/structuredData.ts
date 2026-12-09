@@ -8,6 +8,8 @@ import type {
 import { SUPPORT_EMAIL } from './brand.ts';
 import { localePath } from './locales.ts';
 import { SITE_ORIGIN } from './metadata.ts';
+import { pinDescription } from './pinDescription.ts';
+import { pinPhotos } from './pinPhotos.ts';
 
 const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
@@ -109,8 +111,8 @@ export function pinStructuredData(
     mainEntityOfPage: url,
     url,
     headline: pin.name,
-    description: pin.comment,
-    image: pin.images.map((image) => image.ogp),
+    description: pinDescription(pin, lang),
+    image: pinPhotos(pin).map((image) => image.ogp),
     datePublished: pin.created_at,
     dateModified: pin.updated_at,
     inLanguage: lang,

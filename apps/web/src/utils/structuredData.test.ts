@@ -150,11 +150,43 @@ describe('pinStructuredData', () => {
     });
   });
 
-  it('leaves out an empty comment rather than stating it', () => {
-    const data = pinStructuredData({ ...pin, comment: '' }, 'en');
+  it('describes the place by its map and its notes, not by one note', () => {
+    const notes = [note, { ...note, id: 31 }].map(
+      ({ pin: _pin, ...note }) => note
+    );
 
-    assert.ok(data);
-    assert.equal('description' in data, false);
+    assert.equal(
+      pinStructuredData({ ...pin, notes: notes }, 'en')?.description,
+      'Kinkaku-ji is a pin on Kyoto, with 2 notes.'
+    );
+    assert.equal(
+      pinStructuredData({ ...pin, notes: notes.slice(0, 1) }, 'ja')
+        ?.description,
+      '「Kinkaku-ji」は Kyoto にあるピンです。1 件のノートがあります。'
+    );
+  });
+
+  it('shows the photos of every note, in the order of the notes', () => {
+    const photo = (id: number) => ({
+      id,
+      url: `https://example.com/${id}`,
+      avatar: `https://example.com/${id}/avatar`,
+      card: `https://example.com/${id}/card`,
+      hero: `https://example.com/${id}/hero`,
+      ogp: `https://example.com/${id}/ogp`
+    });
+    const { pin: _pin, ...item } = note;
+    const notes = [
+      { ...item, id: 31, images: [] },
+      { ...item, id: 32, images: [photo(1), photo(2)] },
+      { ...item, id: 33, images: [photo(3)] }
+    ];
+
+    assert.deepEqual(pinStructuredData({ ...pin, notes }, 'en')?.image, [
+      'https://example.com/1/ogp',
+      'https://example.com/2/ogp',
+      'https://example.com/3/ogp'
+    ]);
   });
 
   it('leaves out the image when the pin has no photograph', () => {
