@@ -84,7 +84,7 @@ function accountDeletion(
     .select({ id: maps.id })
     .from(maps)
     .where(eq(maps.userId, userId));
-  const otherNotes = alias(notes, 'other_posts');
+  const otherNotes = alias(notes, 'other_notes');
   const removedPins = db
     .select({ id: pins.id })
     .from(pins)
