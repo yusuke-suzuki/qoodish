@@ -1002,6 +1002,28 @@ describe('DELETE /me/pins/:id', () => {
     expect((await get(`/pins/${created.id}`, 'carol')).status).toBe(404);
   });
 
+  it('deletes a pin without notes for its creator only', async () => {
+    const { body: created } = await send(
+      'POST',
+      `/maps/${ids.ramen}/pins`,
+      'carol',
+      { name: 'Udon', comment: 'Carol on udon', latitude: 35, longitude: 139 }
+    );
+    const [post] = created.posts;
+    const path = `/me/pins/${created.id}`;
+
+    await send('DELETE', `/pins/${created.id}/posts/${post.id}`, 'carol');
+    expect((await get(`/pins/${created.id}`, 'carol')).body.posts).toEqual([]);
+    expect((await send('DELETE', path, 'alice')).status).toBe(404);
+    expect((await send('DELETE', path, 'carol')).status).toBe(204);
+    expect((await get(`/pins/${created.id}`, 'carol')).status).toBe(404);
+    expect((await pinRevisionsOf(created.id)).at(-1)).toMatchObject({
+      userId: ids.carol,
+      status: 'deleted'
+    });
+    expect((await send('DELETE', path, 'carol')).status).toBe(404);
+  });
+
   it('discards the pin as a revision, once', async () => {
     const path = `/me/pins/${ids.shoyu}`;
 
@@ -2507,7 +2529,7 @@ describe('DELETE /me/account', () => {
     );
     expect(bobsImage).toEqual({ id: fixture.bobImage });
 
-    const [pinsOnCafe, postsOnCafe, [leftPinRevision]] = await db().batch([
+    const [pinsOnCafe, postsOnCafe, leftPinRevisions] = await db().batch([
       db()
         .select({ id: pins.id, status: pins.status })
         .from(pins)
@@ -2526,13 +2548,13 @@ describe('DELETE /me/account', () => {
 
     expect(pinsOnCafe).toEqual([
       { id: ids.latte, status: 'published' },
-      { id: fixture.bobPinLeftToAlice, status: 'deleted' }
+      { id: fixture.bobPinLeftToAlice, status: 'published' }
     ]);
     expect(postsOnCafe).toEqual([
       { pinId: ids.latte, userId: ids.bob },
       { pinId: fixture.bobPinLeftToAlice, userId: ids.bob }
     ]);
-    expect(leftPinRevision).toEqual({ status: 'deleted', userId: null });
+    expect(leftPinRevisions).toEqual([]);
 
     const [[handedOver], postsOnHandedOver, [handedOverRevision]] =
       await db().batch([
