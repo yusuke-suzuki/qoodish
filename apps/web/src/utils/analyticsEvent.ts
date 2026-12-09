@@ -10,12 +10,12 @@ export type AnalyticsEvent =
     }
   | {
       name: 'add_comment';
-      params: { content_type: 'pin' | 'note' | 'chapter'; item_id: number };
+      params: { content_type: 'note' | 'chapter'; item_id: number };
     }
   | {
       name: 'like';
       params: {
-        content_type: 'pin' | 'note' | 'chapter' | 'comment';
+        content_type: 'note' | 'chapter' | 'comment';
         item_id: number;
       };
     }

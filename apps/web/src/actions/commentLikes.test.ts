@@ -13,14 +13,18 @@ const actions = () => import('./commentLikes.ts');
 beforeEach(resetServerActionMocks);
 
 describe('likeComment', () => {
-  it('likes a pin comment, refreshes the pin and records the like', async () => {
+  it('likes a note comment, refreshes its pin and records the like', async () => {
     const { likeComment } = await actions();
 
-    const result = await likeComment({ type: 'pin', id: 3 }, 21);
+    const result = await likeComment({ type: 'note', id: 12, pinId: 3 }, 21);
 
     assert.deepEqual(result, { success: true });
     assert.deepEqual(apiRequests(), [
-      { path: '/pins/3/comments/21/like', method: 'POST', body: undefined }
+      {
+        path: '/pins/3/notes/12/comments/21/like',
+        method: 'POST',
+        body: undefined
+      }
     ]);
     assert.deepEqual(revalidatedTags(), ['pin:3']);
     assert.deepEqual(recordedEvents(), [
@@ -41,7 +45,7 @@ describe('likeComment', () => {
     const { likeComment } = await actions();
     failWith('Not found', 404);
 
-    const result = await likeComment({ type: 'pin', id: 3 }, 21);
+    const result = await likeComment({ type: 'note', id: 12, pinId: 3 }, 21);
 
     assert.deepEqual(result, { success: false, error: 'Not found' });
     assert.deepEqual(revalidatedTags(), []);
@@ -71,7 +75,7 @@ describe('unlikeComment', () => {
     const { unlikeComment } = await actions();
     failWith();
 
-    const result = await unlikeComment({ type: 'pin', id: 3 }, 21);
+    const result = await unlikeComment({ type: 'note', id: 12, pinId: 3 }, 21);
 
     assert.deepEqual(result, { success: false, error: 'Forbidden' });
     assert.deepEqual(revalidatedTags(), []);
