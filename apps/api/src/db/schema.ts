@@ -461,7 +461,7 @@ export const pinRevisionPropertyOptions = sqliteTable(
 );
 
 export const notes = sqliteTable(
-  'posts',
+  'notes',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     body: text('body').notNull(),
@@ -480,23 +480,23 @@ export const notes = sqliteTable(
       .references(() => users.id)
   },
   (t) => [
-    uniqueIndex('index_posts_on_pin_id_and_user_id_published')
+    uniqueIndex('index_notes_on_pin_id_and_user_id_published')
       .on(t.pinId, t.userId)
       .where(sql`status = 'published'`),
-    index('index_posts_on_current_revision_id').on(t.currentRevisionId),
-    index('index_posts_on_pin_id').on(t.pinId),
-    index('index_posts_on_status_and_created_at').on(t.status, t.createdAt),
-    index('index_posts_on_user_id_and_created_at').on(t.userId, t.createdAt)
+    index('index_notes_on_current_revision_id').on(t.currentRevisionId),
+    index('index_notes_on_pin_id').on(t.pinId),
+    index('index_notes_on_status_and_created_at').on(t.status, t.createdAt),
+    index('index_notes_on_user_id_and_created_at').on(t.userId, t.createdAt)
   ]
 );
 
 export const noteRevisions = sqliteTable(
-  'post_revisions',
+  'note_revisions',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     body: text('body').notNull(),
     createdAt: text('created_at').notNull(),
-    noteId: integer('post_id')
+    noteId: integer('note_id')
       .notNull()
       .references(() => notes.id),
     status: text('status').notNull().default('published'),
@@ -506,29 +506,29 @@ export const noteRevisions = sqliteTable(
       .references(() => users.id)
   },
   (t) => [
-    index('index_post_revisions_on_post_id_and_id').on(t.noteId, t.id),
-    index('index_post_revisions_on_user_id').on(t.userId)
+    index('index_note_revisions_on_note_id_and_id').on(t.noteId, t.id),
+    index('index_note_revisions_on_user_id').on(t.userId)
   ]
 );
 
 export const noteRevisionImages = sqliteTable(
-  'post_revision_images',
+  'note_revision_images',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     createdAt: text('created_at').notNull(),
     imageId: integer('image_id')
       .notNull()
       .references(() => images.id),
-    noteRevisionId: integer('post_revision_id')
+    noteRevisionId: integer('note_revision_id')
       .notNull()
       .references(() => noteRevisions.id),
     updatedAt: text('updated_at').notNull()
   },
   (t) => [
     uniqueIndex(
-      'index_post_revision_images_on_post_revision_id_and_image_id'
+      'index_note_revision_images_on_note_revision_id_and_image_id'
     ).on(t.noteRevisionId, t.imageId),
-    index('index_post_revision_images_on_image_id').on(t.imageId)
+    index('index_note_revision_images_on_image_id').on(t.imageId)
   ]
 );
 

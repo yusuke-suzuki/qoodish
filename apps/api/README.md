@@ -77,6 +77,13 @@ erDiagram
   users |o..o{ moderation_decisions : "moderator_id"
   users ||..o{ mutes : "muted_id"
   users ||..o{ mutes : "muter_id"
+  images ||..o{ note_revision_images : "image_id"
+  note_revisions ||..o{ note_revision_images : "note_revision_id"
+  notes ||..o{ note_revisions : "note_id"
+  users ||..o{ note_revisions : "user_id"
+  note_revisions |o..o{ notes : "current_revision_id"
+  pins ||..o{ notes : "pin_id"
+  users ||..o{ notes : "user_id"
   maps ||..o{ pin_properties : "map_id"
   pin_properties ||..o{ pin_property_options : "pin_property_id"
   images ||..o{ pin_revision_images : "image_id"
@@ -88,13 +95,6 @@ erDiagram
   maps ||..o{ pins : "map_id"
   pin_revisions |o..o{ pins : "current_revision_id"
   users ||..o{ pins : "user_id"
-  images ||..o{ post_revision_images : "image_id"
-  post_revisions ||..o{ post_revision_images : "post_revision_id"
-  posts ||..o{ post_revisions : "post_id"
-  users ||..o{ post_revisions : "user_id"
-  pins ||..o{ posts : "pin_id"
-  post_revisions |o..o{ posts : "current_revision_id"
-  users ||..o{ posts : "user_id"
   users |o..o{ reports : "reporter_id"
   roles ||..o{ role_permissions : "role_id"
   roles ||..o{ staff_member_roles : "role_id"
@@ -325,6 +325,32 @@ erDiagram
     integer muted_id FK
     integer muter_id FK
   }
+  note_revision_images {
+    integer id PK
+    text created_at
+    integer image_id FK
+    integer note_revision_id FK
+    text updated_at
+  }
+  note_revisions {
+    integer id PK
+    text body
+    text created_at
+    integer note_id FK
+    text status
+    text updated_at
+    integer user_id FK
+  }
+  notes {
+    integer id PK
+    text body
+    text created_at
+    integer current_revision_id FK
+    integer pin_id FK
+    text status
+    text updated_at
+    integer user_id FK
+  }
   notifications {
     integer id PK
     text created_at
@@ -395,32 +421,6 @@ erDiagram
     real longitude
     integer map_id FK
     text name
-    text status
-    text updated_at
-    integer user_id FK
-  }
-  post_revision_images {
-    integer id PK
-    text created_at
-    integer image_id FK
-    integer post_revision_id FK
-    text updated_at
-  }
-  post_revisions {
-    integer id PK
-    text body
-    text created_at
-    integer post_id FK
-    text status
-    text updated_at
-    integer user_id FK
-  }
-  posts {
-    integer id PK
-    text body
-    text created_at
-    integer current_revision_id FK
-    integer pin_id FK
     text status
     text updated_at
     integer user_id FK
