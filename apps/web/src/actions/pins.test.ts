@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it, mock } from 'node:test';
-import type { CursorPage, Pin } from '../../types/index.ts';
+import { beforeEach, describe, it } from 'node:test';
 import {
   apiRequests,
   failWith,
@@ -9,19 +8,6 @@ import {
   respondWith,
   revalidatedTags
 } from '../test/serverActionMocks.ts';
-
-const page: CursorPage<Pin> = {
-  items: [{ id: 3 }] as Pin[],
-  nextCursor: 'c2'
-};
-
-const getPinFeed = mock.fn<
-  (lang: string, cursor: string) => Promise<CursorPage<Pin>>
->(async () => page);
-
-mock.module(new URL('../lib/pins.ts', import.meta.url).href, {
-  namedExports: { getPinFeed }
-});
 
 const actions = () => import('./pins.ts');
 
@@ -37,15 +23,6 @@ const params = {
 const pin = { id: 3, map: { id: 2 }, author: { id: 9 } };
 
 beforeEach(resetServerActionMocks);
-
-describe('pin pagination', () => {
-  it('pages the pin feed in the reader’s language', async () => {
-    const { fetchMorePinFeed } = await actions();
-
-    assert.equal(await fetchMorePinFeed('ja', 'c1'), page);
-    assert.deepEqual(getPinFeed.mock.calls.at(-1)?.arguments, ['ja', 'c1']);
-  });
-});
 
 describe('createPin', () => {
   it('creates the pin on the map, refreshes lists and records it', async () => {

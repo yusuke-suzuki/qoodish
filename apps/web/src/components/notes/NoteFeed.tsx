@@ -5,24 +5,24 @@ import { Button, Stack } from '@mui/material';
 import { useParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { Pin } from '../../../types/index.ts';
-import { fetchMorePinFeed } from '../../actions/pins.ts';
+import type { GuestNoteWithPin } from '../../../types/index.ts';
+import { fetchMoreNoteFeed } from '../../actions/notes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';
 import LoadingStatus from '../common/LoadingStatus.tsx';
 import NoContents from '../common/NoContents.tsx';
-import PinGridList from './PinGridList.tsx';
+import NoteGridList from './NoteGridList.tsx';
 
 type Props = {
-  initialPins: Pin[];
+  initialNotes: GuestNoteWithPin[];
   nextCursor: string | null;
 };
 
-export default function PinFeed({ initialPins, nextCursor }: Props) {
+export default function NoteFeed({ initialNotes, nextCursor }: Props) {
   const dictionary = useDictionary();
   const { lang } = useParams<{ lang: string }>();
 
-  const [pins, setPins] = useState(initialPins);
+  const [notes, setNotes] = useState(initialNotes);
   const [cursor, setCursor] = useState(nextCursor);
   const [isPending, startTransition] = useTransition();
 
@@ -33,8 +33,8 @@ export default function PinFeed({ initialPins, nextCursor }: Props) {
 
     startTransition(async () => {
       try {
-        const page = await fetchMorePinFeed(lang, cursor);
-        setPins((prev) => [...prev, ...page.items]);
+        const page = await fetchMoreNoteFeed(lang, cursor);
+        setNotes((prev) => [...prev, ...page.items]);
         setCursor(page.nextCursor);
       } catch {
         enqueueSnackbar(dictionary['load more failed'], { variant: 'error' });
@@ -42,22 +42,22 @@ export default function PinFeed({ initialPins, nextCursor }: Props) {
     });
   };
 
-  const canLoadMore = !isPending && !!cursor && pins.length > 0;
+  const canLoadMore = !isPending && !!cursor && notes.length > 0;
   const loadMoreRef = useLoadMoreOnVisible<HTMLButtonElement>(
     loadMore,
     canLoadMore,
     cursor
   );
 
-  if (pins.length < 1) {
-    return <NoContents icon={Reviews} message={dictionary['no pins yet']} />;
+  if (notes.length < 1) {
+    return <NoContents icon={Reviews} message={dictionary['no notes yet']} />;
   }
 
   return (
     <>
       <LoadingStatus loading={isPending} />
 
-      <PinGridList pins={pins} loading={isPending} />
+      <NoteGridList notes={notes} loading={isPending} />
 
       <Stack alignItems="center" sx={{ mt: 2 }}>
         {canLoadMore && (

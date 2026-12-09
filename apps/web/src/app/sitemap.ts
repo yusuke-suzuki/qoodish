@@ -17,7 +17,7 @@ type Entry = {
 const STATIC_ENTRIES: Entry[] = [
   { path: '/', priority: 1 },
   { path: '/discover', priority: 0.8 },
-  { path: '/pins', priority: 0.7 },
+  { path: '/notes', priority: 0.7 },
   { path: '/chapters', priority: 0.7 },
   { path: '/terms', priority: 0.3 },
   { path: '/privacy', priority: 0.3 }

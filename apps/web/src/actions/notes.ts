@@ -2,6 +2,7 @@
 
 import type {
   CursorPage,
+  GuestNoteWithPin,
   NoteItem,
   NoteWithPin,
   Pin
@@ -9,7 +10,12 @@ import type {
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
-import { getMyNotes, getTimelineNotes, getUserNotes } from '../lib/notes.ts';
+import {
+  getMyNotes,
+  getNoteFeed,
+  getTimelineNotes,
+  getUserNotes
+} from '../lib/notes.ts';
 import { revalidateTags } from '../lib/revalidate.ts';
 
 type NoteParams = {
@@ -27,6 +33,13 @@ export async function fetchMoreTimelineNotes(
   cursor: string
 ): Promise<CursorPage<NoteWithPin>> {
   return getTimelineNotes(cursor);
+}
+
+export async function fetchMoreNoteFeed(
+  lang: string,
+  cursor: string
+): Promise<CursorPage<GuestNoteWithPin>> {
+  return getNoteFeed(lang, cursor);
 }
 
 export async function fetchMoreUserNotes(
