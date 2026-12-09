@@ -554,5 +554,6 @@
   "notes count other": "{count} 件のノート",
   "pin meta description": "「{name}」は {map} にあるピンです。{notes}があります。",
   "no notes yet": "まだノートがありません。",
+  "notes will see here": "ノートを書くとここに表示されます。",
   "create note success": "ノートを書きました"
 }
