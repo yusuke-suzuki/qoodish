@@ -78,7 +78,7 @@ const MAX_CONTENT_SNAPSHOT_LENGTH = 1000;
 
 export const MODERATABLE_TYPES = [
   'Pin',
-  'Post',
+  'Note',
   'Comment',
   'Map',
   'Chapter',
@@ -182,7 +182,7 @@ function reportableComment(db: Database, viewer: Viewer) {
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
-    commentsOn('Post', noteIdsOn(db, notesOn(referenceablePins)))
+    commentsOn('Note', noteIdsOn(db, notesOn(referenceablePins)))
   );
 }
 
@@ -338,7 +338,7 @@ export function moderatableContent(
   switch (type) {
     case 'Pin':
       return moderatablePin(db, id, viewer);
-    case 'Post':
+    case 'Note':
       return moderatableNote(db, id, viewer);
     case 'Comment':
       return moderatableComment(db, id, viewer);

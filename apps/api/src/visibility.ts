@@ -25,7 +25,7 @@ import {
   pins
 } from './db/schema.ts';
 
-export type ContentType = 'Map' | 'Pin' | 'Post' | 'Chapter' | 'Comment';
+export type ContentType = 'Map' | 'Pin' | 'Note' | 'Chapter' | 'Comment';
 
 export type Viewer = {
   id: number;
@@ -122,7 +122,7 @@ function onMap(column: SQLWrapper, condition: SQL | undefined): SQL {
 }
 
 export function visibleNote(): SQL | undefined {
-  return and(eq(notes.status, 'published'), visible(notes.id, 'Post'));
+  return and(eq(notes.status, 'published'), visible(notes.id, 'Note'));
 }
 
 export function notedPin(): SQL {
@@ -160,7 +160,7 @@ export function withoutRemovedNoteBy(userId: number): SQL {
         and(
           eq(notes.userId, userId),
           eq(notes.status, 'published'),
-          not(visible(notes.id, 'Post'))
+          not(visible(notes.id, 'Note'))
         )
       )
   );

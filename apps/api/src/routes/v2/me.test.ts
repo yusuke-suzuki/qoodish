@@ -111,11 +111,11 @@ describe('GET /v2/me/notifications', () => {
     });
   });
 
-  it('leaves out the notifications on a post removed by moderation', async () => {
+  it('leaves out the notifications on a note removed by moderation', async () => {
     const [decision] = await database(env.DB)
       .insert(moderationDecisions)
       .values({
-        moderatableType: 'Post',
+        moderatableType: 'Note',
         moderatableId: ids.shoyuNote,
         outcome: 'removed',
         reason: 'Reviewed',
@@ -232,16 +232,16 @@ describe('GET /v2/me/notifications', () => {
   });
 });
 
-describe('notifications on a post', () => {
+describe('notifications on a note', () => {
   it('shows them as notifications on its pin and reads them', async () => {
     const db = database(env.DB);
     const [noteComment] = await db
       .insert(comments)
       .values({
-        commentableType: 'Post',
+        commentableType: 'Note',
         commentableId: ids.shoyuNote,
         userId: ids.alice,
-        body: 'On the post',
+        body: 'On the note',
         createdAt: at(12),
         updatedAt: at(12)
       })
@@ -279,9 +279,9 @@ describe('notifications on a post', () => {
     await db
       .insert(notifications)
       .values([
-        notification(201, 'Post', ids.shoyuNote, ids.bob),
+        notification(201, 'Note', ids.shoyuNote, ids.bob),
         notification(202, 'Comment', noteComment?.id ?? 0, ids.carol),
-        notification(203, 'Post', deletedNote?.id ?? 0, ids.bob)
+        notification(203, 'Note', deletedNote?.id ?? 0, ids.bob)
       ]);
 
     try {
@@ -328,14 +328,14 @@ describe('notifications on a post', () => {
         .update(notifications)
         .set({ read: false })
         .where(inArray(notifications.id, [1, 2, 3, 9]));
-      await db.delete(comments).where(eq(comments.body, 'On the post'));
+      await db.delete(comments).where(eq(comments.body, 'On the note'));
       await db.delete(notes).where(eq(notes.id, deletedNote?.id ?? 0));
     }
   });
 });
 
 describe('GET /v2/me/pins', () => {
-  it('lists the pins the viewer posted on and may see, newest post first', async () => {
+  it('lists the pins the viewer wrote notes on and may see, newest note first', async () => {
     const before = await idsOf('/v2/me/pins', 'alice');
     const db = database(env.DB);
     const [hidden] = await db

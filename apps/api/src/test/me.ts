@@ -173,15 +173,15 @@ export async function seedMe(binding: D1Database): Promise<void> {
   );
 
   for (const row of [
-    notification(1, 'liked', 'Post', ids.shoyuNote, ids.bob),
-    notification(2, 'liked', 'Post', ids.shoyuNote, ids.carol),
-    notification(3, 'liked', 'Post', ids.shoyuNote, ids.bob),
-    notification(4, 'comment', 'Post', ids.shoyuNote, ids.bob, true),
+    notification(1, 'liked', 'Note', ids.shoyuNote, ids.bob),
+    notification(2, 'liked', 'Note', ids.shoyuNote, ids.carol),
+    notification(3, 'liked', 'Note', ids.shoyuNote, ids.bob),
+    notification(4, 'comment', 'Note', ids.shoyuNote, ids.bob, true),
     notification(5, 'liked', 'Comment', ids.pinComment, ids.carol),
     notification(6, 'published', 'Chapter', ids.draft, ids.carol),
-    notification(7, 'liked', 'Post', deletedPinNote.id, ids.bob),
+    notification(7, 'liked', 'Note', deletedPinNote.id, ids.bob),
     notification(8, 'followed', 'Map', ids.ramen, ids.bob),
-    notification(9, 'liked', 'Post', ids.shoyuNote, dave),
+    notification(9, 'liked', 'Note', ids.shoyuNote, dave),
     notification(10, 'coauthor_invited', 'Map', ids.cafe, ids.bob)
   ]) {
     await db.insert(notifications).values(row);

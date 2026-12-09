@@ -441,7 +441,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
 
   const comment = (
     id: number,
-    type: 'Post' | 'Chapter',
+    type: 'Note' | 'Chapter',
     commentableId: number,
     userId: number,
     status = 'published'
@@ -459,9 +459,9 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   await db
     .insert(comments)
     .values([
-      comment(ids.pinComment, 'Post', ids.shoyuNote, ids.bob),
-      comment(ids.deletedPinComment, 'Post', ids.shoyuNote, ids.bob, 'deleted'),
-      comment(ids.removedPinComment, 'Post', ids.shoyuNote, ids.carol),
+      comment(ids.pinComment, 'Note', ids.shoyuNote, ids.bob),
+      comment(ids.deletedPinComment, 'Note', ids.shoyuNote, ids.bob, 'deleted'),
+      comment(ids.removedPinComment, 'Note', ids.shoyuNote, ids.carol),
       comment(ids.chapterComment, 'Chapter', ids.noodleStory, ids.bob),
       comment(
         ids.deletedChapterComment,
@@ -485,9 +485,9 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   await db
     .insert(votes)
     .values([
-      vote('Post', ids.shoyuNote, ids.bob),
-      vote('Post', ids.shoyuNote, ids.carol),
-      vote('Post', latteNote, ids.alice),
+      vote('Note', ids.shoyuNote, ids.bob),
+      vote('Note', ids.shoyuNote, ids.carol),
+      vote('Note', latteNote, ids.alice),
       vote('Comment', ids.pinComment, ids.alice),
       vote('Chapter', ids.noodleStory, ids.bob),
       vote('Map', ids.ramen, ids.alice)

@@ -72,10 +72,10 @@ describe('POST /reports', () => {
     ]);
   });
 
-  it('files reports on a post, a comment, a map, a chapter, a journal and a user', async () => {
+  it('files reports on a note, a comment, a map, a chapter, a journal and a user', async () => {
     const targets = [
       [
-        'Post',
+        'Note',
         ids.shoyuNote,
         'bob',
         [
@@ -118,12 +118,12 @@ describe('POST /reports', () => {
     }
   });
 
-  it('files a report on a comment on the post of a pin the user can see', async () => {
+  it('files a report on a comment on the note of a pin the user can see', async () => {
     const comment = async (pinId: number, body: string) => {
       const [row] = await db()
         .insert(comments)
         .values({
-          commentableType: 'Post',
+          commentableType: 'Note',
           commentableId: await pinNoteOf(pinId),
           userId: ids.alice,
           body,
@@ -140,25 +140,25 @@ describe('POST /reports', () => {
         moderatable_id: String(id),
         category: 'spam'
       });
-    const shown = await reportOn(await comment(ids.shoyu, 'On the post'));
+    const shown = await reportOn(await comment(ids.shoyu, 'On the note'));
     const hidden = await reportOn(await comment(ids.secretPin, 'In secret'));
 
     expect(shown.status).toBe(201);
-    expect((await filed(shown.body.id))?.contentSnapshot).toBe('On the post');
+    expect((await filed(shown.body.id))?.contentSnapshot).toBe('On the note');
     expect(hidden.status).toBe(404);
   });
 
-  it('files a report on a comment on a post besides the pin author one', async () => {
-    const posted = await send('POST', `/pins/${ids.shoyu}/posts`, 'carol', {
+  it('files a report on a comment on a note besides the pin author one', async () => {
+    const posted = await send('POST', `/pins/${ids.shoyu}/notes`, 'carol', {
       body: 'Carol on Shoyu'
     });
     const [comment] = await db()
       .insert(comments)
       .values({
-        commentableType: 'Post',
-        commentableId: posted.body.posts[1].id,
+        commentableType: 'Note',
+        commentableId: posted.body.notes[1].id,
         userId: ids.alice,
-        body: 'On the post of Carol',
+        body: 'On the note of Carol',
         createdAt: at(30),
         updatedAt: at(30)
       })
@@ -171,11 +171,11 @@ describe('POST /reports', () => {
 
     expect(status).toBe(201);
     expect((await filed(body.id))?.contentSnapshot).toBe(
-      'On the post of Carol'
+      'On the note of Carol'
     );
   });
 
-  it('answers 404 on a post the reporter cannot reference', async () => {
+  it('answers 404 on a note the reporter cannot reference', async () => {
     const created = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
       name: 'Ramen to Share',
       comment: 'Alice first',
@@ -184,16 +184,16 @@ describe('POST /reports', () => {
     });
     const posted = await send(
       'POST',
-      `/pins/${created.body.id}/posts`,
+      `/pins/${created.body.id}/notes`,
       'carol',
       {
         body: 'Carol next'
       }
     );
-    const carolNote = posted.body.posts.at(-1).id as number;
+    const carolNote = posted.body.notes.at(-1).id as number;
     const report = (reporter: string, id: number) =>
       send('POST', '/reports', reporter, {
-        moderatable_type: 'Post',
+        moderatable_type: 'Note',
         moderatable_id: id,
         category: 'spam'
       });
@@ -211,7 +211,7 @@ describe('POST /reports', () => {
       );
 
       await db().insert(moderationDecisions).values({
-        moderatableType: 'Post',
+        moderatableType: 'Note',
         moderatableId: carolNote,
         outcome: 'removed',
         reason: 'Reviewed',
@@ -227,7 +227,7 @@ describe('POST /reports', () => {
         .delete(moderationDecisions)
         .where(
           and(
-            eq(moderationDecisions.moderatableType, 'Post'),
+            eq(moderationDecisions.moderatableType, 'Note'),
             eq(moderationDecisions.moderatableId, carolNote)
           )
         );

@@ -19,7 +19,7 @@ import { notNotifiedYet, recordNotification } from './notifications.ts';
 import { type ContentType, noBlockBetween } from './visibility.ts';
 import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
-export type VotableType = 'Post' | 'Chapter' | 'Comment';
+export type VotableType = 'Note' | 'Chapter' | 'Comment';
 
 type VotableRef = { type: VotableType; id: number };
 

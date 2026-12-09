@@ -100,7 +100,7 @@ export function createApp(options: AppOptions = {}) {
   app.get('/', (c) => c.text('ok'));
   app.route('/guest/maps', guestMaps);
   app.route('/guest/pins', guestPins);
-  app.route('/guest/posts', guestNotes);
+  app.route('/guest/notes', guestNotes);
   app.route('/guest/chapters', guestChapters);
   app.route('/guest/users', guestUsers);
   app.route('/guest/v2/pins', guestV2Pins);
@@ -109,7 +109,7 @@ export function createApp(options: AppOptions = {}) {
   app.route('/users', users);
   app.route('/maps', maps);
   app.route('/pins', pins);
-  app.route('/posts', notes);
+  app.route('/notes', notes);
   app.route('/chapters', chapters);
   app.route('/journals', journals);
   app.route('/images', images);

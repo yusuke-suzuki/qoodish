@@ -24,7 +24,7 @@ describe('GET /guest/v2/users/:userId/pins', () => {
     expect(second.data.map((pin) => pin.id)).toEqual([100, ids.latte]);
   });
 
-  it('lists the public pins a user posted on, newest post first', async () => {
+  it('lists the public pins a user wrote notes on, newest note first', async () => {
     const path = `/guest/v2/users/${ids.bob}/pins`;
     const db = database(env.DB);
     const added = await db
@@ -46,7 +46,7 @@ describe('GET /guest/v2/users/:userId/pins', () => {
 
       expect(body.data[0]).toMatchObject({
         id: ids.shoyu,
-        posts: [{ author: { id: ids.alice } }, { author: { id: ids.bob } }]
+        notes: [{ author: { id: ids.alice } }, { author: { id: ids.bob } }]
       });
       expect(body.data).toHaveLength(12);
       expect(second).toEqual([101, 100, ids.latte]);

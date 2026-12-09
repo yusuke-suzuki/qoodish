@@ -85,7 +85,7 @@ app.get('/', listingQuery, async (c) => {
           )
           .innerJoin(
             votes,
-            and(eq(votes.votableType, 'Post'), eq(votes.votableId, notes.id))
+            and(eq(votes.votableType, 'Note'), eq(votes.votableId, notes.id))
           )
           .where(publicPin())
           .groupBy(pins.id)

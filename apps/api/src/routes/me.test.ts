@@ -101,7 +101,7 @@ describe('GET /me/profile', () => {
   });
 });
 
-describe('own posts', () => {
+describe('own notes', () => {
   it('lists the own published maps, chapters in any status and pins', async () => {
     expect(await idsOf('/me/maps', 'alice')).toEqual([ids.secret, ids.ramen]);
     expect(await idsOf('/me/chapters', 'alice')).toEqual([
@@ -138,9 +138,9 @@ describe('own posts', () => {
   });
 });
 
-describe('GET /me/posts', () => {
-  it('lists the own posts on pins the viewer may see, newest first', async () => {
-    const before = await idsOf('/me/posts', 'alice');
+describe('GET /me/notes', () => {
+  it('lists the own notes on pins the viewer may see, newest first', async () => {
+    const before = await idsOf('/me/notes', 'alice');
     const db = database(env.DB);
     const [hidden] = await db
       .insert(pins)
@@ -170,7 +170,7 @@ describe('GET /me/posts', () => {
       .returning({ id: notes.id });
 
     try {
-      const { body } = await get('/me/posts', 'alice');
+      const { body } = await get('/me/notes', 'alice');
 
       expect(before).toHaveLength(2);
       expect(body.data.map(({ id }: { id: number }) => id)).toEqual([
@@ -196,14 +196,14 @@ describe('GET /me/posts', () => {
   });
 
   it('reads the first of repeated cursors and rejects a malformed one', async () => {
-    const first = await get('/me/posts', 'alice');
+    const first = await get('/me/notes', 'alice');
 
     expect(first.status).toBe(200);
     for (const query of ['?cursor=', '?cursor=&cursor=%25', '?other=%25']) {
-      expect(await get(`/me/posts${query}`, 'alice')).toEqual(first);
+      expect(await get(`/me/notes${query}`, 'alice')).toEqual(first);
     }
     for (const query of ['?cursor=%25', '?cursor=%25&cursor=']) {
-      expect((await get(`/me/posts${query}`, 'alice')).status).toBe(400);
+      expect((await get(`/me/notes${query}`, 'alice')).status).toBe(400);
     }
   });
 });
@@ -394,7 +394,7 @@ describe('PUT /me/notifications/:id', () => {
     expect(await unread()).toEqual([5, 6, 7, 8, 9, 10]);
   });
 
-  it('reads a like on a comment, linking to the post it was left on', async () => {
+  it('reads a like on a comment, linking to the note it was left on', async () => {
     const { body } = await read('PUT', 5, 'alice');
 
     expect(body).toMatchObject({
@@ -839,7 +839,7 @@ describe('PUT /me/pins/:id', () => {
     expect((await notesOf(ids.shoyu))[0]?.revisions).toHaveLength(1);
   });
 
-  it("revises the author's post when the words or the images change", async () => {
+  it("revises the author's note when the words or the images change", async () => {
     await send('PATCH', `/me/pins/${ids.shoyu}`, 'alice', {
       comment: 'Richer broth'
     });
@@ -971,7 +971,7 @@ describe('PUT /me/pins/:id', () => {
 });
 
 describe('DELETE /me/pins/:id', () => {
-  it('withdraws the own post and the pin only with its last post', async () => {
+  it('withdraws the own note and the pin only with its last note', async () => {
     const { body: created } = await send(
       'POST',
       `/maps/${ids.ramen}/pins`,
@@ -980,18 +980,18 @@ describe('DELETE /me/pins/:id', () => {
     );
     const path = `/me/pins/${created.id}`;
     const posted = async () =>
-      (await get(`/pins/${created.id}`, 'carol')).body.posts?.map(
+      (await get(`/pins/${created.id}`, 'carol')).body.notes?.map(
         ({ body }: { body: string }) => body
       );
 
-    await send('POST', `/pins/${created.id}/posts`, 'carol', {
+    await send('POST', `/pins/${created.id}/notes`, 'carol', {
       body: 'Carol on miso'
     });
     expect((await send('DELETE', path, 'bob')).status).toBe(404);
     expect((await send('DELETE', path, 'carol')).status).toBe(204);
     expect(await posted()).toEqual(['Alice on miso']);
 
-    await send('POST', `/pins/${created.id}/posts`, 'carol', {
+    await send('POST', `/pins/${created.id}/notes`, 'carol', {
       body: 'Carol is back'
     });
     expect((await send('DELETE', path, 'alice')).status).toBe(204);
@@ -1009,11 +1009,11 @@ describe('DELETE /me/pins/:id', () => {
       'carol',
       { name: 'Udon', comment: 'Carol on udon', latitude: 35, longitude: 139 }
     );
-    const [note] = created.posts;
+    const [note] = created.notes;
     const path = `/me/pins/${created.id}`;
 
-    await send('DELETE', `/pins/${created.id}/posts/${note.id}`, 'carol');
-    expect((await get(`/pins/${created.id}`, 'carol')).body.posts).toEqual([]);
+    await send('DELETE', `/pins/${created.id}/notes/${note.id}`, 'carol');
+    expect((await get(`/pins/${created.id}`, 'carol')).body.notes).toEqual([]);
     expect((await send('DELETE', path, 'alice')).status).toBe(404);
     expect((await send('DELETE', path, 'carol')).status).toBe(204);
     expect((await get(`/pins/${created.id}`, 'carol')).status).toBe(404);
@@ -2176,7 +2176,7 @@ describe('DELETE /me/account', () => {
     await db()
       .insert(comments)
       .values({
-        commentableType: 'Post',
+        commentableType: 'Note',
         commentableId: await pinNoteOf(ids.latte),
         userId: ids.alice,
         body: 'Nice',
@@ -2185,17 +2185,17 @@ describe('DELETE /me/account', () => {
     await db()
       .insert(comments)
       .values({
-        commentableType: 'Post',
+        commentableType: 'Note',
         commentableId: ids.shoyuNote,
         userId: ids.bob,
-        body: 'On the post',
+        body: 'On the note',
         ...stamp
       });
     await db()
       .insert(notifications)
       .values({
         key: 'liked',
-        notifiableType: 'Post',
+        notifiableType: 'Note',
         notifiableId: ids.shoyuNote,
         notifierType: 'User',
         notifierId: ids.bob,
@@ -2397,14 +2397,14 @@ describe('DELETE /me/account', () => {
         .select()
         .from(votes)
         .where(
-          and(eq(votes.votableType, 'Post'), eq(votes.votableId, ids.shoyuNote))
+          and(eq(votes.votableType, 'Note'), eq(votes.votableId, ids.shoyuNote))
         ),
       db()
         .select()
         .from(comments)
         .where(
           and(
-            eq(comments.commentableType, 'Post'),
+            eq(comments.commentableType, 'Note'),
             eq(comments.commentableId, ids.shoyuNote)
           )
         ),
@@ -2413,7 +2413,7 @@ describe('DELETE /me/account', () => {
         .from(notifications)
         .where(
           and(
-            eq(notifications.notifiableType, 'Post'),
+            eq(notifications.notifiableType, 'Note'),
             eq(notifications.notifiableId, ids.shoyuNote)
           )
         ),

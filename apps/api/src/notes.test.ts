@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 
 describe('createPost', () => {
-  it('writes no post on a pin deleted before the post lands', async () => {
+  it('writes no note on a pin deleted before the note lands', async () => {
     await expect(
       createNote(db(), {
         pinId: ids.deletedPin,
@@ -30,7 +30,7 @@ describe('createPost', () => {
     ).toBe(0);
   });
 
-  it('writes no post of someone who cannot edit the map', async () => {
+  it('writes no note of someone who cannot edit the map', async () => {
     await expect(
       createNote(db(), {
         pinId: ids.shoyu,
@@ -47,7 +47,7 @@ describe('createPost', () => {
     ).toBe(0);
   });
 
-  it('writes no post on a pin removed by moderation', async () => {
+  it('writes no note on a pin removed by moderation', async () => {
     await expect(
       createNote(db(), {
         pinId: ids.removedPin,
@@ -64,7 +64,7 @@ describe('createPost', () => {
     ).toBe(0);
   });
 
-  it('writes no post of the pin owner, whose post mirrors the pin', async () => {
+  it('writes no note of the pin owner, whose note mirrors the pin', async () => {
     const now = currentTimestamp();
     const { id: pinId } = await db()
       .insert(pins)
@@ -92,7 +92,7 @@ describe('createPost', () => {
     expect(await db().$count(notes, eq(notes.pinId, pinId))).toBe(0);
   });
 
-  it('writes no post of someone the pin owner has blocked', async () => {
+  it('writes no note of someone the pin owner has blocked', async () => {
     const now = currentTimestamp();
     const editors = await db()
       .insert(coauthorships)

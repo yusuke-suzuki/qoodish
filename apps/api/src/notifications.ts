@@ -98,7 +98,7 @@ function displayable(db: Database): SQL | undefined {
   const presentPins = present(pins);
   const presentNotes = present(
     notes,
-    and(inArray(notes.pinId, presentPins), visible(notes.id, 'Post'))
+    and(inArray(notes.pinId, presentPins), visible(notes.id, 'Note'))
   );
   const presentChapters = present(chapters);
   const notifiableIn = (type: string, ids: SQLWrapper) =>
@@ -113,7 +113,7 @@ function displayable(db: Database): SQL | undefined {
     );
 
   return or(
-    notifiableIn('Post', presentNotes),
+    notifiableIn('Note', presentNotes),
     notifiableIn('Map', present(maps)),
     notifiableIn('Chapter', presentChapters),
     notifiableIn(
@@ -125,7 +125,7 @@ function displayable(db: Database): SQL | undefined {
           and(
             ne(comments.status, 'deleted'),
             or(
-              commentOn('Post', presentNotes),
+              commentOn('Note', presentNotes),
               commentOn('Chapter', presentChapters)
             )
           )
@@ -421,7 +421,7 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
         )
       })
       .from(notes)
-      .where(or(inIds(notes.id, idsOf('Post')), commentable('Post', notes.id))),
+      .where(or(inIds(notes.id, idsOf('Note')), commentable('Note', notes.id))),
     db
       .select({
         id: maps.id,
@@ -515,7 +515,7 @@ function notifiableResolver([
     ];
   const contents = new Map<string, Content>([
     ...noteRows.map((row): [string, Content] => [
-      `Post:${row.id}`,
+      `Note:${row.id}`,
       { ...row, shownAs: { type: 'Pin', id: row.pinId } }
     ]),
     ...mapRows.map(shownAsItself('Map')),

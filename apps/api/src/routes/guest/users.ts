@@ -58,7 +58,7 @@ app.get('/:userId/chapters', userParams, async (c) => {
   return c.json<GuestChapter[]>(await guestChapters(db, rows));
 });
 
-app.get('/:userId/posts', userParams, feedCursorQuery, async (c) => {
+app.get('/:userId/notes', userParams, feedCursorQuery, async (c) => {
   const db = c.get('db');
   const rows = await postedPinsPage(
     db,

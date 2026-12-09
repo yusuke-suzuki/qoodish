@@ -346,14 +346,14 @@ describe('GET /admin/reports/:id', () => {
     });
   });
 
-  it('names the pin of a comment on its post', async () => {
+  it('names the pin of a comment on its note', async () => {
     const [comment] = await db()
       .insert(comments)
       .values({
-        commentableType: 'Post',
+        commentableType: 'Note',
         commentableId: ids.shoyuNote,
         userId: ids.bob,
-        body: 'On the post',
+        body: 'On the note',
         createdAt: at(30),
         updatedAt: at(30)
       })
@@ -377,8 +377,8 @@ describe('GET /admin/reports/:id', () => {
     }
   });
 
-  it('names the pin of a post', async () => {
-    await file([report(104, 'Post', ids.shoyuNote, ids.carol, at(30))]);
+  it('names the pin of a note', async () => {
+    await file([report(104, 'Note', ids.shoyuNote, ids.carol, at(30))]);
 
     try {
       const { body } = await sendAsStaff(
@@ -388,7 +388,7 @@ describe('GET /admin/reports/:id', () => {
       );
 
       expect(body).toMatchObject({
-        moderatable_type: 'Post',
+        moderatable_type: 'Note',
         moderatable_parent: { type: 'Pin', id: ids.shoyu },
         target_available: true
       });
@@ -503,8 +503,8 @@ describe('POST /admin/reports/:report_id/decision', () => {
     ).toBe('removed');
   });
 
-  it('removes a post and tells its author', async () => {
-    await file([report(105, 'Post', ids.shoyuNote, ids.bob, at(30))]);
+  it('removes a note and tells its author', async () => {
+    await file([report(105, 'Note', ids.shoyuNote, ids.bob, at(30))]);
 
     const sendBatch = vi.spyOn(env.MAIL_QUEUE, 'sendBatch');
 
@@ -516,7 +516,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
 
       expect(status).toBe(201);
       expect(await recorded(body.id)).toMatchObject({
-        moderatableType: 'Post',
+        moderatableType: 'Note',
         moderatableId: ids.shoyuNote,
         authorId: ids.alice,
         outcome: 'removed',
@@ -540,7 +540,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
     } finally {
       await db()
         .delete(moderationDecisions)
-        .where(eq(moderationDecisions.moderatableType, 'Post'));
+        .where(eq(moderationDecisions.moderatableType, 'Note'));
       await db().delete(reports).where(eq(reports.id, 105));
     }
   });

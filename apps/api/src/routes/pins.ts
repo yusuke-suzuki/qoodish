@@ -70,13 +70,13 @@ async function reactableNote(
     throw new ApiError('NotFound');
   }
 
-  return { pin, note: { type: 'Post', ...note } } as const;
+  return { pin, note: { type: 'Note', ...note } } as const;
 }
 
 function ownNoteComment(
   db: Database,
   viewerId: number,
-  note: { type: 'Post'; id: number },
+  note: { type: 'Note'; id: number },
   commentId: number
 ) {
   return () =>
@@ -150,7 +150,7 @@ app.get('/:pinId/likes', pinParams, async (c) => {
   return c.body(null, 204);
 });
 
-app.post('/:pinId/posts', pinParams, jsonBody(newNoteInput), async (c) => {
+app.post('/:pinId/notes', pinParams, jsonBody(newNoteInput), async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const readPin = () => editablePinOf(db, viewer, c.req.valid('param').pinId);
@@ -167,7 +167,7 @@ app.post('/:pinId/posts', pinParams, jsonBody(newNoteInput), async (c) => {
 
 app.on(
   ['PUT', 'PATCH'],
-  '/:pinId/posts/:noteId',
+  '/:pinId/notes/:noteId',
   noteParams,
   jsonBody(noteInput),
   async (c) => {
@@ -190,7 +190,7 @@ app.on(
   }
 );
 
-app.delete('/:pinId/posts/:noteId', noteParams, async (c) => {
+app.delete('/:pinId/notes/:noteId', noteParams, async (c) => {
   const db = c.get('db');
 
   await withdrawNote(
@@ -216,7 +216,7 @@ app.post('/:pinId/like', reactionParams, async (c) => {
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
 
-app.post('/:pinId/posts/:noteId/like', reactionParams, async (c) => {
+app.post('/:pinId/notes/:noteId/like', reactionParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
@@ -236,7 +236,7 @@ app.delete('/:pinId/like', reactionParams, async (c) => {
   return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
 });
 
-app.delete('/:pinId/posts/:noteId/like', reactionParams, async (c) => {
+app.delete('/:pinId/notes/:noteId/like', reactionParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const { pin, note } = await reactableNote(db, viewer, c.req.valid('param'));
@@ -266,7 +266,7 @@ app.post(
 );
 
 app.post(
-  '/:pinId/posts/:noteId/comments',
+  '/:pinId/notes/:noteId/comments',
   reactionParams,
   jsonBody(commentInput),
   async (c) => {
@@ -306,7 +306,7 @@ app.on(
 
 app.on(
   ['PUT', 'PATCH'],
-  '/:pinId/posts/:noteId/comments/:id',
+  '/:pinId/notes/:noteId/comments/:id',
   ownCommentParams,
   jsonBody(commentInput),
   async (c) => {
@@ -340,7 +340,7 @@ app.delete('/:pinId/comments/:id', ownCommentParams, async (c) => {
 });
 
 app.delete(
-  '/:pinId/posts/:noteId/comments/:id',
+  '/:pinId/notes/:noteId/comments/:id',
   ownCommentParams,
   async (c) => {
     const db = c.get('db');
@@ -379,7 +379,7 @@ app.post('/:pinId/comments/:commentId/like', commentParams, async (c) => {
 });
 
 app.post(
-  '/:pinId/posts/:noteId/comments/:commentId/like',
+  '/:pinId/notes/:noteId/comments/:commentId/like',
   commentParams,
   async (c) => {
     const db = c.get('db');
@@ -411,7 +411,7 @@ app.delete('/:pinId/comments/:commentId/like', commentParams, async (c) => {
 });
 
 app.delete(
-  '/:pinId/posts/:noteId/comments/:commentId/like',
+  '/:pinId/notes/:noteId/comments/:commentId/like',
   commentParams,
   async (c) => {
     const db = c.get('db');

@@ -51,7 +51,7 @@ describe('like', () => {
     ]);
   });
 
-  it('enqueues nothing for a repeated like or a like of an own post', async () => {
+  it('enqueues nothing for a repeated like or a like of an own note', async () => {
     const likeCafeStory = () =>
       like(db(), env.WEB_PUSH_QUEUE, ids.alice, {
         type: 'Chapter',
@@ -65,7 +65,7 @@ describe('like', () => {
 
     await likeCafeStory();
     await like(db(), env.WEB_PUSH_QUEUE, ids.bob, {
-      type: 'Post',
+      type: 'Note',
       id: await pinNoteOf(ids.latte),
       userId: ids.bob
     });
@@ -91,13 +91,13 @@ describe('like', () => {
     expect(sendBatch).not.toHaveBeenCalled();
   });
 
-  it('answers 422 on a post the user liked before the block', async () => {
+  it('answers 422 on a note the user liked before the block', async () => {
     const standing = await db()
       .select({ id: votes.id })
       .from(votes)
       .where(
         and(
-          eq(votes.votableType, 'Post'),
+          eq(votes.votableType, 'Note'),
           eq(votes.votableId, ids.shoyuNote),
           eq(votes.voterId, ids.carol)
         )
@@ -106,7 +106,7 @@ describe('like', () => {
     expect(standing).toHaveLength(1);
     await expect(
       like(db(), env.WEB_PUSH_QUEUE, ids.carol, {
-        type: 'Post',
+        type: 'Note',
         id: ids.shoyuNote,
         userId: ids.alice
       })

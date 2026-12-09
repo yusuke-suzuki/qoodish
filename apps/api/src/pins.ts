@@ -292,8 +292,8 @@ export async function loadPins(
       .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId)),
     notesOnQuery(db, noteScope),
     noteImagesOnQuery(db, noteScope),
-    likesQuery(db, 'Post', noteIdsOn(db, noteScope), options.viewerId),
-    commentsQuery(db, commentsOn('Post', noteIdsOn(db, noteScope)), options),
+    likesQuery(db, 'Note', noteIdsOn(db, noteScope), options.viewerId),
+    commentsQuery(db, commentsOn('Note', noteIdsOn(db, noteScope)), options),
     db
       .select({ id: pins.id })
       .from(pins)
@@ -401,7 +401,7 @@ export async function guestPins(
     property_option_ids: pin.propertyOptionIds,
     map,
     likes_count: pin.likes.likes,
-    posts: pin.notes.map(
+    notes: pin.notes.map(
       (note): GuestNote => ({
         id: note.id,
         author: userSummary(note.author),
@@ -454,7 +454,7 @@ export async function viewerPins(
     deletable: pin.deletable,
     liked: pin.likes.liked,
     likes_count: pin.likes.likes,
-    posts: pin.notes
+    notes: pin.notes
       .filter(
         (note) =>
           noteIds !== undefined ||
@@ -502,12 +502,12 @@ function pinRef(pin: Pin | GuestPin): PinRef {
 function withPins<P extends Pin | GuestPin>(
   rows: readonly NoteOnPinRow[],
   loaded: readonly P[]
-): (P['posts'][number] & { pin: PinRef })[] {
+): (P['notes'][number] & { pin: PinRef })[] {
   const pinsById = new Map(loaded.map((pin) => [pin.id, pin]));
 
   return rows.flatMap((row) => {
     const pin = pinsById.get(row.pin.id);
-    const note = pin?.posts.find(({ id }) => id === row.id);
+    const note = pin?.notes.find(({ id }) => id === row.id);
 
     return pin && note ? [{ ...note, pin: pinRef(pin) }] : [];
   });
@@ -899,7 +899,7 @@ async function pinRevisionWrites(
   }
 
   if (createsNote && authorNote) {
-    throw ApiError.invalid(['duplicate_post']);
+    throw ApiError.invalid(['duplicate_note']);
   }
 
   const noteCreated =
@@ -1245,7 +1245,7 @@ export function discardPin(
     ]);
 
     if (discardable.length === 0) {
-      throw new ApiError('Conflict', undefined, ['pin_has_others_posts']);
+      throw new ApiError('Conflict', undefined, ['pin_has_others_notes']);
     }
 
     const others = alias(notes, 'others');

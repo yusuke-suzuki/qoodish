@@ -14,7 +14,7 @@ export type ReportCategory =
 
 export type ModeratableType =
   | 'Pin'
-  | 'Post'
+  | 'Note'
   | 'Comment'
   | 'Map'
   | 'Chapter'

@@ -173,17 +173,17 @@ beforeAll(async () => {
   const [noteComment] = await db()
     .insert(comments)
     .values({
-      commentableType: 'Post',
+      commentableType: 'Note',
       commentableId: ids.shoyuNote,
       userId: ids.bob,
-      body: 'On the post',
+      body: 'On the note',
       ...stamp
     })
     .returning({ id: comments.id });
 
   await recordNotification('likedNote', {
     key: 'liked',
-    notifiableType: 'Post',
+    notifiableType: 'Note',
     notifiableId: ids.shoyuNote,
     notifierId: ids.bob,
     recipientId: ids.alice
@@ -347,7 +347,7 @@ describe('deliverWebPush', () => {
     expect(result.retryMessages).toEqual([]);
   });
 
-  it('sends a notification on a post as one on its pin', async () => {
+  it('sends a notification on a note as one on its pin', async () => {
     const { sent } = mockGoogle();
 
     await deliver(['likedNote', 'likedNoteComment']);

@@ -31,7 +31,7 @@ export const REPORT_CATEGORIES = [
 
 export const MODERATABLE_TYPES = [
   'Pin',
-  'Post',
+  'Note',
   'Comment',
   'Map',
   'Chapter',
@@ -98,7 +98,7 @@ export function publicPath(
       return `/chapters/${id}`;
     case 'User':
       return `/users/${id}`;
-    case 'Post':
+    case 'Note':
     case 'Journal':
     case 'Comment':
       return report.moderatable_parent
