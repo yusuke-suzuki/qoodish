@@ -23,8 +23,8 @@ import {
   comments,
   images,
   mutes,
+  notes,
   notifications,
-  posts,
   users
 } from './db/schema.ts';
 import type { Env } from './env.ts';
@@ -87,14 +87,14 @@ type PushedNotification = {
   notifierImageUrl: string | null;
   commentableType: string | null;
   commentableId: number | null;
-  postPinId: number | null;
+  notePinId: number | null;
 };
 
 type Link = { type: string; id: number };
 
 function shownAs(row: PushedNotification, link: Link): Link {
-  return link.type === 'Post' && row.postPinId !== null
-    ? { type: 'Pin', id: row.postPinId }
+  return link.type === 'Post' && row.notePinId !== null
+    ? { type: 'Pin', id: row.notePinId }
     : link;
 }
 
@@ -151,7 +151,7 @@ async function pushedNotifications(
       notifierImageUrl: images.url,
       commentableType: comments.commentableType,
       commentableId: comments.commentableId,
-      postPinId: posts.pinId
+      notePinId: notes.pinId
     })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.notifierId))
@@ -164,15 +164,15 @@ async function pushedNotifications(
       )
     )
     .leftJoin(
-      posts,
+      notes,
       or(
         and(
           eq(notifications.notifiableType, 'Post'),
-          eq(posts.id, notifications.notifiableId)
+          eq(notes.id, notifications.notifiableId)
         ),
         and(
           eq(comments.commentableType, 'Post'),
-          eq(posts.id, comments.commentableId)
+          eq(notes.id, comments.commentableId)
         )
       )
     )

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { encodeCursor } from '../../cursor.ts';
 import { database } from '../../db/client.ts';
-import { posts } from '../../db/schema.ts';
+import { notes } from '../../db/schema.ts';
 import { get } from '../../test/client.ts';
 import { at, FEED_PIN_COUNT, ids, seedWorld } from '../../test/world.ts';
 
@@ -13,13 +13,13 @@ beforeAll(async () => {
 
 const db = () => database(env.DB);
 
-async function postOn(pinId: number): Promise<number> {
-  const [post] = await db()
-    .select({ id: posts.id })
-    .from(posts)
-    .where(eq(posts.pinId, pinId));
+async function noteOn(pinId: number): Promise<number> {
+  const [note] = await db()
+    .select({ id: notes.id })
+    .from(notes)
+    .where(eq(notes.pinId, pinId));
 
-  return post?.id ?? 0;
+  return note?.id ?? 0;
 }
 
 type FeedPage = {
@@ -30,7 +30,7 @@ type FeedPage = {
 describe('GET /guest/posts', () => {
   it('leaves out a withdrawn post without shortening the page', async () => {
     const [withdrawn] = await db()
-      .insert(posts)
+      .insert(notes)
       .values({
         pinId: ids.shoyu,
         userId: ids.carol,
@@ -39,7 +39,7 @@ describe('GET /guest/posts', () => {
         createdAt: at(30),
         updatedAt: at(30)
       })
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       const page = (await get('/guest/posts')).body as FeedPage;
@@ -48,8 +48,8 @@ describe('GET /guest/posts', () => {
       expect(page.data.map(({ id }) => id)).not.toContain(withdrawn?.id);
     } finally {
       await db()
-        .delete(posts)
-        .where(eq(posts.id, withdrawn?.id ?? 0));
+        .delete(notes)
+        .where(eq(notes.id, withdrawn?.id ?? 0));
     }
   });
 
@@ -81,10 +81,10 @@ describe('GET /guest/posts', () => {
 
 describe('GET /guest/posts/:id', () => {
   it('serializes a public post with its pin', async () => {
-    expect(await get(`/guest/posts/${ids.shoyuPost}`)).toMatchObject({
+    expect(await get(`/guest/posts/${ids.shoyuNote}`)).toMatchObject({
       status: 200,
       body: {
-        id: ids.shoyuPost,
+        id: ids.shoyuNote,
         author: { id: ids.alice },
         body: 'Notes on Shoyu Ramen',
         likes_count: 2,
@@ -96,7 +96,7 @@ describe('GET /guest/posts/:id', () => {
   it('answers 404 for a post that is not public', async () => {
     const statuses = await Promise.all(
       [ids.deletedPin, ids.removedPin, ids.secretPin].map(async (pinId) => {
-        return (await get(`/guest/posts/${await postOn(pinId)}`)).status;
+        return (await get(`/guest/posts/${await noteOn(pinId)}`)).status;
       })
     );
 

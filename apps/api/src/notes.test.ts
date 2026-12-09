@@ -2,8 +2,8 @@ import { env } from 'cloudflare:test';
 import { and, eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { currentTimestamp, database } from './db/client.ts';
-import { blocks, coauthorships, pins, posts } from './db/schema.ts';
-import { createPost } from './posts.ts';
+import { blocks, coauthorships, notes, pins } from './db/schema.ts';
+import { createNote } from './notes.ts';
 import { ids, seedWorld } from './test/world.ts';
 
 const db = () => database(env.DB);
@@ -15,7 +15,7 @@ beforeAll(async () => {
 describe('createPost', () => {
   it('writes no post on a pin deleted before the post lands', async () => {
     await expect(
-      createPost(db(), {
+      createNote(db(), {
         pinId: ids.deletedPin,
         authorId: ids.carol,
         body: 'Too late',
@@ -24,15 +24,15 @@ describe('createPost', () => {
     ).rejects.toThrow();
     expect(
       await db().$count(
-        posts,
-        and(eq(posts.pinId, ids.deletedPin), eq(posts.userId, ids.carol))
+        notes,
+        and(eq(notes.pinId, ids.deletedPin), eq(notes.userId, ids.carol))
       )
     ).toBe(0);
   });
 
   it('writes no post of someone who cannot edit the map', async () => {
     await expect(
-      createPost(db(), {
+      createNote(db(), {
         pinId: ids.shoyu,
         authorId: ids.bob,
         body: 'Not an editor',
@@ -41,15 +41,15 @@ describe('createPost', () => {
     ).rejects.toThrow();
     expect(
       await db().$count(
-        posts,
-        and(eq(posts.pinId, ids.shoyu), eq(posts.userId, ids.bob))
+        notes,
+        and(eq(notes.pinId, ids.shoyu), eq(notes.userId, ids.bob))
       )
     ).toBe(0);
   });
 
   it('writes no post on a pin removed by moderation', async () => {
     await expect(
-      createPost(db(), {
+      createNote(db(), {
         pinId: ids.removedPin,
         authorId: ids.carol,
         body: 'Removed already',
@@ -58,8 +58,8 @@ describe('createPost', () => {
     ).rejects.toThrow();
     expect(
       await db().$count(
-        posts,
-        and(eq(posts.pinId, ids.removedPin), eq(posts.userId, ids.carol))
+        notes,
+        and(eq(notes.pinId, ids.removedPin), eq(notes.userId, ids.carol))
       )
     ).toBe(0);
   });
@@ -82,14 +82,14 @@ describe('createPost', () => {
       .get();
 
     await expect(
-      createPost(db(), {
+      createNote(db(), {
         pinId,
         authorId: ids.carol,
         body: 'Owner',
         imageIds: []
       })
     ).rejects.toThrow();
-    expect(await db().$count(posts, eq(posts.pinId, pinId))).toBe(0);
+    expect(await db().$count(notes, eq(notes.pinId, pinId))).toBe(0);
   });
 
   it('writes no post of someone the pin owner has blocked', async () => {
@@ -121,7 +121,7 @@ describe('createPost', () => {
     const openPinId = await pinByAlice('Open to Carol');
     const blockedPinId = await pinByAlice('Blocked from Carol');
 
-    await createPost(db(), {
+    await createNote(db(), {
       pinId: openPinId,
       authorId: ids.carol,
       body: 'Before the block',
@@ -135,15 +135,15 @@ describe('createPost', () => {
       .get();
 
     await expect(
-      createPost(db(), {
+      createNote(db(), {
         pinId: blockedPinId,
         authorId: ids.carol,
         body: 'Blocked',
         imageIds: []
       })
     ).rejects.toThrow();
-    expect(await db().$count(posts, eq(posts.pinId, openPinId))).toBe(1);
-    expect(await db().$count(posts, eq(posts.pinId, blockedPinId))).toBe(0);
+    expect(await db().$count(notes, eq(notes.pinId, openPinId))).toBe(1);
+    expect(await db().$count(notes, eq(notes.pinId, blockedPinId))).toBe(0);
 
     await db().delete(blocks).where(eq(blocks.id, block.id));
     await db()

@@ -8,19 +8,19 @@ import {
   pinPropertyOptions,
   pins
 } from './db/schema.ts';
+import { createNote, publishedNoteOf } from './notes.ts';
 import {
   createPin,
   editablePinOf,
   handOverPinsOf,
-  ownPostOnPin,
-  postOnPin,
+  ownNoteOnPin,
+  reviseNoteOnPin,
   revisePin,
-  revisePostOnPin,
-  reviseSharedPin
+  reviseSharedPin,
+  writeNoteOnPin
 } from './pins.ts';
-import { createPost, publishedPostOf } from './posts.ts';
 import { first } from './routing.ts';
-import { pinPostOf, pinRevisionsOf } from './test/records.ts';
+import { pinNoteOf, pinRevisionsOf } from './test/records.ts';
 import { ids, seedWorld } from './test/world.ts';
 import { shownPin } from './visibility.ts';
 
@@ -44,7 +44,7 @@ describe('revisePin', () => {
           imageIds: undefined,
           propertyOptionIds: undefined
         },
-        authorPostId: (await pinPostOf(ids.shoyu)) + 1000
+        authorNoteId: (await pinNoteOf(ids.shoyu)) + 1000
       })
     ).rejects.toMatchObject({ status: 404 });
     expect((await readShoyu()).comment).toBe(before.comment);
@@ -69,7 +69,7 @@ describe('handOverPinsOf', () => {
       .returning({ id: pins.id })
       .get();
 
-    await createPost(db(), {
+    await createNote(db(), {
       pinId,
       authorId: ids.alice,
       body: 'Same text',
@@ -103,7 +103,7 @@ describe('handOverPinsOf', () => {
       .returning({ id: pins.id })
       .get();
 
-    await createPost(db(), {
+    await createNote(db(), {
       pinId,
       authorId: ids.alice,
       body: 'Removed later',
@@ -115,7 +115,7 @@ describe('handOverPinsOf', () => {
       .values({
         moderatableType: 'Post',
         moderatableId:
-          (await publishedPostOf(db(), { pinId, authorId: ids.alice }))?.id ??
+          (await publishedNoteOf(db(), { pinId, authorId: ids.alice }))?.id ??
           0,
         outcome: 'removed',
         reason: 'Reviewed',
@@ -172,11 +172,11 @@ function readOwnedByCarolFirst(pinId: number) {
   };
 }
 
-describe('postOnPin', () => {
+describe('writeNoteOnPin', () => {
   it('mirrors the post on the pin when its author took the pin over after the read', async () => {
     const { id: pinId } = await pinOnRamen(ids.alice);
 
-    await postOnPin(db(), readOwnedByCarolFirst(pinId), {
+    await writeNoteOnPin(db(), readOwnedByCarolFirst(pinId), {
       authorId: ids.alice,
       body: 'Now mine',
       imageIds: []
@@ -186,25 +186,25 @@ describe('postOnPin', () => {
 
     expect(pin.comment).toBe('Now mine');
     expect(
-      await publishedPostOf(db(), { pinId, authorId: ids.alice })
+      await publishedNoteOf(db(), { pinId, authorId: ids.alice })
     ).toMatchObject({ body: 'Now mine' });
   });
 });
 
-describe('postOnPin by the pin owner', () => {
+describe('writeNoteOnPin by the pin owner', () => {
   it('answers 404 without writing when the owner can no longer post on the pin', async () => {
     const { id: pinId } = await pinOnRamen(ids.bob);
     const revisionsBefore = await pinRevisionsOf(pinId);
 
     await expect(
-      postOnPin(
+      writeNoteOnPin(
         db(),
         async () =>
           first(await db().select().from(pins).where(eq(pins.id, pinId))),
         { authorId: ids.bob, body: 'Not an editor any more', imageIds: [] }
       )
     ).rejects.toMatchObject({ status: 404 });
-    expect(await publishedPostOf(db(), { pinId, authorId: ids.bob })).toBe(
+    expect(await publishedNoteOf(db(), { pinId, authorId: ids.bob })).toBe(
       undefined
     );
     expect(
@@ -219,17 +219,17 @@ describe('revisePostOnPin', () => {
     const created = await pinOnRamen(ids.alice);
     const readPin = readOwnedByCarolFirst(created.id);
 
-    await postOnPin(
+    await writeNoteOnPin(
       db(),
       async () =>
         first(await db().select().from(pins).where(eq(pins.id, created.id))),
       { authorId: ids.alice, body: 'Before', imageIds: [] }
     );
-    await revisePostOnPin(
+    await reviseNoteOnPin(
       db(),
       async () => ({
         pin: await readPin(),
-        post: (await ownPostOnPin(db(), ids.alice, { pinId: created.id })).post
+        note: (await ownNoteOnPin(db(), ids.alice, { pinId: created.id })).note
       }),
       { editorId: ids.alice, body: 'After', imageIds: undefined }
     );
@@ -240,7 +240,7 @@ describe('revisePostOnPin', () => {
 
     expect(pin.comment).toBe('After');
     expect(
-      await publishedPostOf(db(), { pinId: created.id, authorId: ids.alice })
+      await publishedNoteOf(db(), { pinId: created.id, authorId: ids.alice })
     ).toMatchObject({ body: 'After' });
   });
 });
@@ -281,11 +281,11 @@ describe('revisePostOnPin by the pin owner', () => {
     const readPin = async () =>
       first(await db().select().from(pins).where(eq(pins.id, created.id)));
 
-    await revisePostOnPin(
+    await reviseNoteOnPin(
       db(),
       async () => ({
         pin: await readPin(),
-        post: (await ownPostOnPin(db(), ids.alice, { pinId: created.id })).post
+        note: (await ownNoteOnPin(db(), ids.alice, { pinId: created.id })).note
       }),
       { editorId: ids.alice, body: 'After', imageIds: undefined }
     );

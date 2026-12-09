@@ -1,46 +1,46 @@
-import type { ApiCursorPage, GuestPostWithPin } from '@qoodish/api-contract';
+import type { ApiCursorPage, GuestNoteWithPin } from '@qoodish/api-contract';
 import { and, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
 import { FEED_PER_PAGE, nextCursor } from '../../cursor.ts';
-import { posts } from '../../db/schema.ts';
-import { guestPostsWithPins } from '../../pins.ts';
-import { postsOnPins } from '../../posts.ts';
+import { notes } from '../../db/schema.ts';
+import { notesOnPins } from '../../notes.ts';
+import { guestNotesWithPins } from '../../pins.ts';
 import { feedPage, first } from '../../routing.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
-import { publicPost } from '../../visibility.ts';
+import { publicNote } from '../../visibility.ts';
 
 const app = new Hono<AppEnv>();
 
 app.get('/', feedCursorQuery, async (c) => {
   const db = c.get('db');
-  const rows = await postsOnPins(
+  const rows = await notesOnPins(
     db,
     feedPage(
       c.req.valid('query').cursor,
-      posts.createdAt,
-      posts.id,
-      publicPost()
+      notes.createdAt,
+      notes.id,
+      publicNote()
     )
   )
-    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .orderBy(desc(notes.createdAt), desc(notes.id))
     .limit(FEED_PER_PAGE);
 
-  return c.json<ApiCursorPage<GuestPostWithPin>>({
-    data: await guestPostsWithPins(db, rows),
+  return c.json<ApiCursorPage<GuestNoteWithPin>>({
+    data: await guestNotesWithPins(db, rows),
     next_cursor: nextCursor(rows)
   });
 });
 
 app.get('/:id', pathParams(z.object({ id })), async (c) => {
   const db = c.get('db');
-  const rows = await postsOnPins(
+  const rows = await notesOnPins(
     db,
-    and(eq(posts.id, c.req.valid('param').id), publicPost())
+    and(eq(notes.id, c.req.valid('param').id), publicNote())
   );
 
-  return c.json<GuestPostWithPin>(first(await guestPostsWithPins(db, rows)));
+  return c.json<GuestNoteWithPin>(first(await guestNotesWithPins(db, rows)));
 });
 
 export default app;

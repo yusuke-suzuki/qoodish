@@ -38,10 +38,10 @@ import {
   images,
   mapRevisionImages,
   maps,
+  noteRevisionImages,
+  notes,
   notifications,
   pins,
-  postRevisionImages,
-  posts,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
@@ -88,7 +88,7 @@ function groupKey(row: {
 
 function displayable(db: Database): SQL | undefined {
   const present = (
-    table: typeof pins | typeof posts | typeof maps | typeof chapters,
+    table: typeof pins | typeof notes | typeof maps | typeof chapters,
     condition?: SQL
   ) =>
     db
@@ -96,9 +96,9 @@ function displayable(db: Database): SQL | undefined {
       .from(table)
       .where(and(ne(table.status, 'deleted'), condition));
   const presentPins = present(pins);
-  const presentPosts = present(
-    posts,
-    and(inArray(posts.pinId, presentPins), visible(posts.id, 'Post'))
+  const presentNotes = present(
+    notes,
+    and(inArray(notes.pinId, presentPins), visible(notes.id, 'Post'))
   );
   const presentChapters = present(chapters);
   const notifiableIn = (type: string, ids: SQLWrapper) =>
@@ -113,7 +113,7 @@ function displayable(db: Database): SQL | undefined {
     );
 
   return or(
-    notifiableIn('Post', presentPosts),
+    notifiableIn('Post', presentNotes),
     notifiableIn('Map', present(maps)),
     notifiableIn('Chapter', presentChapters),
     notifiableIn(
@@ -125,7 +125,7 @@ function displayable(db: Database): SQL | undefined {
           and(
             ne(comments.status, 'deleted'),
             or(
-              commentOn('Post', presentPosts),
+              commentOn('Post', presentNotes),
               commentOn('Chapter', presentChapters)
             )
           )
@@ -405,23 +405,23 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
   return [
     db
       .select({
-        id: posts.id,
-        pinId: posts.pinId,
-        status: posts.status,
+        id: notes.id,
+        pinId: notes.pinId,
+        status: notes.status,
         imageUrl: firstImageUrl(
           db
             .select({ url: images.url })
-            .from(postRevisionImages)
-            .innerJoin(images, eq(images.id, postRevisionImages.imageId))
+            .from(noteRevisionImages)
+            .innerJoin(images, eq(images.id, noteRevisionImages.imageId))
             .where(
-              eq(postRevisionImages.postRevisionId, posts.currentRevisionId)
+              eq(noteRevisionImages.noteRevisionId, notes.currentRevisionId)
             )
             .orderBy(asc(images.id))
             .limit(1)
         )
       })
-      .from(posts)
-      .where(or(inIds(posts.id, idsOf('Post')), commentable('Post', posts.id))),
+      .from(notes)
+      .where(or(inIds(notes.id, idsOf('Post')), commentable('Post', notes.id))),
     db
       .select({
         id: maps.id,
@@ -502,7 +502,7 @@ type Shown = {
 type Content = Notifiable & { shownAs: NotifiableLink };
 
 function notifiableResolver([
-  postRows,
+  noteRows,
   mapRows,
   chapterRows,
   commentRows
@@ -514,7 +514,7 @@ function notifiableResolver([
       { ...row, shownAs: { type, id: row.id } }
     ];
   const contents = new Map<string, Content>([
-    ...postRows.map((row): [string, Content] => [
+    ...noteRows.map((row): [string, Content] => [
       `Post:${row.id}`,
       { ...row, shownAs: { type: 'Pin', id: row.pinId } }
     ]),

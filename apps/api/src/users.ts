@@ -21,8 +21,8 @@ import {
   images,
   journals,
   maps,
+  notes,
   pins,
-  posts,
   userRevisions,
   users,
   votes
@@ -34,7 +34,7 @@ import { recordDefaultJournal } from './journals.ts';
 import { recordDefaultMap } from './maps.ts';
 import { first } from './routing.ts';
 import { id, optionalText, text } from './validation.ts';
-import { shownPin, type Viewer, visiblePost } from './visibility.ts';
+import { shownPin, type Viewer, visibleNote } from './visibility.ts';
 
 const USER_NAME_LIMIT = 50;
 const USER_BIOGRAPHY_LIMIT = 160;
@@ -349,12 +349,12 @@ export function profileCounts(db: Database) {
       .as('bookmarked_maps_count'),
     pinsCount: db
       .$count(
-        posts,
+        notes,
         and(
-          eq(posts.userId, users.id),
-          visiblePost(),
+          eq(notes.userId, users.id),
+          visibleNote(),
           inArray(
-            posts.pinId,
+            notes.pinId,
             db.select({ id: pins.id }).from(pins).where(shownPin())
           )
         )

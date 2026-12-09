@@ -170,28 +170,28 @@ beforeAll(async () => {
     notifierId: ids.alice,
     recipientId: erin
   });
-  const [postComment] = await db()
+  const [noteComment] = await db()
     .insert(comments)
     .values({
       commentableType: 'Post',
-      commentableId: ids.shoyuPost,
+      commentableId: ids.shoyuNote,
       userId: ids.bob,
       body: 'On the post',
       ...stamp
     })
     .returning({ id: comments.id });
 
-  await recordNotification('likedPost', {
+  await recordNotification('likedNote', {
     key: 'liked',
     notifiableType: 'Post',
-    notifiableId: ids.shoyuPost,
+    notifiableId: ids.shoyuNote,
     notifierId: ids.bob,
     recipientId: ids.alice
   });
-  await recordNotification('likedPostComment', {
+  await recordNotification('likedNoteComment', {
     key: 'liked',
     notifiableType: 'Comment',
-    notifiableId: postComment?.id ?? 0,
+    notifiableId: noteComment?.id ?? 0,
     notifierId: ids.alice,
     recipientId: ids.bob
   });
@@ -350,7 +350,7 @@ describe('deliverWebPush', () => {
   it('sends a notification on a post as one on its pin', async () => {
     const { sent } = mockGoogle();
 
-    await deliver(['likedPost', 'likedPostComment']);
+    await deliver(['likedNote', 'likedNoteComment']);
 
     expect(sent).toEqual(
       expect.arrayContaining([
@@ -358,7 +358,7 @@ describe('deliverWebPush', () => {
           token: 'alice-device',
           data: expect.objectContaining({
             click_action: `${env.WEB_ENDPOINT}/pins/${ids.shoyu}`,
-            notification_id: String(notificationIds.likedPost),
+            notification_id: String(notificationIds.likedNote),
             notifiable_id: String(ids.shoyu),
             notifiable_type: 'pin'
           })
@@ -367,7 +367,7 @@ describe('deliverWebPush', () => {
           token: 'bob-phone',
           data: expect.objectContaining({
             click_action: `${env.WEB_ENDPOINT}/pins/${ids.shoyu}`,
-            notification_id: String(notificationIds.likedPostComment),
+            notification_id: String(notificationIds.likedNoteComment),
             notifiable_type: 'comment'
           })
         }

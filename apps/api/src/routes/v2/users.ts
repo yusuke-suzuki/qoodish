@@ -9,8 +9,8 @@ import {
   type ViewerEnv
 } from '../../middleware/authenticate-user.ts';
 import { requireUser } from '../../middleware/require-user.ts';
+import { postedPinsPage } from '../../notes.ts';
 import { viewerPins } from '../../pins.ts';
-import { postedPinsPage } from '../../posts.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
 import { notBlockedBy, referenceablePin } from '../../visibility.ts';
 

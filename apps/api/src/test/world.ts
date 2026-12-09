@@ -14,20 +14,20 @@ import {
   mapRevisions,
   maps,
   moderationDecisions,
+  noteRevisionImages,
+  noteRevisions,
+  notes,
   pinProperties,
   pinPropertyOptions,
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
-  postRevisionImages,
-  postRevisions,
-  posts,
   staffMembers,
   users,
   votes
 } from '../db/schema.ts';
-import { pinAuthorPostOf } from '../posts.ts';
+import { pinAuthorNoteOf } from '../notes.ts';
 
 export const IMAGE_BASE = 'https://imagedelivery.net/mockhash/qoodish';
 
@@ -76,7 +76,7 @@ export const ids = {
   secretPin: 4,
   latte: 5,
   feedPins: 100,
-  shoyuPost: 1,
+  shoyuNote: 1,
   taste: 1,
   retiredProperty: 2,
   salty: 1,
@@ -113,7 +113,7 @@ function decision(
 
 async function linkRevision(
   db: Database,
-  table: typeof maps | typeof pins | typeof posts | typeof chapters,
+  table: typeof maps | typeof pins | typeof notes | typeof chapters,
   id: number,
   revisionId: number
 ) {
@@ -356,32 +356,32 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     { pinRevisionId: 1, pinPropertyOptionId: ids.salty, ...stamp }
   ]);
   await linkRevision(db, pins, ids.shoyu, 1);
-  await db.insert(posts).values({
-    id: ids.shoyuPost,
+  await db.insert(notes).values({
+    id: ids.shoyuNote,
     pinId: ids.shoyu,
     userId: ids.alice,
     body: 'Notes on Shoyu Ramen',
     createdAt: at(20),
     updatedAt: at(20)
   });
-  await db.insert(postRevisions).values({
+  await db.insert(noteRevisions).values({
     id: 1,
-    postId: ids.shoyuPost,
+    noteId: ids.shoyuNote,
     userId: ids.alice,
     body: 'Notes on Shoyu Ramen',
     ...stamp
   });
-  await db.insert(postRevisionImages).values([
-    { postRevisionId: 1, imageId: ids.shoyuSecondImage, ...stamp },
-    { postRevisionId: 1, imageId: ids.shoyuImage, ...stamp }
+  await db.insert(noteRevisionImages).values([
+    { noteRevisionId: 1, imageId: ids.shoyuSecondImage, ...stamp },
+    { noteRevisionId: 1, imageId: ids.shoyuImage, ...stamp }
   ]);
-  await linkRevision(db, posts, ids.shoyuPost, 1);
+  await linkRevision(db, notes, ids.shoyuNote, 1);
 
   for (const group of chunks(
     pinRows.filter((row) => row.id !== ids.shoyu),
     10
   )) {
-    await db.insert(posts).values(
+    await db.insert(notes).values(
       group.map((row) => ({
         pinId: row.id,
         userId: row.userId,
@@ -393,7 +393,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     );
   }
 
-  const lattePost = await pinAuthorPostOf(db, ids.latte);
+  const latteNote = await pinAuthorNoteOf(db, ids.latte);
 
   const chapter = (
     id: number,
@@ -459,9 +459,9 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   await db
     .insert(comments)
     .values([
-      comment(ids.pinComment, 'Post', ids.shoyuPost, ids.bob),
-      comment(ids.deletedPinComment, 'Post', ids.shoyuPost, ids.bob, 'deleted'),
-      comment(ids.removedPinComment, 'Post', ids.shoyuPost, ids.carol),
+      comment(ids.pinComment, 'Post', ids.shoyuNote, ids.bob),
+      comment(ids.deletedPinComment, 'Post', ids.shoyuNote, ids.bob, 'deleted'),
+      comment(ids.removedPinComment, 'Post', ids.shoyuNote, ids.carol),
       comment(ids.chapterComment, 'Chapter', ids.noodleStory, ids.bob),
       comment(
         ids.deletedChapterComment,
@@ -485,9 +485,9 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   await db
     .insert(votes)
     .values([
-      vote('Post', ids.shoyuPost, ids.bob),
-      vote('Post', ids.shoyuPost, ids.carol),
-      vote('Post', lattePost, ids.alice),
+      vote('Post', ids.shoyuNote, ids.bob),
+      vote('Post', ids.shoyuNote, ids.carol),
+      vote('Post', latteNote, ids.alice),
       vote('Comment', ids.pinComment, ids.alice),
       vote('Chapter', ids.noodleStory, ids.bob),
       vote('Map', ids.ramen, ids.alice)

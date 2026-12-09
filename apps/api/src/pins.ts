@@ -1,14 +1,14 @@
 import type {
+  GuestNote,
+  GuestNoteWithPin,
   GuestPin,
   GuestPinComment,
-  GuestPost,
-  GuestPostWithPin,
   Image,
   MapRef,
+  Note,
+  NoteWithPin,
   Pin,
-  PinRef,
-  Post,
-  PostWithPin
+  PinRef
 } from '@qoodish/api-contract';
 import {
   and,
@@ -53,36 +53,36 @@ import {
   comments,
   images,
   maps,
+  noteRevisions,
+  notes,
   pinProperties,
   pinPropertyOptions,
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
-  postRevisions,
-  posts,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
 import {
-  createPost,
-  currentPostImageIds,
-  newPostStatements,
-  POST_IMAGE_LIMIT,
-  type PostRow,
-  postAuthorIdsOn,
-  postDiscardStatements,
-  postIdsOn,
-  postImagesOnQuery,
-  postRevisionStatements,
-  postRevisionWrites,
-  postsOn,
-  postsOnQuery,
-  publishedPostOf,
-  publishedPostsCount
-} from './posts.ts';
+  createNote,
+  currentNoteImageIds,
+  NOTE_IMAGE_LIMIT,
+  type NoteRow,
+  newNoteStatements,
+  noteAuthorIdsOn,
+  noteDiscardStatements,
+  noteIdsOn,
+  noteImagesOnQuery,
+  noteRevisionStatements,
+  noteRevisionWrites,
+  notesOn,
+  notesOnQuery,
+  publishedNoteOf,
+  publishedNotesCount
+} from './notes.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
@@ -92,7 +92,7 @@ import {
   referenceablePin,
   shownTo,
   type Viewer,
-  visiblePost
+  visibleNote
 } from './visibility.ts';
 import { type Likes, likesByVotable, likesQuery } from './votes.ts';
 
@@ -136,14 +136,14 @@ export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
       eq(pins.userId, viewer.id),
       exists(
         db
-          .select({ id: posts.id })
-          .from(posts)
+          .select({ id: notes.id })
+          .from(notes)
           .where(
             and(
-              eq(posts.pinId, pins.id),
-              eq(posts.userId, viewer.id),
-              eq(posts.status, 'published'),
-              visiblePost()
+              eq(notes.pinId, pins.id),
+              eq(notes.userId, viewer.id),
+              eq(notes.status, 'published'),
+              visibleNote()
             )
           )
       )
@@ -151,18 +151,18 @@ export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
   );
 }
 
-function clearOfOthersPosts(db: Database, viewer: Viewer): SQL | undefined {
+function clearOfOthersNotes(db: Database, viewer: Viewer): SQL | undefined {
   return or(
     onMapOf(db, viewer.id),
     notExists(
       db
-        .select({ id: posts.id })
-        .from(posts)
+        .select({ id: notes.id })
+        .from(notes)
         .where(
           and(
-            eq(posts.pinId, pins.id),
-            eq(posts.status, 'published'),
-            ne(posts.userId, viewer.id)
+            eq(notes.pinId, pins.id),
+            eq(notes.status, 'published'),
+            ne(notes.userId, viewer.id)
           )
         )
     )
@@ -170,7 +170,7 @@ function clearOfOthersPosts(db: Database, viewer: Viewer): SQL | undefined {
 }
 
 export function discardablePin(db: Database, viewer: Viewer): SQL | undefined {
-  return and(deletablePin(db, viewer), clearOfOthersPosts(db, viewer));
+  return and(deletablePin(db, viewer), clearOfOthersNotes(db, viewer));
 }
 
 export async function editablePinOf(
@@ -186,33 +186,33 @@ export async function editablePinOf(
   );
 }
 
-export async function ownPostOnPin(
+export async function ownNoteOnPin(
   db: Database,
   authorId: number,
-  { pinId, postId }: { pinId: number; postId?: number },
-  postCondition?: SQL
-): Promise<{ pin: PinRow; post: PostRow }> {
-  const { pin, post } = first(
+  { pinId, noteId }: { pinId: number; noteId?: number },
+  noteCondition?: SQL
+): Promise<{ pin: PinRow; note: NoteRow }> {
+  const { pin, note } = first(
     await db
-      .select({ pin: pins, post: posts })
-      .from(posts)
-      .innerJoin(pins, eq(pins.id, posts.pinId))
+      .select({ pin: pins, note: notes })
+      .from(notes)
+      .innerJoin(pins, eq(pins.id, notes.pinId))
       .where(
         and(
           eq(pins.id, pinId),
           eq(pins.status, 'published'),
-          eq(posts.userId, authorId),
-          eq(posts.status, 'published'),
-          postId === undefined ? undefined : eq(posts.id, postId),
-          postCondition
+          eq(notes.userId, authorId),
+          eq(notes.status, 'published'),
+          noteId === undefined ? undefined : eq(notes.id, noteId),
+          noteCondition
         )
       )
   );
 
-  return { pin, post };
+  return { pin, note };
 }
 
-type PostParts = {
+type NoteParts = {
   id: number;
   author: UserRow;
   body: string;
@@ -232,7 +232,7 @@ export type PinParts = {
   propertyOptionIds: number[];
   likes: Likes;
   comments: CommentRow[];
-  posts: PostParts[];
+  notes: NoteParts[];
   editable: boolean;
   deletable: boolean;
 };
@@ -243,7 +243,7 @@ export async function loadPins(
   options: CommentsOptions & {
     editable?: SQL;
     deletable?: SQL;
-    postIds?: readonly number[];
+    noteIds?: readonly number[];
   }
 ): Promise<PinParts[]> {
   if (rows.length === 0) {
@@ -251,9 +251,9 @@ export async function loadPins(
   }
 
   const pinIds = idList(rows.map((row) => row.id));
-  const postScope = and(
-    postsOn(pinIds),
-    options.postIds && inIds(posts.id, options.postIds)
+  const noteScope = and(
+    notesOn(pinIds),
+    options.noteIds && inIds(notes.id, options.noteIds)
   );
   const revisionIds = uniqueIds(rows.map((row) => row.currentRevisionId));
 
@@ -261,8 +261,8 @@ export async function loadPins(
     authors,
     mapRefs,
     propertyOptions,
-    postRows,
-    postImages,
+    noteRows,
+    noteImages,
     likes,
     comments,
     editablePins,
@@ -275,7 +275,7 @@ export async function loadPins(
       .where(
         or(
           inIds(users.id, uniqueIds(rows.map((row) => row.userId))),
-          inArray(users.id, postAuthorIdsOn(db, postScope))
+          inArray(users.id, noteAuthorIdsOn(db, noteScope))
         )
       ),
     db
@@ -290,10 +290,10 @@ export async function loadPins(
       .from(pinRevisionPropertyOptions)
       .where(inIds(pinRevisionPropertyOptions.pinRevisionId, revisionIds))
       .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId)),
-    postsOnQuery(db, postScope),
-    postImagesOnQuery(db, postScope),
-    likesQuery(db, 'Post', postIdsOn(db, postScope), options.viewerId),
-    commentsQuery(db, commentsOn('Post', postIdsOn(db, postScope)), options),
+    notesOnQuery(db, noteScope),
+    noteImagesOnQuery(db, noteScope),
+    likesQuery(db, 'Post', noteIdsOn(db, noteScope), options.viewerId),
+    commentsQuery(db, commentsOn('Post', noteIdsOn(db, noteScope)), options),
     db
       .select({ id: pins.id })
       .from(pins)
@@ -312,36 +312,36 @@ export async function loadPins(
     propertyOptions,
     (row) => row.revisionId
   );
-  const imagesByPostRevision = Map.groupBy(postImages, (row) => row.revisionId);
+  const imagesByNoteRevision = Map.groupBy(noteImages, (row) => row.revisionId);
   const likesOf = likesByVotable(likes);
-  const commentsByPost = Map.groupBy(comments, (row) => row.commentableId);
+  const commentsByNote = Map.groupBy(comments, (row) => row.commentableId);
   const editableIds = new Set(editablePins.map((pin) => pin.id));
   const deletableIds = new Set(deletablePins.map((pin) => pin.id));
-  const postsByPin = Map.groupBy(
-    postRows.flatMap((post): (PostParts & { pinId: number })[] => {
-      const postAuthor = authorsById.get(post.authorId);
+  const notesByPin = Map.groupBy(
+    noteRows.flatMap((note): (NoteParts & { pinId: number })[] => {
+      const noteAuthor = authorsById.get(note.authorId);
 
-      return postAuthor
+      return noteAuthor
         ? [
             {
-              id: post.id,
-              pinId: post.pinId,
-              author: postAuthor,
-              body: post.body,
+              id: note.id,
+              pinId: note.pinId,
+              author: noteAuthor,
+              body: note.body,
               images: (
-                (post.revisionId === null
+                (note.revisionId === null
                   ? undefined
-                  : imagesByPostRevision.get(post.revisionId)) ?? []
-              ).map((postImage) => image(postImage.id, postImage.url)),
-              likes: likesOf(post.id),
-              comments: commentsByPost.get(post.id) ?? [],
-              createdAt: post.createdAt,
-              updatedAt: post.updatedAt
+                  : imagesByNoteRevision.get(note.revisionId)) ?? []
+              ).map((noteImage) => image(noteImage.id, noteImage.url)),
+              likes: likesOf(note.id),
+              comments: commentsByNote.get(note.id) ?? [],
+              createdAt: note.createdAt,
+              updatedAt: note.updatedAt
             }
           ]
         : [];
     }),
-    (post) => post.pinId
+    (note) => note.pinId
   );
 
   return rows.flatMap((row) => {
@@ -353,23 +353,23 @@ export async function loadPins(
     }
 
     const revision = row.currentRevisionId;
-    const pinPosts = postsByPin.get(row.id) ?? [];
-    const authorPost = pinPosts.find((post) => post.author.id === row.userId);
+    const pinNotes = notesByPin.get(row.id) ?? [];
+    const authorNote = pinNotes.find((note) => note.author.id === row.userId);
 
     return [
       {
         row,
         author,
         map: { id: map.id, name: map.name, private: map.private as boolean },
-        comment: authorPost?.body ?? '',
-        images: authorPost?.images ?? [],
+        comment: authorNote?.body ?? '',
+        images: authorNote?.images ?? [],
         propertyOptionIds: (
           (revision === null ? undefined : optionsByRevision.get(revision)) ??
           []
         ).map((option) => option.optionId),
-        likes: authorPost?.likes ?? { likes: 0, liked: false },
-        comments: authorPost?.comments ?? [],
-        posts: pinPosts,
+        likes: authorNote?.likes ?? { likes: 0, liked: false },
+        comments: authorNote?.comments ?? [],
+        notes: pinNotes,
         editable: editableIds.has(row.id),
         deletable: deletableIds.has(row.id)
       }
@@ -380,9 +380,9 @@ export async function loadPins(
 export async function guestPins(
   db: Database,
   rows: readonly PinRow[],
-  postIds?: readonly number[]
+  noteIds?: readonly number[]
 ): Promise<GuestPin[]> {
-  const parts = await loadPins(db, rows, { visibleOnly: true, postIds });
+  const parts = await loadPins(db, rows, { visibleOnly: true, noteIds });
 
   return parts.map(({ row, author, map, ...pin }) => ({
     id: row.id,
@@ -401,19 +401,19 @@ export async function guestPins(
     property_option_ids: pin.propertyOptionIds,
     map,
     likes_count: pin.likes.likes,
-    posts: pin.posts.map(
-      (post): GuestPost => ({
-        id: post.id,
-        author: userSummary(post.author),
-        body: post.body,
-        images: post.images,
-        comments: post.comments.map((comment) => ({
+    posts: pin.notes.map(
+      (note): GuestNote => ({
+        id: note.id,
+        author: userSummary(note.author),
+        body: note.body,
+        images: note.images,
+        comments: note.comments.map((comment) => ({
           ...guestComment(comment),
           pin_id: row.id
         })),
-        likes_count: post.likes.likes,
-        created_at: post.createdAt,
-        updated_at: post.updatedAt
+        likes_count: note.likes.likes,
+        created_at: note.createdAt,
+        updated_at: note.updatedAt
       })
     ),
     created_at: row.createdAt,
@@ -425,7 +425,7 @@ export async function viewerPins(
   db: Database,
   viewer: Viewer,
   rows: readonly PinRow[],
-  postIds?: readonly number[]
+  noteIds?: readonly number[]
 ): Promise<Pin[]> {
   const parts = await loadPins(db, rows, {
     visibleOnly: true,
@@ -433,7 +433,7 @@ export async function viewerPins(
     viewerId: viewer.id,
     editable: editablePin(viewer),
     deletable: discardablePin(db, viewer),
-    postIds
+    noteIds
   });
 
   return parts.map(({ row, author, map, ...pin }) => ({
@@ -454,31 +454,31 @@ export async function viewerPins(
     deletable: pin.deletable,
     liked: pin.likes.liked,
     likes_count: pin.likes.likes,
-    posts: pin.posts
+    posts: pin.notes
       .filter(
-        (post) =>
-          postIds !== undefined ||
-          post.author.id === row.userId ||
-          isShownTo(viewer, post.author.id)
+        (note) =>
+          noteIds !== undefined ||
+          note.author.id === row.userId ||
+          isShownTo(viewer, note.author.id)
       )
       .map(
-        (post): Post => ({
-          id: post.id,
+        (note): Note => ({
+          id: note.id,
           author: {
-            ...userSummary(post.author),
-            ...relation(viewer, post.author.id)
+            ...userSummary(note.author),
+            ...relation(viewer, note.author.id)
           },
-          body: post.body,
-          images: post.images,
-          comments: post.comments.map((comment) => ({
+          body: note.body,
+          images: note.images,
+          comments: note.comments.map((comment) => ({
             ...viewerComment(comment),
             pin_id: row.id
           })),
-          editable: post.author.id === viewer.id,
-          liked: post.likes.liked,
-          likes_count: post.likes.likes,
-          created_at: post.createdAt,
-          updated_at: post.updatedAt
+          editable: note.author.id === viewer.id,
+          liked: note.likes.liked,
+          likes_count: note.likes.likes,
+          created_at: note.createdAt,
+          updated_at: note.updatedAt
         })
       ),
     created_at: row.createdAt,
@@ -486,7 +486,7 @@ export async function viewerPins(
   }));
 }
 
-type PostOnPinRow = { id: number; pin: PinRow };
+type NoteOnPinRow = { id: number; pin: PinRow };
 
 function pinRef(pin: Pin | GuestPin): PinRef {
   return {
@@ -500,28 +500,28 @@ function pinRef(pin: Pin | GuestPin): PinRef {
 }
 
 function withPins<P extends Pin | GuestPin>(
-  rows: readonly PostOnPinRow[],
+  rows: readonly NoteOnPinRow[],
   loaded: readonly P[]
 ): (P['posts'][number] & { pin: PinRef })[] {
   const pinsById = new Map(loaded.map((pin) => [pin.id, pin]));
 
   return rows.flatMap((row) => {
     const pin = pinsById.get(row.pin.id);
-    const post = pin?.posts.find(({ id }) => id === row.id);
+    const note = pin?.posts.find(({ id }) => id === row.id);
 
-    return pin && post ? [{ ...post, pin: pinRef(pin) }] : [];
+    return pin && note ? [{ ...note, pin: pinRef(pin) }] : [];
   });
 }
 
-function distinctPins(rows: readonly PostOnPinRow[]): PinRow[] {
+function distinctPins(rows: readonly NoteOnPinRow[]): PinRow[] {
   return [...new Map(rows.map(({ pin }) => [pin.id, pin])).values()];
 }
 
-export async function viewerPostsWithPins(
+export async function viewerNotesWithPins(
   db: Database,
   viewer: Viewer,
-  rows: readonly PostOnPinRow[]
-): Promise<PostWithPin[]> {
+  rows: readonly NoteOnPinRow[]
+): Promise<NoteWithPin[]> {
   return withPins(
     rows,
     await viewerPins(
@@ -533,10 +533,10 @@ export async function viewerPostsWithPins(
   );
 }
 
-export async function guestPostsWithPins(
+export async function guestNotesWithPins(
   db: Database,
-  rows: readonly PostOnPinRow[]
-): Promise<GuestPostWithPin[]> {
+  rows: readonly NoteOnPinRow[]
+): Promise<GuestNoteWithPin[]> {
   return withPins(
     rows,
     await guestPins(
@@ -572,7 +572,7 @@ const pinCoordinate = coordinate('pin_location_required');
 
 const pinChoices = {
   image_ids: imageIds({
-    max: POST_IMAGE_LIMIT,
+    max: NOTE_IMAGE_LIMIT,
     error: 'pin_images_exceed'
   }).optional(),
   property_option_ids: z
@@ -797,7 +797,7 @@ export async function createPin(
       choices,
       now
     }),
-    ...newPostStatements(db, {
+    ...newNoteStatements(db, {
       pinId,
       authorId: userId,
       body: content.comment,
@@ -851,8 +851,8 @@ function currentPinContent(pin: PinRow): PinContent {
 
 const PIN_REVISION_PARENTS = [
   pinRevisions.pinId,
-  postRevisions.postId,
-  posts.pinId
+  noteRevisions.noteId,
+  notes.pinId
 ];
 
 async function pinPostableBy(
@@ -872,48 +872,48 @@ async function pinRevisionWrites(
     editorId,
     content: requested,
     submitted,
-    mirrorsPost,
-    authorPostId,
-    createsPost = false,
+    mirrorsNote,
+    authorNoteId,
+    createsNote = false,
     pinCondition
   }: {
     editorId: number;
     content: PinContent;
     submitted: Partial<PinChoices>;
-    mirrorsPost: boolean;
-    authorPostId?: number;
-    createsPost?: boolean;
+    mirrorsNote: boolean;
+    authorNoteId?: number;
+    createsNote?: boolean;
     pinCondition?: SQL;
   }
 ): Promise<BatchItem<'sqlite'>[]> {
   const current = currentPinContent(pin);
-  const [carried, authorPost] = await Promise.all([
+  const [carried, authorNote] = await Promise.all([
     currentPinChoices(db, pin),
-    mirrorsPost
-      ? publishedPostOf(db, { pinId: pin.id, authorId: pin.userId })
+    mirrorsNote
+      ? publishedNoteOf(db, { pinId: pin.id, authorId: pin.userId })
       : undefined
   ]);
 
-  if (authorPostId !== undefined && authorPost?.id !== authorPostId) {
+  if (authorNoteId !== undefined && authorNote?.id !== authorNoteId) {
     throw new ApiError('NotFound');
   }
 
-  if (createsPost && authorPost) {
+  if (createsNote && authorNote) {
     throw ApiError.invalid(['duplicate_post']);
   }
 
-  const postCreated =
-    mirrorsPost &&
-    authorPostId === undefined &&
-    authorPost === undefined &&
+  const noteCreated =
+    mirrorsNote &&
+    authorNoteId === undefined &&
+    authorNote === undefined &&
     requested.status === 'published' &&
     requested.comment !== '' &&
     (await pinPostableBy(db, pin.id, pin.userId));
-  if (createsPost && !postCreated) {
+  if (createsNote && !noteCreated) {
     throw new ApiError('NotFound');
   }
 
-  const mirrorless = mirrorsPost && authorPost === undefined && !postCreated;
+  const mirrorless = mirrorsNote && authorNote === undefined && !noteCreated;
   const content: PinContent = mirrorless
     ? { ...requested, comment: current.comment }
     : requested;
@@ -927,16 +927,16 @@ async function pinRevisionWrites(
   const changed = (Object.keys(content) as (keyof PinContent)[]).some(
     (key) => content[key] !== current[key]
   );
-  const postRevised =
-    authorPost !== undefined &&
+  const noteRevised =
+    authorNote !== undefined &&
     (content.comment !== current.comment ||
       content.status !== current.status ||
       !sameIds(choices.imageIds, carried.imageIds));
 
   if (
     !changed &&
-    !postRevised &&
-    !postCreated &&
+    !noteRevised &&
+    !noteCreated &&
     sameIds(choices.imageIds, carried.imageIds) &&
     sameIds(choices.propertyOptionIds, carried.propertyOptionIds)
   ) {
@@ -962,25 +962,25 @@ async function pinRevisionWrites(
         db,
         pins,
         pin,
-        and(mirrorsPost ? eq(pins.userId, pin.userId) : undefined, pinCondition)
+        and(mirrorsNote ? eq(pins.userId, pin.userId) : undefined, pinCondition)
       ),
       editorId,
       content,
       choices,
       now
     }),
-    ...(authorPost && postRevised
-      ? postRevisionStatements(db, {
-          postId: authorPost.id,
-          revisionParent: unrevisedRecord(db, posts, authorPost),
+    ...(authorNote && noteRevised
+      ? noteRevisionStatements(db, {
+          noteId: authorNote.id,
+          revisionParent: unrevisedRecord(db, notes, authorNote),
           editorId: pin.userId,
           content: { body: content.comment, status: content.status },
           imageIds: choices.imageIds,
           now
         })
       : []),
-    ...(postCreated
-      ? newPostStatements(db, {
+    ...(noteCreated
+      ? newNoteStatements(db, {
           pinId: pin.id,
           authorId: pin.userId,
           body: content.comment,
@@ -1008,11 +1008,11 @@ function pinEditWrites(
   {
     editorId,
     changes,
-    authorPostId
+    authorNoteId
   }: {
     editorId: number;
     changes: z.output<typeof pinInput>;
-    authorPostId?: number;
+    authorNoteId?: number;
   }
 ): Promise<BatchItem<'sqlite'>[]> {
   const current = currentPinContent(pin);
@@ -1030,8 +1030,8 @@ function pinEditWrites(
       imageIds: changes.imageIds,
       propertyOptionIds: changes.propertyOptionIds
     },
-    mirrorsPost: true,
-    authorPostId
+    mirrorsNote: true,
+    authorNoteId
   });
 }
 
@@ -1041,17 +1041,17 @@ export function revisePin(
   {
     editorId,
     changes,
-    authorPostId
+    authorNoteId
   }: {
     editorId: number;
     changes: z.output<typeof pinInput>;
-    authorPostId?: number;
+    authorNoteId?: number;
   }
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     await runBatch(
       db,
-      await pinEditWrites(db, await read(), { editorId, changes, authorPostId })
+      await pinEditWrites(db, await read(), { editorId, changes, authorNoteId })
     );
   });
 }
@@ -1079,16 +1079,16 @@ export function reviseSharedPin(
           longitude: changes.longitude ?? current.longitude
         },
         submitted: { propertyOptionIds: changes.propertyOptionIds },
-        mirrorsPost: false,
+        mirrorsNote: false,
         pinCondition: postablePinBy(editorId)
       })
     );
   });
 }
 
-export function revisePostOnPin(
+export function reviseNoteOnPin(
   db: Database,
-  read: () => Promise<{ pin: PinRow; post: PostRow }>,
+  read: () => Promise<{ pin: PinRow; note: NoteRow }>,
   {
     editorId,
     body,
@@ -1100,11 +1100,11 @@ export function revisePostOnPin(
   }
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const { pin, post } = await read();
+    const { pin, note } = await read();
 
     await runBatch(
       db,
-      post.userId === pin.userId
+      note.userId === pin.userId
         ? await pinEditWrites(db, pin, {
             editorId,
             changes: {
@@ -1112,9 +1112,9 @@ export function revisePostOnPin(
               imageIds: imageIds && [...imageIds],
               propertyOptionIds: undefined
             },
-            authorPostId: post.id
+            authorNoteId: note.id
           })
-        : await postRevisionWrites(db, post, {
+        : await noteRevisionWrites(db, note, {
             editorId,
             body,
             submittedImageIds: imageIds,
@@ -1122,14 +1122,14 @@ export function revisePostOnPin(
               db
                 .select({ id: pins.id })
                 .from(pins)
-                .where(and(eq(pins.id, pin.id), eq(pins.userId, post.userId)))
+                .where(and(eq(pins.id, pin.id), eq(pins.userId, note.userId)))
             )
           })
     );
   });
 }
 
-export function postOnPin(
+export function writeNoteOnPin(
   db: Database,
   read: () => Promise<PinRow>,
   {
@@ -1142,7 +1142,7 @@ export function postOnPin(
     const pin = await read();
 
     if (pin.userId !== authorId) {
-      return createPost(db, { pinId: pin.id, authorId, body, imageIds });
+      return createNote(db, { pinId: pin.id, authorId, body, imageIds });
     }
 
     await runBatch(
@@ -1151,37 +1151,37 @@ export function postOnPin(
         editorId: authorId,
         content: { ...currentPinContent(pin), comment: body },
         submitted: { imageIds: [...imageIds] },
-        mirrorsPost: true,
-        createsPost: true
+        mirrorsNote: true,
+        createsNote: true
       })
     );
   });
 }
 
-export function withdrawPost(
+export function withdrawNote(
   db: Database,
-  { pin, post }: { pin: PinRow; post: PostRow },
+  { pin, note }: { pin: PinRow; note: NoteRow },
   { deletesEmptyPin = false }: { deletesEmptyPin?: boolean } = {}
 ): Promise<void> {
-  const others = alias(posts, 'others');
-  const otherPosts = db
+  const others = alias(notes, 'others');
+  const otherNotes = db
     .select({ id: others.id })
     .from(others)
     .where(
       and(
         eq(others.pinId, pin.id),
         eq(others.status, 'published'),
-        ne(others.id, post.id)
+        ne(others.id, note.id)
       )
     );
 
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const current = await ownPostOnPin(db, post.userId, {
+    const current = await ownNoteOnPin(db, note.userId, {
       pinId: pin.id,
-      postId: post.id
+      noteId: note.id
     });
     const deletesPin =
-      deletesEmptyPin && (await publishedPostsCount(db, pin.id)) === 1;
+      deletesEmptyPin && (await publishedNotesCount(db, pin.id)) === 1;
     const pinContent = currentPinContent(current.pin);
     const sameOwner = exists(
       db
@@ -1191,30 +1191,30 @@ export function withdrawPost(
     );
 
     await runBatch(db, [
-      ...(await postDiscardStatements(db, [current.post], {
-        editorId: post.userId,
+      ...(await noteDiscardStatements(db, [current.note], {
+        editorId: note.userId,
         condition: and(
           sameOwner,
           deletesEmptyPin
             ? deletesPin
-              ? notExists(otherPosts)
-              : exists(otherPosts)
+              ? notExists(otherNotes)
+              : exists(otherNotes)
             : undefined
         ) as SQL
       })),
       ...(deletesPin
         ? await pinRevisionWrites(db, current.pin, {
-            editorId: post.userId,
+            editorId: note.userId,
             content: { ...pinContent, status: 'deleted' },
             submitted: {},
-            mirrorsPost: false
+            mirrorsNote: false
           })
-        : current.pin.userId === post.userId
+        : current.pin.userId === note.userId
           ? await pinRevisionWrites(db, current.pin, {
-              editorId: post.userId,
+              editorId: note.userId,
               content: { ...pinContent, comment: '' },
               submitted: { imageIds: [] },
-              mirrorsPost: false
+              mirrorsNote: false
             })
           : [])
     ]);
@@ -1236,20 +1236,20 @@ export function discardPin(
     const [published, discardable] = await db.batch([
       db
         .select()
-        .from(posts)
-        .where(and(eq(posts.pinId, pin.id), eq(posts.status, 'published'))),
+        .from(notes)
+        .where(and(eq(notes.pinId, pin.id), eq(notes.status, 'published'))),
       db
         .select({ id: pins.id })
         .from(pins)
-        .where(and(eq(pins.id, pin.id), clearOfOthersPosts(db, viewer)))
+        .where(and(eq(pins.id, pin.id), clearOfOthersNotes(db, viewer)))
     ]);
 
     if (discardable.length === 0) {
       throw new ApiError('Conflict', undefined, ['pin_has_others_posts']);
     }
 
-    const others = alias(posts, 'others');
-    const noUnreadPosts = notExists(
+    const others = alias(notes, 'others');
+    const noUnreadNotes = notExists(
       db
         .select({ id: others.id })
         .from(others)
@@ -1263,16 +1263,16 @@ export function discardPin(
     );
 
     await runBatch(db, [
-      ...(await postDiscardStatements(db, published, {
+      ...(await noteDiscardStatements(db, published, {
         editorId: viewer.id,
-        condition: noUnreadPosts
+        condition: noUnreadNotes
       })),
       ...(await pinRevisionWrites(db, pin, {
         editorId: viewer.id,
         content: { ...currentPinContent(pin), status: 'deleted' },
         submitted: {},
-        mirrorsPost: false,
-        pinCondition: noUnreadPosts
+        mirrorsNote: false,
+        pinCondition: noUnreadNotes
       }))
     ]);
   });
@@ -1298,7 +1298,7 @@ export async function handOverPinsOf(
     .from(pins)
     .where(heldPinsCondition(db, userId));
 
-  const earlier = alias(posts, 'earlier');
+  const earlier = alias(notes, 'earlier');
 
   for (const { id: pinId } of heldPins) {
     await reviseUntilCurrent(
@@ -1310,15 +1310,15 @@ export async function handOverPinsOf(
           .where(and(eq(pins.id, pinId), heldPinsCondition(db, userId)));
         const [heir] = await db
           .select()
-          .from(posts)
+          .from(notes)
           .where(
             and(
-              eq(posts.pinId, pinId),
-              eq(posts.status, 'published'),
-              ne(posts.userId, userId)
+              eq(notes.pinId, pinId),
+              eq(notes.status, 'published'),
+              ne(notes.userId, userId)
             )
           )
-          .orderBy(asc(posts.createdAt), asc(posts.id))
+          .orderBy(asc(notes.createdAt), asc(notes.id))
           .limit(1);
 
         if (!pin || !heir) {
@@ -1327,13 +1327,13 @@ export async function handOverPinsOf(
 
         const heirId = scalar(
           db
-            .select({ id: posts.userId })
-            .from(posts)
+            .select({ id: notes.userId })
+            .from(notes)
             .where(
               and(
-                eq(posts.id, heir.id),
-                eq(posts.status, 'published'),
-                sql`${posts.currentRevisionId} IS ${heir.currentRevisionId}`,
+                eq(notes.id, heir.id),
+                eq(notes.status, 'published'),
+                sql`${notes.currentRevisionId} IS ${heir.currentRevisionId}`,
                 notExists(
                   db
                     .select({ id: earlier.id })
@@ -1374,8 +1374,8 @@ export async function handOverPinsOf(
           ...(await pinRevisionWrites(db, pin, {
             editorId: heir.userId,
             content: { ...currentPinContent(pin), comment: heir.body },
-            submitted: { imageIds: await currentPostImageIds(db, heir) },
-            mirrorsPost: false
+            submitted: { imageIds: await currentNoteImageIds(db, heir) },
+            mirrorsNote: false
           }))
         ]);
       }
@@ -1383,18 +1383,18 @@ export async function handOverPinsOf(
   }
 }
 
-export async function withdrawPostsOf(
+export async function withdrawNotesOf(
   db: Database,
   userId: number
 ): Promise<void> {
   const rows = await db
-    .select({ pin: pins, post: posts })
-    .from(posts)
-    .innerJoin(pins, eq(pins.id, posts.pinId))
+    .select({ pin: pins, note: notes })
+    .from(notes)
+    .innerJoin(pins, eq(pins.id, notes.pinId))
     .where(
       and(
-        eq(posts.userId, userId),
-        eq(posts.status, 'published'),
+        eq(notes.userId, userId),
+        eq(notes.status, 'published'),
         eq(pins.status, 'published'),
         notInArray(
           pins.mapId,
@@ -1404,7 +1404,7 @@ export async function withdrawPostsOf(
     );
 
   for (const row of rows) {
-    await withdrawPost(db, row);
+    await withdrawNote(db, row);
   }
 }
 

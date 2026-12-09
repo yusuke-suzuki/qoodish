@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordComment } from './comments.ts';
 import { database } from './db/client.ts';
 import { blocks, comments, notifications } from './db/schema.ts';
-import { commentNotifications, pinPostOf } from './test/records.ts';
+import { commentNotifications, pinNoteOf } from './test/records.ts';
 import { at, ids, seedWorld } from './test/world.ts';
 
 beforeAll(async () => {
@@ -26,7 +26,7 @@ describe('recordComment', () => {
 
     await recordComment(db(), env.WEB_PUSH_QUEUE, ids.bob, {
       type: 'Post',
-      commentable: { id: ids.shoyuPost, userId: ids.alice },
+      commentable: { id: ids.shoyuNote, userId: ids.alice },
       body: 'Slurp'
     });
 
@@ -37,7 +37,7 @@ describe('recordComment', () => {
         and(
           eq(notifications.key, 'comment'),
           eq(notifications.notifiableType, 'Post'),
-          eq(notifications.notifiableId, ids.shoyuPost),
+          eq(notifications.notifiableId, ids.shoyuNote),
           eq(notifications.notifierId, ids.bob)
         )
       );
@@ -55,20 +55,20 @@ describe('recordComment', () => {
       })
       .from(comments)
       .where(eq(comments.userId, ids.carol));
-    const lattePost = await pinPostOf(ids.latte);
+    const latteNote = await pinNoteOf(ids.latte);
     const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
     await expect(
       recordComment(db(), env.WEB_PUSH_QUEUE, ids.carol, {
         type: 'Post',
-        commentable: { id: lattePost, userId: ids.bob },
+        commentable: { id: latteNote, userId: ids.bob },
         body: 'Sneaky'
       })
     ).rejects.toMatchObject({ status: 422 });
     expect(
       await db().select().from(comments).where(eq(comments.body, 'Sneaky'))
     ).toEqual([]);
-    expect(await commentNotifications('Post', lattePost)).toEqual([]);
+    expect(await commentNotifications('Post', latteNote)).toEqual([]);
     expect(sendBatch).not.toHaveBeenCalled();
     expect(
       await db()

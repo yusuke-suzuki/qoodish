@@ -18,8 +18,8 @@ import {
 import { get, idsOf, send } from '../test/client.ts';
 import {
   chapterRevisionsOf,
+  notesOf,
   pinRevisionsOf,
-  postsOf,
   withEmptyPin
 } from '../test/records.ts';
 import { dave, seedDave, seedRelations } from '../test/relations.ts';
@@ -275,10 +275,10 @@ describe('POST /maps/:mapId/pins', () => {
       propertyOptionIds: [ids.salty]
     });
     expect(pin?.currentRevisionId).toBe(revision?.id);
-    const [post, ...others] = await postsOf(body.id);
+    const [note, ...others] = await notesOf(body.id);
 
     expect(others).toEqual([]);
-    expect(post).toEqual(
+    expect(note).toEqual(
       expect.objectContaining({
         userId: ids.alice,
         body: 'Rich\nand warm',
@@ -294,7 +294,7 @@ describe('POST /maps/:mapId/pins', () => {
         ]
       })
     );
-    expect(post?.currentRevisionId).toBe(post?.revisions[0]?.id);
+    expect(note?.currentRevisionId).toBe(note?.revisions[0]?.id);
   });
 
   it('answers 422 for missing fields, too many images and unusable tags', async () => {
@@ -507,7 +507,7 @@ describe('PUT /maps/:mapId/pins/:id/property_options', () => {
       },
       { userId: ids.carol, imageIds: [ids.shoyuImage], propertyOptionIds: [] }
     ]);
-    expect((await postsOf(pinId))[0]?.revisions).toHaveLength(1);
+    expect((await notesOf(pinId))[0]?.revisions).toHaveLength(1);
   });
 
   it('answers 404 for a user who cannot edit the map or a pin not published on it, and 422 for a retired tag', async () => {

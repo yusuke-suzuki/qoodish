@@ -8,19 +8,19 @@ import {
   journals,
   journeyCheckinImages,
   maps,
+  noteRevisionImages,
+  noteRevisions,
+  notes,
   notifications,
   pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
-  postRevisionImages,
-  postRevisions,
-  posts,
   userRevisions,
   users,
   votes
 } from '../db/schema.ts';
-import { pinAuthorPostOf } from '../posts.ts';
+import { pinAuthorNoteOf } from '../notes.ts';
 import { at, ids } from './world.ts';
 
 const db = () => database(env.DB);
@@ -97,28 +97,28 @@ export async function pinRevisionsOf(pinId: number) {
   }));
 }
 
-export async function postsOf(pinId: number) {
+export async function notesOf(pinId: number) {
   const [rows, revisions, revisionImages] = await db().batch([
     db()
       .select()
-      .from(posts)
-      .where(eq(posts.pinId, pinId))
-      .orderBy(asc(posts.id)),
-    db().select().from(postRevisions).orderBy(asc(postRevisions.id)),
+      .from(notes)
+      .where(eq(notes.pinId, pinId))
+      .orderBy(asc(notes.id)),
+    db().select().from(noteRevisions).orderBy(asc(noteRevisions.id)),
     db()
       .select()
-      .from(postRevisionImages)
-      .orderBy(asc(postRevisionImages.imageId))
+      .from(noteRevisionImages)
+      .orderBy(asc(noteRevisionImages.imageId))
   ]);
 
-  return rows.map((post) => ({
-    ...post,
+  return rows.map((note) => ({
+    ...note,
     revisions: revisions
-      .filter((revision) => revision.postId === post.id)
+      .filter((revision) => revision.noteId === note.id)
       .map((revision) => ({
         ...revision,
         imageIds: revisionImages
-          .filter((image) => image.postRevisionId === revision.id)
+          .filter((image) => image.noteRevisionId === revision.id)
           .map((image) => image.imageId)
       }))
   }));
@@ -212,8 +212,8 @@ export async function chapterVotesBy(voterId: number) {
     );
 }
 
-export function pinPostOf(pinId: number): Promise<number> {
-  return pinAuthorPostOf(db(), pinId);
+export function pinNoteOf(pinId: number): Promise<number> {
+  return pinAuthorNoteOf(db(), pinId);
 }
 
 export function likesBy(voterId: number, type: string, votableId: number) {

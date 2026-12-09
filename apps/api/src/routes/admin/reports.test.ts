@@ -351,7 +351,7 @@ describe('GET /admin/reports/:id', () => {
       .insert(comments)
       .values({
         commentableType: 'Post',
-        commentableId: ids.shoyuPost,
+        commentableId: ids.shoyuNote,
         userId: ids.bob,
         body: 'On the post',
         createdAt: at(30),
@@ -378,7 +378,7 @@ describe('GET /admin/reports/:id', () => {
   });
 
   it('names the pin of a post', async () => {
-    await file([report(104, 'Post', ids.shoyuPost, ids.carol, at(30))]);
+    await file([report(104, 'Post', ids.shoyuNote, ids.carol, at(30))]);
 
     try {
       const { body } = await sendAsStaff(
@@ -504,7 +504,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
   });
 
   it('removes a post and tells its author', async () => {
-    await file([report(105, 'Post', ids.shoyuPost, ids.bob, at(30))]);
+    await file([report(105, 'Post', ids.shoyuNote, ids.bob, at(30))]);
 
     const sendBatch = vi.spyOn(env.MAIL_QUEUE, 'sendBatch');
 
@@ -517,7 +517,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
       expect(status).toBe(201);
       expect(await recorded(body.id)).toMatchObject({
         moderatableType: 'Post',
-        moderatableId: ids.shoyuPost,
+        moderatableId: ids.shoyuNote,
         authorId: ids.alice,
         outcome: 'removed',
         contentSnapshot: [

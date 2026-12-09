@@ -6,7 +6,7 @@ import { blocks, notifications, votes } from './db/schema.ts';
 import {
   chapterVotesBy,
   likedNotifications,
-  pinPostOf
+  pinNoteOf
 } from './test/records.ts';
 import { at, ids, seedWorld } from './test/world.ts';
 import { like } from './votes.ts';
@@ -66,7 +66,7 @@ describe('like', () => {
     await likeCafeStory();
     await like(db(), env.WEB_PUSH_QUEUE, ids.bob, {
       type: 'Post',
-      id: await pinPostOf(ids.latte),
+      id: await pinNoteOf(ids.latte),
       userId: ids.bob
     });
 
@@ -98,7 +98,7 @@ describe('like', () => {
       .where(
         and(
           eq(votes.votableType, 'Post'),
-          eq(votes.votableId, ids.shoyuPost),
+          eq(votes.votableId, ids.shoyuNote),
           eq(votes.voterId, ids.carol)
         )
       );
@@ -107,7 +107,7 @@ describe('like', () => {
     await expect(
       like(db(), env.WEB_PUSH_QUEUE, ids.carol, {
         type: 'Post',
-        id: ids.shoyuPost,
+        id: ids.shoyuNote,
         userId: ids.alice
       })
     ).rejects.toMatchObject({ status: 422 });

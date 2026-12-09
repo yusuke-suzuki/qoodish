@@ -5,9 +5,9 @@ import { chunks, database } from '../../db/client.ts';
 import {
   comments,
   moderationDecisions,
+  notes,
   notifications,
-  pins,
-  posts
+  pins
 } from '../../db/schema.ts';
 import { get, idsOf, send } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
@@ -116,7 +116,7 @@ describe('GET /v2/me/notifications', () => {
       .insert(moderationDecisions)
       .values({
         moderatableType: 'Post',
-        moderatableId: ids.shoyuPost,
+        moderatableId: ids.shoyuNote,
         outcome: 'removed',
         reason: 'Reviewed',
         staffMemberId: 1,
@@ -235,19 +235,19 @@ describe('GET /v2/me/notifications', () => {
 describe('notifications on a post', () => {
   it('shows them as notifications on its pin and reads them', async () => {
     const db = database(env.DB);
-    const [postComment] = await db
+    const [noteComment] = await db
       .insert(comments)
       .values({
         commentableType: 'Post',
-        commentableId: ids.shoyuPost,
+        commentableId: ids.shoyuNote,
         userId: ids.alice,
         body: 'On the post',
         createdAt: at(12),
         updatedAt: at(12)
       })
       .returning({ id: comments.id });
-    const [deletedPost] = await db
-      .insert(posts)
+    const [deletedNote] = await db
+      .insert(notes)
       .values({
         pinId: ids.shoyu,
         userId: ids.carol,
@@ -256,7 +256,7 @@ describe('notifications on a post', () => {
         createdAt: at(12),
         updatedAt: at(12)
       })
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
     const notification = (
       id: number,
       notifiableType: string,
@@ -279,9 +279,9 @@ describe('notifications on a post', () => {
     await db
       .insert(notifications)
       .values([
-        notification(201, 'Post', ids.shoyuPost, ids.bob),
-        notification(202, 'Comment', postComment?.id ?? 0, ids.carol),
-        notification(203, 'Post', deletedPost?.id ?? 0, ids.bob)
+        notification(201, 'Post', ids.shoyuNote, ids.bob),
+        notification(202, 'Comment', noteComment?.id ?? 0, ids.carol),
+        notification(203, 'Post', deletedNote?.id ?? 0, ids.bob)
       ]);
 
     try {
@@ -295,7 +295,7 @@ describe('notifications on a post', () => {
         {
           id: 202,
           click_action: `/pins/${ids.shoyu}`,
-          notifiable: { id: postComment?.id, type: 'comment', ...image }
+          notifiable: { id: noteComment?.id, type: 'comment', ...image }
         },
         {
           id: 201,
@@ -329,7 +329,7 @@ describe('notifications on a post', () => {
         .set({ read: false })
         .where(inArray(notifications.id, [1, 2, 3, 9]));
       await db.delete(comments).where(eq(comments.body, 'On the post'));
-      await db.delete(posts).where(eq(posts.id, deletedPost?.id ?? 0));
+      await db.delete(notes).where(eq(notes.id, deletedNote?.id ?? 0));
     }
   });
 });
@@ -353,7 +353,7 @@ describe('GET /v2/me/pins', () => {
       })
       .returning({ id: pins.id });
     const added = await db
-      .insert(posts)
+      .insert(notes)
       .values(
         [ids.latte, hidden?.id ?? 0].map((pinId, index) => ({
           pinId,
@@ -363,7 +363,7 @@ describe('GET /v2/me/pins', () => {
           updatedAt: at(41 + index)
         }))
       )
-      .returning({ id: posts.id });
+      .returning({ id: notes.id });
 
     try {
       expect(await idsOf('/v2/me/pins', 'alice')).toEqual([
@@ -371,9 +371,9 @@ describe('GET /v2/me/pins', () => {
         ...before
       ]);
     } finally {
-      await db.delete(posts).where(
+      await db.delete(notes).where(
         inArray(
-          posts.id,
+          notes.id,
           added.map(({ id }) => id)
         )
       );

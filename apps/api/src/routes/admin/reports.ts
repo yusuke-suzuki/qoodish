@@ -17,8 +17,8 @@ import {
   journals,
   maps,
   moderationDecisions,
+  notes,
   pins,
-  posts,
   reports,
   staffMembers,
   users
@@ -101,15 +101,15 @@ async function commentTarget(
   const [comment] = await db
     .select({
       currentRevisionId: comments.currentRevisionId,
-      pinId: posts.pinId,
+      pinId: notes.pinId,
       chapterId: chapters.id
     })
     .from(comments)
     .leftJoin(
-      posts,
+      notes,
       and(
         eq(comments.commentableType, 'Post'),
-        eq(posts.id, comments.commentableId)
+        eq(notes.id, comments.commentableId)
       )
     )
     .leftJoin(
@@ -135,19 +135,19 @@ async function commentTarget(
   return { currentRevisionId: comment.currentRevisionId, parent };
 }
 
-async function postTarget(
+async function noteTarget(
   db: Database,
   targetId: number
 ): Promise<ModerationTarget | undefined> {
-  const [post] = await db
-    .select({ currentRevisionId: posts.currentRevisionId, pinId: posts.pinId })
-    .from(posts)
-    .where(eq(posts.id, targetId));
+  const [note] = await db
+    .select({ currentRevisionId: notes.currentRevisionId, pinId: notes.pinId })
+    .from(notes)
+    .where(eq(notes.id, targetId));
 
   return (
-    post && {
-      currentRevisionId: post.currentRevisionId,
-      parent: { type: 'Pin', id: post.pinId }
+    note && {
+      currentRevisionId: note.currentRevisionId,
+      parent: { type: 'Pin', id: note.pinId }
     }
   );
 }
@@ -181,7 +181,7 @@ function moderationTarget(
     case 'Pin':
       return revisionOf(db, pins, targetId);
     case 'Post':
-      return postTarget(db, targetId);
+      return noteTarget(db, targetId);
     case 'Map':
       return revisionOf(db, maps, targetId);
     case 'Chapter':

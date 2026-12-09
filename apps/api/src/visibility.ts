@@ -21,8 +21,8 @@ import {
   coauthorships,
   maps,
   moderationDecisions,
-  pins,
-  posts
+  notes,
+  pins
 } from './db/schema.ts';
 
 export type ContentType = 'Map' | 'Pin' | 'Post' | 'Chapter' | 'Comment';
@@ -121,16 +121,16 @@ function onMap(column: SQLWrapper, condition: SQL | undefined): SQL {
   );
 }
 
-export function visiblePost(): SQL | undefined {
-  return and(eq(posts.status, 'published'), visible(posts.id, 'Post'));
+export function visibleNote(): SQL | undefined {
+  return and(eq(notes.status, 'published'), visible(notes.id, 'Post'));
 }
 
 export function notedPin(): SQL {
   return exists(
     qb
-      .select({ id: posts.id })
-      .from(posts)
-      .where(and(eq(posts.pinId, pins.id), visiblePost()))
+      .select({ id: notes.id })
+      .from(notes)
+      .where(and(eq(notes.pinId, pins.id), visibleNote()))
   );
 }
 
@@ -142,25 +142,25 @@ export function shownPin(): SQL | undefined {
       notedPin(),
       notExists(
         qb
-          .select({ id: posts.id })
-          .from(posts)
-          .where(and(eq(posts.pinId, pins.id), eq(posts.status, 'published')))
+          .select({ id: notes.id })
+          .from(notes)
+          .where(and(eq(notes.pinId, pins.id), eq(notes.status, 'published')))
       )
     )
   );
 }
 
-export function withoutRemovedPostBy(userId: number): SQL {
+export function withoutRemovedNoteBy(userId: number): SQL {
   return notInArray(
     pins.id,
     qb
-      .select({ id: posts.pinId })
-      .from(posts)
+      .select({ id: notes.pinId })
+      .from(notes)
       .where(
         and(
-          eq(posts.userId, userId),
-          eq(posts.status, 'published'),
-          not(visible(posts.id, 'Post'))
+          eq(notes.userId, userId),
+          eq(notes.status, 'published'),
+          not(visible(notes.id, 'Post'))
         )
       )
   );
@@ -172,13 +172,13 @@ export function publicPin(): SQL | undefined {
 
 function onPin(condition: SQL | undefined): SQL {
   return inArray(
-    posts.pinId,
+    notes.pinId,
     qb.select({ id: pins.id }).from(pins).where(condition)
   );
 }
 
-export function publicPost(): SQL | undefined {
-  return and(visiblePost(), onPin(publicPin()));
+export function publicNote(): SQL | undefined {
+  return and(visibleNote(), onPin(publicPin()));
 }
 
 export function publicChapter(): SQL | undefined {
@@ -286,10 +286,10 @@ export function feedPin(viewer: Viewer): SQL | undefined {
   );
 }
 
-export function feedPost(viewer: Viewer): SQL | undefined {
+export function feedNote(viewer: Viewer): SQL | undefined {
   return and(
-    visiblePost(),
-    shownTo(viewer, posts.userId),
+    visibleNote(),
+    shownTo(viewer, notes.userId),
     onPin(
       and(
         shownPin(),

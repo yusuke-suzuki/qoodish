@@ -3,7 +3,7 @@ import type {
   AppMap,
   Chapter,
   Journal,
-  PostWithPin,
+  NoteWithPin,
   Profile,
   UserProfile,
   UserSummary
@@ -21,8 +21,8 @@ import {
   images,
   journals,
   maps,
+  notes,
   pins,
-  posts,
   users
 } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
@@ -34,8 +34,8 @@ import {
 } from '../middleware/authenticate-user.ts';
 import { requireUser } from '../middleware/require-user.ts';
 import { muteUser, unmuteUser } from '../mutes.ts';
-import { viewerPostsWithPins } from '../pins.ts';
-import { postedPinsPage } from '../posts.ts';
+import { postedPinsPage } from '../notes.ts';
+import { viewerNotesWithPins } from '../pins.ts';
 import { first } from '../routing.ts';
 import { SEARCH_LIMIT, searchCondition } from '../search.ts';
 import {
@@ -240,14 +240,14 @@ app.get(
       userId,
       c.req.valid('query').cursor,
       and(
-        notBlocking(viewer, posts.userId),
+        notBlocking(viewer, notes.userId),
         referenceablePin(viewer),
         or(eq(pins.userId, userId), notBlockedBy(viewer, pins.userId))
       )
     );
 
-    return c.json<ApiCursorPage<PostWithPin>>({
-      data: await viewerPostsWithPins(db, viewer, rows),
+    return c.json<ApiCursorPage<NoteWithPin>>({
+      data: await viewerNotesWithPins(db, viewer, rows),
       next_cursor: nextCursor(rows)
     });
   }
