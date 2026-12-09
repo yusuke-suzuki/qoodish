@@ -9,7 +9,9 @@ import {
   TextField
 } from '@mui/material';
 import type { Pin } from '../../../types/index.ts';
+import useCountLabel from '../../hooks/useCountLabel.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { pinPhotos } from '../../utils/pinPhotos.ts';
 
 type Props = {
   pins: Pin[];
@@ -28,6 +30,7 @@ export default function PinAutocomplete({
   onSelect
 }: Props) {
   const dictionary = useDictionary();
+  const countLabel = useCountLabel();
 
   return (
     <Autocomplete
@@ -49,21 +52,17 @@ export default function PinAutocomplete({
       renderOption={({ key, ...optionProps }, pin) => (
         <ListItem key={key} {...optionProps}>
           <ListItemAvatar>
-            {pin.images.length > 0 ? (
-              <Avatar
-                alt={pin.name}
-                variant="rounded"
-                src={pin.images[0].avatar}
-              />
-            ) : (
-              <Avatar alt={pin.name} variant="rounded">
-                <HistoryEdu />
-              </Avatar>
-            )}
+            <Avatar
+              alt={pin.name}
+              variant="rounded"
+              src={pinPhotos(pin)[0]?.avatar}
+            >
+              <HistoryEdu />
+            </Avatar>
           </ListItemAvatar>
           <ListItemText
             primary={pin.name}
-            secondary={pin.comment}
+            secondary={countLabel('notes count', pin.notes.length)}
             slotProps={{
               primary: { noWrap: true },
               secondary: { noWrap: true }

@@ -79,7 +79,7 @@ describe('toSearchResults', () => {
   const shoyu = {
     id: 2,
     name: 'Shoyu',
-    images: [{ id: 9, avatar: 'pin.png' }],
+    notes: [{ images: [] }, { images: [{ id: 9, avatar: 'pin.png' }] }],
     map: { id: 1, name: 'Ramen' }
   } as GuestPin;
 
@@ -139,12 +139,12 @@ describe('toSearchResults', () => {
     ]);
   });
 
-  it('leaves the avatar empty for a pin without images', () => {
+  it('leaves the avatar empty for a pin whose notes have no photos', () => {
     const [result] = toSearchResults(
       {
         maps: [],
         chapters: [],
-        pins: [{ ...shoyu, images: [] }],
+        pins: [{ ...shoyu, notes: [shoyu.notes[0]] }],
         users: []
       },
       localePath
