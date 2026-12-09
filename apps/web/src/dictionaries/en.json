@@ -561,6 +561,8 @@
   "create note": "Write a note",
   "note placeholder": "Leave what makes this place special, or what you remember of it.",
   "notes": "Notes",
+  "notes count one": "{count} note",
+  "notes count other": "{count} notes",
   "no notes yet": "No notes yet.",
   "create note success": "Note added."
 }
