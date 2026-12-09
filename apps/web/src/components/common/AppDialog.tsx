@@ -21,7 +21,8 @@ import {
   type CSSProperties,
   type FormEvent,
   type ReactNode,
-  useId
+  useId,
+  useRef
 } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import SlideUpTransition from './SlideUpTransition.tsx';
@@ -97,6 +98,23 @@ function AppDialog({
 
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
   const fullScreen = Boolean(fullScreenOnMobile) && compact;
+
+  // Crossing the breakpoint swaps the transition, and the new one enters again
+  // while the dialog stays open.
+  const enteredRef = useRef(false);
+
+  const handleEnter = () => {
+    if (enteredRef.current) {
+      return;
+    }
+
+    enteredRef.current = true;
+    onEnter?.();
+  };
+
+  const handleExit = () => {
+    enteredRef.current = false;
+  };
 
   const submitOwnFormOnly = (event: FormEvent<HTMLFormElement>) => {
     event.stopPropagation();
@@ -193,7 +211,7 @@ function AppDialog({
       aria-labelledby={titleId}
       slots={fullScreen ? { transition: SlideUpTransition } : undefined}
       slotProps={{
-        transition: { onEnter, onExited }
+        transition: { onEnter: handleEnter, onExit: handleExit, onExited }
       }}
     >
       {onSubmit || formAction ? (
