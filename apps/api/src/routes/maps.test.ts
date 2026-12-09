@@ -19,7 +19,8 @@ import { get, idsOf, send } from '../test/client.ts';
 import {
   chapterRevisionsOf,
   pinRevisionsOf,
-  postsOf
+  postsOf,
+  withEmptyPin
 } from '../test/records.ts';
 import { dave, seedDave, seedRelations } from '../test/relations.ts';
 import { alice, notFound, variants } from '../test/serialized.ts';
@@ -186,6 +187,18 @@ describe('GET /maps/:mapId/pins', () => {
         comments: [{ liked: false }]
       }
     ]);
+  });
+
+  it('lists a pin without notes on its map', async () => {
+    await withEmptyPin(
+      { mapId: ids.ramen, userId: ids.alice },
+      async (pinId) => {
+        expect(await idsOf(`/maps/${ids.ramen}/pins`, 'bob')).toEqual([
+          pinId,
+          ids.shoyu
+        ]);
+      }
+    );
   });
 });
 

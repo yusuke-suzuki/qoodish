@@ -125,15 +125,27 @@ export function visiblePost(): SQL | undefined {
   return and(eq(posts.status, 'published'), visible(posts.id, 'Post'));
 }
 
+export function notedPin(): SQL {
+  return exists(
+    qb
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.pinId, pins.id), visiblePost()))
+  );
+}
+
 export function shownPin(): SQL | undefined {
   return and(
     eq(pins.status, 'published'),
     visible(pins.id, 'Pin'),
-    exists(
-      qb
-        .select({ id: posts.id })
-        .from(posts)
-        .where(and(eq(posts.pinId, pins.id), visiblePost()))
+    or(
+      notedPin(),
+      notExists(
+        qb
+          .select({ id: posts.id })
+          .from(posts)
+          .where(and(eq(posts.pinId, pins.id), eq(posts.status, 'published')))
+      )
     )
   );
 }
@@ -268,6 +280,7 @@ export function referenceablePin(viewer: Viewer): SQL | undefined {
 export function feedPin(viewer: Viewer): SQL | undefined {
   return and(
     shownPin(),
+    notedPin(),
     onMap(pins.mapId, relatedMap(viewer)),
     shownTo(viewer, pins.userId)
   );

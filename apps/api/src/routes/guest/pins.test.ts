@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../../db/client.ts';
 import { moderationDecisions, posts, votes } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
-import { pinPostOf } from '../../test/records.ts';
+import { pinPostOf, withEmptyPin } from '../../test/records.ts';
 import { alice, bob, variants } from '../../test/serialized.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
 
@@ -87,6 +87,18 @@ describe('GET /guest/pins', () => {
     expect(await idsOf('/guest/pins?recent=true')).toEqual([
       112, 111, 110, 109, 108, 107, 106, 105
     ]);
+  });
+
+  it('shows a pin without notes but leaves it out of the recent pins', async () => {
+    await withEmptyPin({ mapId: ids.cafe, userId: ids.bob }, async (pinId) => {
+      expect(await get(`/guest/pins/${pinId}`)).toMatchObject({
+        status: 200,
+        body: { id: pinId, comment: '', images: [] }
+      });
+      expect(await idsOf('/guest/pins?recent=true')).toEqual([
+        112, 111, 110, 109, 108, 107, 106, 105
+      ]);
+    });
   });
 
   it('orders popular pins by likes', async () => {
