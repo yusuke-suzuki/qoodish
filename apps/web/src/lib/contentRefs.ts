@@ -3,8 +3,6 @@ import { chapterTag, pinTag } from './cacheTags.ts';
 
 function apiPath(subject: ContentRef): string {
   switch (subject.type) {
-    case 'pin':
-      return `/pins/${subject.id}`;
     case 'note':
       return `/pins/${subject.pinId}/notes/${subject.id}`;
     case 'chapter':
@@ -18,8 +16,6 @@ export function commentsPath(subject: ContentRef): string {
 
 export function cacheTagFor(subject: ContentRef): string {
   switch (subject.type) {
-    case 'pin':
-      return pinTag(subject.id);
     case 'note':
       return pinTag(subject.pinId);
     case 'chapter':

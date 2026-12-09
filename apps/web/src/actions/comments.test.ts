@@ -13,22 +13,25 @@ const actions = () => import('./comments.ts');
 beforeEach(resetServerActionMocks);
 
 describe('createComment', () => {
-  it('comments on a pin, refreshes it and records the comment', async () => {
+  it('comments on a note, refreshes its pin and records the comment', async () => {
     const { createComment } = await actions();
 
-    const result = await createComment({ type: 'pin', id: 3 }, 'Nice spot');
+    const result = await createComment(
+      { type: 'note', id: 12, pinId: 3 },
+      'Nice spot'
+    );
 
     assert.deepEqual(result, { success: true });
     assert.deepEqual(apiRequests(), [
       {
-        path: '/pins/3/comments',
+        path: '/pins/3/notes/12/comments',
         method: 'POST',
         body: { comment: 'Nice spot' }
       }
     ]);
     assert.deepEqual(revalidatedTags(), ['pin:3']);
     assert.deepEqual(recordedEvents(), [
-      { name: 'add_comment', params: { content_type: 'pin', item_id: 3 } }
+      { name: 'add_comment', params: { content_type: 'note', item_id: 12 } }
     ]);
   });
 
@@ -48,7 +51,7 @@ describe('createComment', () => {
     const { createComment } = await actions();
     failWith('Comment is too long', 422);
 
-    const result = await createComment({ type: 'pin', id: 3 }, 'x');
+    const result = await createComment({ type: 'note', id: 12, pinId: 3 }, 'x');
 
     assert.deepEqual(result, { success: false, error: 'Comment is too long' });
     assert.deepEqual(revalidatedTags(), []);
@@ -101,7 +104,7 @@ describe('deleteComment', () => {
     const { deleteComment } = await actions();
     failWith();
 
-    const result = await deleteComment({ type: 'pin', id: 3 }, 21);
+    const result = await deleteComment({ type: 'note', id: 12, pinId: 3 }, 21);
 
     assert.deepEqual(result, { success: false, error: 'Forbidden' });
     assert.deepEqual(revalidatedTags(), []);
