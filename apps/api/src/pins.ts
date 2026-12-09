@@ -151,6 +151,28 @@ export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
   );
 }
 
+function clearOfOthersPosts(db: Database, viewer: Viewer): SQL | undefined {
+  return or(
+    onMapOf(db, viewer.id),
+    notExists(
+      db
+        .select({ id: posts.id })
+        .from(posts)
+        .where(
+          and(
+            eq(posts.pinId, pins.id),
+            eq(posts.status, 'published'),
+            ne(posts.userId, viewer.id)
+          )
+        )
+    )
+  );
+}
+
+export function discardablePin(db: Database, viewer: Viewer): SQL | undefined {
+  return and(deletablePin(db, viewer), clearOfOthersPosts(db, viewer));
+}
+
 export async function editablePinOf(
   db: Database,
   viewer: Viewer,
@@ -410,7 +432,7 @@ export async function viewerPins(
     condition: shownTo(viewer, comments.userId),
     viewerId: viewer.id,
     editable: editablePin(viewer),
-    deletable: deletablePin(db, viewer),
+    deletable: discardablePin(db, viewer),
     postIds
   });
 
@@ -1205,22 +1227,24 @@ export function discardPin(
   pinId: number
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const { pin, mapAuthorId } = first(
+    const pin = first(
       await db
-        .select({ pin: pins, mapAuthorId: maps.userId })
+        .select()
         .from(pins)
-        .innerJoin(maps, eq(maps.id, pins.mapId))
         .where(and(deletablePin(db, viewer), eq(pins.id, pinId)))
     );
-    const published = await db
-      .select()
-      .from(posts)
-      .where(and(eq(posts.pinId, pin.id), eq(posts.status, 'published')));
+    const [published, discardable] = await db.batch([
+      db
+        .select()
+        .from(posts)
+        .where(and(eq(posts.pinId, pin.id), eq(posts.status, 'published'))),
+      db
+        .select({ id: pins.id })
+        .from(pins)
+        .where(and(eq(pins.id, pin.id), clearOfOthersPosts(db, viewer)))
+    ]);
 
-    if (
-      mapAuthorId !== viewer.id &&
-      published.some(({ userId }) => userId !== viewer.id)
-    ) {
+    if (discardable.length === 0) {
       throw new ApiError('Conflict', undefined, ['pin_has_others_posts']);
     }
 

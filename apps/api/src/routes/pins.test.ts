@@ -932,6 +932,15 @@ describe('DELETE /pins/:id', () => {
     ).toEqual([true, true, false]);
   });
 
+  it('leaves a pin with notes by others deletable only for the author of its map', async () => {
+    const shared = await carolPin(true);
+    const responses = await Promise.all(
+      (['alice', 'carol'] as const).map((user) => get(`/pins/${shared}`, user))
+    );
+
+    expect(responses.map(({ body }) => body.deletable)).toEqual([true, false]);
+  });
+
   it('lets the author of the map delete a pin with every post on it', async () => {
     const pinId = await carolPin(true);
 
