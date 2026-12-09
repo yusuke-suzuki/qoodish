@@ -360,7 +360,7 @@ export default function ChapterEditor({
               {map && (
                 <Chip
                   icon={<AddLocationAlt />}
-                  label={dictionary['add marker']}
+                  label={dictionary['select pin']}
                   variant="outlined"
                   clickable
                   onClick={() => setMarkerPickerOpen(true)}
