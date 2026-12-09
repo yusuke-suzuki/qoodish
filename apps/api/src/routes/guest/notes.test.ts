@@ -27,8 +27,8 @@ type FeedPage = {
   next_cursor: string | null;
 };
 
-describe('GET /guest/posts', () => {
-  it('leaves out a withdrawn post without shortening the page', async () => {
+describe('GET /guest/notes', () => {
+  it('leaves out a withdrawn note without shortening the page', async () => {
     const [withdrawn] = await db()
       .insert(notes)
       .values({
@@ -42,7 +42,7 @@ describe('GET /guest/posts', () => {
       .returning({ id: notes.id });
 
     try {
-      const page = (await get('/guest/posts')).body as FeedPage;
+      const page = (await get('/guest/notes')).body as FeedPage;
 
       expect(page.data).toHaveLength(12);
       expect(page.data.map(({ id }) => id)).not.toContain(withdrawn?.id);
@@ -53,8 +53,8 @@ describe('GET /guest/posts', () => {
     }
   });
 
-  it('pages the posts on public pins, newest first', async () => {
-    const first = (await get('/guest/posts')).body as FeedPage;
+  it('pages the notes on public pins, newest first', async () => {
+    const first = (await get('/guest/notes')).body as FeedPage;
     const lastPinId = ids.feedPins + FEED_PIN_COUNT - 1;
 
     expect(first.data).toHaveLength(12);
@@ -67,7 +67,7 @@ describe('GET /guest/posts', () => {
       })
     );
 
-    const rest = (await get(`/guest/posts?cursor=${first.next_cursor}`))
+    const rest = (await get(`/guest/notes?cursor=${first.next_cursor}`))
       .body as FeedPage;
 
     expect(rest).toMatchObject({ next_cursor: null });
@@ -79,9 +79,9 @@ describe('GET /guest/posts', () => {
   });
 });
 
-describe('GET /guest/posts/:id', () => {
-  it('serializes a public post with its pin', async () => {
-    expect(await get(`/guest/posts/${ids.shoyuNote}`)).toMatchObject({
+describe('GET /guest/notes/:id', () => {
+  it('serializes a public note with its pin', async () => {
+    expect(await get(`/guest/notes/${ids.shoyuNote}`)).toMatchObject({
       status: 200,
       body: {
         id: ids.shoyuNote,
@@ -93,10 +93,10 @@ describe('GET /guest/posts/:id', () => {
     });
   });
 
-  it('answers 404 for a post that is not public', async () => {
+  it('answers 404 for a note that is not public', async () => {
     const statuses = await Promise.all(
       [ids.deletedPin, ids.removedPin, ids.secretPin].map(async (pinId) => {
-        return (await get(`/guest/posts/${await noteOn(pinId)}`)).status;
+        return (await get(`/guest/notes/${await noteOn(pinId)}`)).status;
       })
     );
 

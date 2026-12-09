@@ -54,11 +54,11 @@ export type Pin = PinAttributes & {
   editable: boolean;
   deletable: boolean;
   liked: boolean;
-  posts: Note[];
+  notes: Note[];
 };
 
 export type GuestPin = PinAttributes & {
   author: UserSummary;
   comments: GuestPinComment[];
-  posts: GuestNote[];
+  notes: GuestNote[];
 };

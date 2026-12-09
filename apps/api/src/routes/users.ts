@@ -227,7 +227,7 @@ app.get('/:userId/chapters', userParams, async (c) => {
 });
 
 app.get(
-  '/:userId/posts',
+  '/:userId/notes',
   userParams,
   requireUser,
   feedCursorQuery,

@@ -22,7 +22,7 @@ export const ja: Dictionary = {
   },
   types: {
     Pin: 'ピン',
-    Post: '投稿',
+    Note: 'ノート',
     Comment: 'コメント',
     Map: '地図',
     Chapter: 'チャプター',

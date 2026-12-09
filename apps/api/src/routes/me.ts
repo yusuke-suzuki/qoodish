@@ -287,7 +287,7 @@ app.delete('/pins/:id', idParams, async (c) => {
   return c.body(null, 204);
 });
 
-app.get('/posts', feedCursorQuery, async (c) => {
+app.get('/notes', feedCursorQuery, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const rows = await postedPinsPage(

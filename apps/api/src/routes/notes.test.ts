@@ -31,14 +31,14 @@ type FeedPage = {
 };
 
 async function feedPinIds(user: 'alice' | 'carol'): Promise<number[]> {
-  return ((await get('/posts', user)).body as FeedPage).data.map(
+  return ((await get('/notes', user)).body as FeedPage).data.map(
     ({ pin }) => pin.id
   );
 }
 
-describe('GET /posts', () => {
-  it('pages the posts on pins of related maps without muted authors', async () => {
-    expect(await get('/posts', 'alice')).toMatchObject({
+describe('GET /notes', () => {
+  it('pages the notes on pins of related maps without muted authors', async () => {
+    expect(await get('/notes', 'alice')).toMatchObject({
       status: 200,
       body: {
         data: [
@@ -56,16 +56,16 @@ describe('GET /posts', () => {
     });
   });
 
-  it('puts a new post on an older pin first', async () => {
-    const posted = await send('POST', `/pins/${ids.shoyu}/posts`, 'carol', {
+  it('puts a new note on an older pin first', async () => {
+    const posted = await send('POST', `/pins/${ids.shoyu}/notes`, 'carol', {
       body: 'Second visit'
     });
-    const carolNote = posted.body.posts.find(
+    const carolNote = posted.body.notes.find(
       (note: { author: { id: number } }) => note.author.id === ids.carol
     ).id as number;
 
     try {
-      const page = (await get('/posts', 'alice')).body as FeedPage;
+      const page = (await get('/notes', 'alice')).body as FeedPage;
 
       expect(page.data.map(({ id, pin }) => [id, pin.id])).toEqual([
         [carolNote, ids.shoyu],
@@ -73,11 +73,11 @@ describe('GET /posts', () => {
         [ids.shoyuNote, ids.shoyu]
       ]);
     } finally {
-      await send('DELETE', `/pins/${ids.shoyu}/posts/${carolNote}`, 'carol');
+      await send('DELETE', `/pins/${ids.shoyu}/notes/${carolNote}`, 'carol');
     }
   });
 
-  it("leaves out the viewer's own post on a pin whose author blocks the viewer", async () => {
+  it("leaves out the viewer's own note on a pin whose author blocks the viewer", async () => {
     const created = await send('POST', `/maps/${ids.ramen}/pins`, 'carol', {
       name: 'Tantanmen',
       comment: 'Sesame and chili',
@@ -86,7 +86,7 @@ describe('GET /posts', () => {
     });
     const posted = await send(
       'POST',
-      `/pins/${created.body.id}/posts`,
+      `/pins/${created.body.id}/notes`,
       'alice',
       {
         body: 'Too spicy'
@@ -110,7 +110,7 @@ describe('GET /posts', () => {
         );
       await send(
         'DELETE',
-        `/pins/${created.body.id}/posts/${posted.body.posts.at(-1)?.id}`,
+        `/pins/${created.body.id}/notes/${posted.body.notes.at(-1)?.id}`,
         'alice'
       );
       await send('DELETE', `/me/pins/${created.body.id}`, 'carol');
@@ -118,7 +118,7 @@ describe('GET /posts', () => {
   });
 
   it('continues from the cursor', async () => {
-    const page = (await get('/posts', 'bob')).body as FeedPage;
+    const page = (await get('/notes', 'bob')).body as FeedPage;
     const last = page.data[11];
 
     expect(page.data).toHaveLength(12);
@@ -126,7 +126,7 @@ describe('GET /posts', () => {
       encodeCursor({ createdAt: last?.created_at ?? '', id: last?.id ?? 0 })
     );
 
-    const rest = (await get(`/posts?cursor=${page.next_cursor}`, 'bob'))
+    const rest = (await get(`/notes?cursor=${page.next_cursor}`, 'bob'))
       .body as FeedPage;
 
     expect(rest.data).toHaveLength(FEED_PIN_COUNT + 2 - 12);
@@ -135,13 +135,13 @@ describe('GET /posts', () => {
   });
 
   it('rejects a malformed cursor', async () => {
-    expect((await get('/posts?cursor=%25', 'bob')).status).toBe(400);
+    expect((await get('/notes?cursor=%25', 'bob')).status).toBe(400);
   });
 });
 
-describe('GET /posts/:id', () => {
-  it('serializes a post with the viewer state and its pin', async () => {
-    expect(await get(`/posts/${ids.shoyuNote}`, 'carol')).toMatchObject({
+describe('GET /notes/:id', () => {
+  it('serializes a note with the viewer state and its pin', async () => {
+    expect(await get(`/notes/${ids.shoyuNote}`, 'carol')).toMatchObject({
       status: 200,
       body: {
         id: ids.shoyuNote,
@@ -164,7 +164,7 @@ describe('GET /posts/:id', () => {
     });
   });
 
-  it('answers 404 for a post withdrawn from a pin that is still shown', async () => {
+  it('answers 404 for a note withdrawn from a pin that is still shown', async () => {
     const [withdrawn] = await db()
       .insert(notes)
       .values({
@@ -178,7 +178,7 @@ describe('GET /posts/:id', () => {
       .returning({ id: notes.id });
 
     try {
-      expect((await get(`/posts/${withdrawn?.id}`, 'alice')).status).toBe(404);
+      expect((await get(`/notes/${withdrawn?.id}`, 'alice')).status).toBe(404);
     } finally {
       await db()
         .delete(notes)
@@ -186,7 +186,7 @@ describe('GET /posts/:id', () => {
     }
   });
 
-  it('answers 404 for a post the viewer may not see', async () => {
+  it('answers 404 for a note the viewer may not see', async () => {
     const [deleted, removed, secret, blocked, muted] = await Promise.all(
       [
         [await noteOn(ids.deletedPin), 'alice'],
@@ -195,7 +195,7 @@ describe('GET /posts/:id', () => {
         [await noteOn(dave.pin), 'alice'],
         [await noteOn(ids.latte), 'alice']
       ].map(([noteId, user]) =>
-        get(`/posts/${noteId}`, user as 'alice' | 'bob')
+        get(`/notes/${noteId}`, user as 'alice' | 'bob')
       )
     );
 
@@ -203,7 +203,7 @@ describe('GET /posts/:id', () => {
       [deleted, removed, secret, blocked, muted].map(({ status }) => status)
     ).toEqual([404, 404, 404, 404, 404]);
     expect(
-      (await get(`/posts/${await noteOn(ids.latte)}`, 'carol')).status
+      (await get(`/notes/${await noteOn(ids.latte)}`, 'carol')).status
     ).toBe(200);
   });
 });

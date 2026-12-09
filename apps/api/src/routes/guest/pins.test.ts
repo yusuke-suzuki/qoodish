@@ -49,7 +49,7 @@ const shoyuPin = {
   property_option_ids: [ids.salty, ids.sweet],
   map: { id: ids.ramen, name: 'Tokyo Ramen', private: false },
   likes_count: 2,
-  posts: [
+  notes: [
     {
       id: ids.shoyuNote,
       author: alice,
@@ -108,7 +108,7 @@ describe('GET /guest/pins', () => {
     ]);
   });
 
-  it('does not rank a pin by the likes on a removed post', async () => {
+  it('does not rank a pin by the likes on a removed note', async () => {
     const db = database(env.DB);
     const latteNote = await pinNoteOf(ids.latte);
     const [other] = await db
@@ -124,7 +124,7 @@ describe('GET /guest/pins', () => {
     const [decision] = await db
       .insert(moderationDecisions)
       .values({
-        moderatableType: 'Post',
+        moderatableType: 'Note',
         moderatableId: latteNote,
         outcome: 'removed',
         reason: 'Reviewed',
@@ -144,14 +144,14 @@ describe('GET /guest/pins', () => {
     }
   });
 
-  it('ranks pins by the likes on their posts', async () => {
+  it('ranks pins by the likes on their notes', async () => {
     const db = database(env.DB);
     const latteNote = await pinNoteOf(ids.latte);
     const added = await db
       .insert(votes)
       .values(
         [ids.bob, ids.carol].map((voterId) => ({
-          votableType: 'Post',
+          votableType: 'Note',
           votableId: latteNote,
           voterType: 'User',
           voterId,

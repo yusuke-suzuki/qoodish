@@ -376,7 +376,7 @@ describe('users', () => {
     });
   });
 
-  it('counts the visible pins the user has a published post on', async () => {
+  it('counts the visible pins the user has a published note on', async () => {
     const db = database(env.DB);
     const added = await db
       .insert(notes)
@@ -473,7 +473,7 @@ describe('users', () => {
   });
 });
 
-describe('GET /users/:userId/posts', () => {
+describe('GET /users/:userId/notes', () => {
   async function allNoteIds(path: string): Promise<number[]> {
     const noteIds: number[] = [];
     let cursor: string | null = '';
@@ -489,8 +489,8 @@ describe('GET /users/:userId/posts', () => {
     return noteIds;
   }
 
-  it('lists the posts of a user on pins the viewer may see, newest first', async () => {
-    const path = `/users/${ids.bob}/posts`;
+  it('lists the notes of a user on pins the viewer may see, newest first', async () => {
+    const path = `/users/${ids.bob}/notes`;
     const before = await allNoteIds(path);
     const added = await db()
       .insert(notes)
@@ -503,7 +503,7 @@ describe('GET /users/:userId/posts', () => {
         ].map(({ pinId, minute, status }) => ({
           pinId,
           userId: ids.bob,
-          body: `Post ${minute}`,
+          body: `Note ${minute}`,
           status,
           createdAt: at(minute),
           updatedAt: at(minute)
@@ -516,7 +516,7 @@ describe('GET /users/:userId/posts', () => {
       expect(await allNoteIds(path)).toEqual([added[0]?.id, ...before]);
       expect((await get(path, 'carol')).body.data[0]).toMatchObject({
         id: added[0]?.id,
-        body: 'Post 40',
+        body: 'Note 40',
         author: { id: ids.bob },
         editable: false,
         pin: { id: ids.shoyu, name: 'Shoyu Ramen', map: { id: ids.ramen } }
@@ -533,7 +533,7 @@ describe('GET /users/:userId/posts', () => {
     }
   });
 
-  it('leaves out the posts on pins by others the viewer blocks', async () => {
+  it('leaves out the notes on pins by others the viewer blocks', async () => {
     const [pin] = await db()
       .insert(pins)
       .values({
@@ -566,13 +566,13 @@ describe('GET /users/:userId/posts', () => {
       .values({ blockerId: ids.alice, blockedId: ids.carol, createdAt: at(2) });
 
     try {
-      expect((await idsOf(`/users/${ids.bob}/posts`, 'bob'))[0]).toBe(
+      expect((await idsOf(`/users/${ids.bob}/notes`, 'bob'))[0]).toBe(
         bobNote?.id
       );
-      expect(await idsOf(`/users/${ids.bob}/posts`, 'alice')).not.toContain(
+      expect(await idsOf(`/users/${ids.bob}/notes`, 'alice')).not.toContain(
         bobNote?.id
       );
-      expect((await idsOf(`/users/${ids.carol}/posts`, 'alice'))[0]).toBe(
+      expect((await idsOf(`/users/${ids.carol}/notes`, 'alice'))[0]).toBe(
         carolNote?.id
       );
     } finally {
@@ -590,7 +590,7 @@ describe('GET /users/:userId/posts', () => {
     }
   });
 
-  it('lists no posts of a user who blocks the viewer', async () => {
+  it('lists no notes of a user who blocks the viewer', async () => {
     const [added] = await db()
       .insert(notes)
       .values({
@@ -607,10 +607,10 @@ describe('GET /users/:userId/posts', () => {
       .values({ blockerId: ids.bob, blockedId: ids.carol, createdAt: at(2) });
 
     try {
-      expect((await idsOf(`/users/${ids.bob}/posts`, 'alice'))[0]).toBe(
+      expect((await idsOf(`/users/${ids.bob}/notes`, 'alice'))[0]).toBe(
         added?.id
       );
-      expect(await idsOf(`/users/${ids.bob}/posts`, 'carol')).toEqual([]);
+      expect(await idsOf(`/users/${ids.bob}/notes`, 'carol')).toEqual([]);
     } finally {
       await db()
         .delete(blocks)
@@ -623,7 +623,7 @@ describe('GET /users/:userId/posts', () => {
     }
   });
 
-  it('lists the posts of a user the viewer mutes or blocks', async () => {
+  it('lists the notes of a user the viewer mutes or blocks', async () => {
     const [added] = await db()
       .insert(notes)
       .values({
@@ -634,7 +634,7 @@ describe('GET /users/:userId/posts', () => {
         updatedAt: at(40)
       })
       .returning({ id: notes.id });
-    const path = `/users/${ids.bob}/posts`;
+    const path = `/users/${ids.bob}/notes`;
     const relations = [
       db()
         .insert(mutes)
@@ -674,7 +674,7 @@ describe('GET /users/:userId/posts', () => {
   });
 
   it('reads the first of repeated cursors and rejects a malformed one', async () => {
-    const path = `/users/${ids.alice}/posts`;
+    const path = `/users/${ids.alice}/notes`;
     const first = await get(path, 'bob');
 
     expect(first.status).toBe(200);
@@ -687,6 +687,6 @@ describe('GET /users/:userId/posts', () => {
   });
 
   it('answers 404 for an unknown user before reading the cursor', async () => {
-    expect((await get('/users/999/posts?cursor=%25', 'bob')).status).toBe(404);
+    expect((await get('/users/999/notes?cursor=%25', 'bob')).status).toBe(404);
   });
 });

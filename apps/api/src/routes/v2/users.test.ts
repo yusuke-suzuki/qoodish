@@ -36,7 +36,7 @@ describe('GET /v2/users/:userId/pins', () => {
     expect((await get('/v2/users/999/pins', 'bob')).status).toBe(404);
   });
 
-  it('lists the pins a user posted on the viewer may see, newest post first', async () => {
+  it('lists the pins a user wrote notes on that the viewer may see, newest note first', async () => {
     const path = `/v2/users/${ids.bob}/pins`;
     const before = await allPinIds(path);
     const db = database(env.DB);
@@ -51,7 +51,7 @@ describe('GET /v2/users/:userId/pins', () => {
         ].map(({ pinId, minute, status }) => ({
           pinId,
           userId: ids.bob,
-          body: `Post ${minute}`,
+          body: `Note ${minute}`,
           status,
           createdAt: at(minute),
           updatedAt: at(minute)

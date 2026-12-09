@@ -59,9 +59,9 @@ describe('GET /guest/users', () => {
   });
 });
 
-describe('GET /guest/users/:userId/posts', () => {
-  it('pages the posts of a user on public pins, newest first', async () => {
-    const path = `/guest/users/${ids.bob}/posts`;
+describe('GET /guest/users/:userId/notes', () => {
+  it('pages the notes of a user on public pins, newest first', async () => {
+    const path = `/guest/users/${ids.bob}/notes`;
     const db = database(env.DB);
     const added = await db
       .insert(notes)
@@ -103,7 +103,7 @@ describe('GET /guest/users/:userId/posts', () => {
   });
 
   it('reads the first of repeated cursors and rejects a malformed one', async () => {
-    const path = `/guest/users/${ids.bob}/posts`;
+    const path = `/guest/users/${ids.bob}/notes`;
     const firstPage = await get(path);
     const cursor = (firstPage.body as { next_cursor: string }).next_cursor;
 
@@ -116,6 +116,6 @@ describe('GET /guest/users/:userId/posts', () => {
   });
 
   it('answers 404 for an invalid user id before reading the cursor', async () => {
-    expect((await get('/guest/users/abc/posts?cursor=%25')).status).toBe(404);
+    expect((await get('/guest/users/abc/notes?cursor=%25')).status).toBe(404);
   });
 });

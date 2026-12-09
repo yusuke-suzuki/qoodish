@@ -25,7 +25,7 @@ describe('recordComment', () => {
     const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
     await recordComment(db(), env.WEB_PUSH_QUEUE, ids.bob, {
-      type: 'Post',
+      type: 'Note',
       commentable: { id: ids.shoyuNote, userId: ids.alice },
       body: 'Slurp'
     });
@@ -36,7 +36,7 @@ describe('recordComment', () => {
       .where(
         and(
           eq(notifications.key, 'comment'),
-          eq(notifications.notifiableType, 'Post'),
+          eq(notifications.notifiableType, 'Note'),
           eq(notifications.notifiableId, ids.shoyuNote),
           eq(notifications.notifierId, ids.bob)
         )
@@ -60,7 +60,7 @@ describe('recordComment', () => {
 
     await expect(
       recordComment(db(), env.WEB_PUSH_QUEUE, ids.carol, {
-        type: 'Post',
+        type: 'Note',
         commentable: { id: latteNote, userId: ids.bob },
         body: 'Sneaky'
       })
@@ -68,7 +68,7 @@ describe('recordComment', () => {
     expect(
       await db().select().from(comments).where(eq(comments.body, 'Sneaky'))
     ).toEqual([]);
-    expect(await commentNotifications('Post', latteNote)).toEqual([]);
+    expect(await commentNotifications('Note', latteNote)).toEqual([]);
     expect(sendBatch).not.toHaveBeenCalled();
     expect(
       await db()

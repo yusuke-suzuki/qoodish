@@ -93,7 +93,7 @@ type PushedNotification = {
 type Link = { type: string; id: number };
 
 function shownAs(row: PushedNotification, link: Link): Link {
-  return link.type === 'Post' && row.notePinId !== null
+  return link.type === 'Note' && row.notePinId !== null
     ? { type: 'Pin', id: row.notePinId }
     : link;
 }
@@ -167,11 +167,11 @@ async function pushedNotifications(
       notes,
       or(
         and(
-          eq(notifications.notifiableType, 'Post'),
+          eq(notifications.notifiableType, 'Note'),
           eq(notes.id, notifications.notifiableId)
         ),
         and(
-          eq(comments.commentableType, 'Post'),
+          eq(comments.commentableType, 'Note'),
           eq(notes.id, comments.commentableId)
         )
       )

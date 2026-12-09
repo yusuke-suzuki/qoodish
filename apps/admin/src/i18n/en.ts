@@ -22,7 +22,7 @@ export const en: Dictionary = {
   },
   types: {
     Pin: 'Pin',
-    Post: 'Post',
+    Note: 'Note',
     Comment: 'Comment',
     Map: 'Map',
     Chapter: 'Chapter',

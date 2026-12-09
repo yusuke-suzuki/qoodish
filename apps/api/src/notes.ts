@@ -370,7 +370,7 @@ export async function createNote(
     unownedImageErrors(db, imageIds, authorId)
   ]);
   const errors: MessageKey[] = [
-    ...(existing ? (['duplicate_post'] as const) : []),
+    ...(existing ? (['duplicate_note'] as const) : []),
     ...imageErrors
   ];
 
@@ -391,7 +391,7 @@ export async function createNote(
     );
   } catch (error) {
     if (constraintViolated(error, 'UNIQUE', notes.pinId, notes.userId)) {
-      throw ApiError.invalid(['duplicate_post']);
+      throw ApiError.invalid(['duplicate_note']);
     }
 
     throw error;

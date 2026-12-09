@@ -108,7 +108,7 @@ async function commentTarget(
     .leftJoin(
       notes,
       and(
-        eq(comments.commentableType, 'Post'),
+        eq(comments.commentableType, 'Note'),
         eq(notes.id, comments.commentableId)
       )
     )
@@ -180,7 +180,7 @@ function moderationTarget(
   switch (moderatableType(type)) {
     case 'Pin':
       return revisionOf(db, pins, targetId);
-    case 'Post':
+    case 'Note':
       return noteTarget(db, targetId);
     case 'Map':
       return revisionOf(db, maps, targetId);

@@ -44,7 +44,7 @@ import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
 const COMMENT_LIMIT = 500;
 
-type CommentableType = 'Post' | 'Chapter';
+type CommentableType = 'Note' | 'Chapter';
 
 export type CommentsOptions = {
   visibleOnly: boolean;
@@ -341,7 +341,7 @@ export async function interactableComment(
           eq(comments.commentableId, commentableId),
           eq(comments.id, commentId),
           ne(comments.status, 'deleted'),
-          type === 'Post' ? visible(comments.id, 'Comment') : undefined,
+          type === 'Note' ? visible(comments.id, 'Comment') : undefined,
           notBlocking(viewer, comments.userId),
           notBlockedBy(viewer, comments.userId)
         )

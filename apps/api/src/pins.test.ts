@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 
 describe('revisePin', () => {
-  it('answers 404 when the post to edit is no longer the author post', async () => {
+  it('answers 404 when the note to edit is no longer the author note', async () => {
     const before = await readShoyu();
 
     await expect(
@@ -52,7 +52,7 @@ describe('revisePin', () => {
 });
 
 describe('handOverPinsOf', () => {
-  it('mirrors the heir post images even when its text matches the pin', async () => {
+  it('mirrors the heir note images even when its text matches the pin', async () => {
     const now = currentTimestamp();
     const { id: pinId } = await db()
       .insert(pins)
@@ -86,14 +86,14 @@ describe('handOverPinsOf', () => {
       imageIds: [ids.aliceImage]
     });
   });
-  it('hands a pin over to the author of a removed post, keeping it hidden', async () => {
+  it('hands a pin over to the author of a removed note, keeping it hidden', async () => {
     const now = currentTimestamp();
     const { id: pinId } = await db()
       .insert(pins)
       .values({
         mapId: ids.ramen,
         userId: ids.carol,
-        name: 'Carol pin with a removed post',
+        name: 'Carol pin with a removed note',
         comment: '',
         latitude: 35,
         longitude: 139,
@@ -113,7 +113,7 @@ describe('handOverPinsOf', () => {
     const [decision] = await db()
       .insert(moderationDecisions)
       .values({
-        moderatableType: 'Post',
+        moderatableType: 'Note',
         moderatableId:
           (await publishedNoteOf(db(), { pinId, authorId: ids.alice }))?.id ??
           0,
@@ -173,7 +173,7 @@ function readOwnedByCarolFirst(pinId: number) {
 }
 
 describe('writeNoteOnPin', () => {
-  it('mirrors the post on the pin when its author took the pin over after the read', async () => {
+  it('mirrors the note on the pin when its author took the pin over after the read', async () => {
     const { id: pinId } = await pinOnRamen(ids.alice);
 
     await writeNoteOnPin(db(), readOwnedByCarolFirst(pinId), {
@@ -192,7 +192,7 @@ describe('writeNoteOnPin', () => {
 });
 
 describe('writeNoteOnPin by the pin owner', () => {
-  it('answers 404 without writing when the owner can no longer post on the pin', async () => {
+  it('answers 404 without writing when the owner can no longer write a note on the pin', async () => {
     const { id: pinId } = await pinOnRamen(ids.bob);
     const revisionsBefore = await pinRevisionsOf(pinId);
 

@@ -58,10 +58,10 @@ describe('publicPath', () => {
     );
   });
 
-  it('links a post to the pin it was posted on', () => {
+  it('links a note to the pin it was written on', () => {
     assert.equal(
       publicPath({
-        moderatable_type: 'Post',
+        moderatable_type: 'Note',
         moderatable_id: 8,
         moderatable_parent: { type: 'Pin', id: 5 }
       }),
