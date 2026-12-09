@@ -6,11 +6,9 @@ import type { NoteItem } from '../../../types/index.ts';
 import { fetchMoreMyNotes, fetchMoreUserNotes } from '../../actions/notes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';
-import useLocalePath from '../../hooks/useLocalePath.ts';
 import LoadingStatus from '../common/LoadingStatus.tsx';
 import NoContents from '../common/NoContents.tsx';
-import PlaceTile from '../common/PlaceTile.tsx';
-import TileGrid from '../common/TileGrid.tsx';
+import NoteGridList from '../notes/NoteGridList.tsx';
 
 type Props = {
   userId: number;
@@ -26,7 +24,6 @@ export default function UserNotes({
   isOwnProfile
 }: Props) {
   const dictionary = useDictionary();
-  const localePath = useLocalePath();
 
   const [notes, setNotes] = useState(initialNotes);
   const [cursor, setCursor] = useState(nextCursor);
@@ -66,19 +63,7 @@ export default function UserNotes({
 
       <LoadingStatus loading={isPending} />
 
-      <TileGrid
-        items={notes}
-        itemKey={(note) => note.id}
-        loading={isPending}
-        renderItem={(note) => (
-          <PlaceTile
-            href={localePath(`/notes/${note.id}`)}
-            images={note.images}
-            name={note.pin.name}
-            mapName={note.pin.map.name}
-          />
-        )}
-      />
+      <NoteGridList notes={notes} loading={isPending} />
 
       <Stack alignItems="center" sx={{ mt: 2 }}>
         {canLoadMore && (
