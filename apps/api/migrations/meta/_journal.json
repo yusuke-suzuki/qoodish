@@ -148,6 +148,13 @@
       "when": 1796819713202,
       "tag": "0020_drop_post_views",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796861041736,
+      "tag": "0021_notes_fts",
+      "breakpoints": true
     }
   ]
 }

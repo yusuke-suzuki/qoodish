@@ -5,6 +5,7 @@ import { uniqueIds } from './db/client.ts';
 import { ApiError, type ErrorTitle } from './errors.ts';
 import { isMessageKey, type MessageKey } from './i18n/index.ts';
 import { present } from './routing.ts';
+import { MAX_SEARCH_TERMS, searchTerms } from './search.ts';
 import {
   characters,
   containsInvisibleCharacters,
@@ -88,6 +89,7 @@ export const flag = z
 
 export const searchInput = z
   .string()
+  .refine((value) => searchTerms(value).length <= MAX_SEARCH_TERMS)
   .optional()
   .transform((value) => (present(value) ? value : undefined));
 

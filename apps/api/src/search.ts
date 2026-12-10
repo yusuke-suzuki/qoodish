@@ -5,6 +5,7 @@ const INDEXED_TERM_LENGTH = 3;
 const FULLTEXT_TERM_LENGTH = 2;
 
 export const SEARCH_LIMIT = 20;
+export const MAX_SEARCH_TERMS = 10;
 
 export type SearchTarget = {
   index: string;
