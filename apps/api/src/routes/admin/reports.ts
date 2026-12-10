@@ -39,6 +39,8 @@ import { id, jsonBody, pathParams } from '../../validation.ts';
 type ModerationTarget = {
   currentRevisionId: number | null;
   parent: ModeratableParent | null;
+  authorId: number | null;
+  mapId: number | null;
 };
 
 const reportSummary = {
@@ -81,17 +83,63 @@ function reportJson(row: {
   };
 }
 
-async function revisionOf(
+async function pinTarget(
   db: Database,
-  table: typeof pins | typeof maps | typeof chapters | typeof users,
   targetId: number
 ): Promise<ModerationTarget | undefined> {
-  const [row] = await db
-    .select({ currentRevisionId: table.currentRevisionId })
-    .from(table)
-    .where(eq(table.id, targetId));
+  const [pin] = await db
+    .select({
+      currentRevisionId: pins.currentRevisionId,
+      authorId: pins.userId,
+      mapId: pins.mapId
+    })
+    .from(pins)
+    .where(eq(pins.id, targetId));
 
-  return row && { currentRevisionId: row.currentRevisionId, parent: null };
+  return pin && { ...pin, parent: null };
+}
+
+async function mapTarget(
+  db: Database,
+  targetId: number
+): Promise<ModerationTarget | undefined> {
+  const [map] = await db
+    .select({
+      currentRevisionId: maps.currentRevisionId,
+      authorId: maps.userId
+    })
+    .from(maps)
+    .where(eq(maps.id, targetId));
+
+  return map && { ...map, parent: null, mapId: targetId };
+}
+
+async function chapterTarget(
+  db: Database,
+  targetId: number
+): Promise<ModerationTarget | undefined> {
+  const [chapter] = await db
+    .select({
+      currentRevisionId: chapters.currentRevisionId,
+      authorId: chapters.userId,
+      mapId: chapters.mapId
+    })
+    .from(chapters)
+    .where(eq(chapters.id, targetId));
+
+  return chapter && { ...chapter, parent: null };
+}
+
+async function userTarget(
+  db: Database,
+  targetId: number
+): Promise<ModerationTarget | undefined> {
+  const [user] = await db
+    .select({ currentRevisionId: users.currentRevisionId })
+    .from(users)
+    .where(eq(users.id, targetId));
+
+  return user && { ...user, parent: null, authorId: targetId, mapId: null };
 }
 
 async function commentTarget(
@@ -101,8 +149,11 @@ async function commentTarget(
   const [comment] = await db
     .select({
       currentRevisionId: comments.currentRevisionId,
+      authorId: comments.userId,
       pinId: notes.pinId,
-      chapterId: chapters.id
+      pinMapId: pins.mapId,
+      chapterId: chapters.id,
+      chapterMapId: chapters.mapId
     })
     .from(comments)
     .leftJoin(
@@ -112,6 +163,7 @@ async function commentTarget(
         eq(notes.id, comments.commentableId)
       )
     )
+    .leftJoin(pins, eq(pins.id, notes.pinId))
     .leftJoin(
       chapters,
       and(
@@ -132,7 +184,12 @@ async function commentTarget(
         ? { type: 'Chapter', id: comment.chapterId }
         : null;
 
-  return { currentRevisionId: comment.currentRevisionId, parent };
+  return {
+    currentRevisionId: comment.currentRevisionId,
+    parent,
+    authorId: comment.authorId,
+    mapId: comment.pinMapId ?? comment.chapterMapId
+  };
 }
 
 async function noteTarget(
@@ -140,14 +197,22 @@ async function noteTarget(
   targetId: number
 ): Promise<ModerationTarget | undefined> {
   const [note] = await db
-    .select({ currentRevisionId: notes.currentRevisionId, pinId: notes.pinId })
+    .select({
+      currentRevisionId: notes.currentRevisionId,
+      authorId: notes.userId,
+      pinId: notes.pinId,
+      mapId: pins.mapId
+    })
     .from(notes)
+    .innerJoin(pins, eq(pins.id, notes.pinId))
     .where(eq(notes.id, targetId));
 
   return (
     note && {
       currentRevisionId: note.currentRevisionId,
-      parent: { type: 'Pin', id: note.pinId }
+      parent: { type: 'Pin', id: note.pinId },
+      authorId: note.authorId,
+      mapId: note.mapId
     }
   );
 }
@@ -167,7 +232,9 @@ async function journalTarget(
   return (
     journal && {
       currentRevisionId: journal.currentRevisionId,
-      parent: { type: 'User', id: journal.userId }
+      parent: { type: 'User', id: journal.userId },
+      authorId: journal.userId,
+      mapId: null
     }
   );
 }
@@ -179,15 +246,15 @@ function moderationTarget(
 ): Promise<ModerationTarget | undefined> {
   switch (moderatableType(type)) {
     case 'Pin':
-      return revisionOf(db, pins, targetId);
+      return pinTarget(db, targetId);
     case 'Note':
       return noteTarget(db, targetId);
     case 'Map':
-      return revisionOf(db, maps, targetId);
+      return mapTarget(db, targetId);
     case 'Chapter':
-      return revisionOf(db, chapters, targetId);
+      return chapterTarget(db, targetId);
     case 'User':
-      return revisionOf(db, users, targetId);
+      return userTarget(db, targetId);
     case 'Comment':
       return commentTarget(db, targetId);
     case 'Journal':
@@ -282,6 +349,8 @@ app.get(
       content_snapshot: report.contentSnapshot,
       target_available: target !== undefined,
       moderatable_parent: target?.parent ?? null,
+      target_author_id: target?.authorId ?? null,
+      target_map_id: target?.mapId ?? null,
       edited_since_filed:
         target !== undefined &&
         report.reportedRevisionId !== null &&
