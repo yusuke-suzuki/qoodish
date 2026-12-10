@@ -47,7 +47,18 @@ async function deliver(
       ackAll: vi.fn(),
       retryAll: vi.fn()
     } as unknown as MessageBatch<unknown>,
-    { ...env, EMAIL: { send: sendMail as SendEmail['send'] } }
+    {
+      ...env,
+      EMAIL: {
+        send: (mail: EmailMessage | EmailMessageBuilder) => {
+          if (!('subject' in mail)) {
+            throw new Error('deliverMails sends composed mails only');
+          }
+
+          return sendMail(mail);
+        }
+      }
+    }
   );
 
   return { messages, sent: sendMail.mock.calls.map(([mail]) => mail) };
