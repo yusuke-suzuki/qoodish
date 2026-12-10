@@ -28,7 +28,10 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: 'pnpm --filter qoodish-api dev',
+          // cf dev starts Vite in a session of its own, which survives the
+          // stop Playwright sends and keeps its output open, so the run never
+          // ends. Starting that Vite directly lets Playwright stop it.
+          command: 'pnpm --filter qoodish-api exec vite dev --mode dev',
           url: `${LOCAL_API_URL}/healthcheck`,
           timeout: 180000,
           reuseExistingServer: !process.env.CI
