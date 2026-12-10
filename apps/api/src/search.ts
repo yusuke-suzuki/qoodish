@@ -10,6 +10,7 @@ export type SearchTarget = {
   index: string;
   id: SQLWrapper;
   columns: string[];
+  rowsOf?: (rowids: SQL) => SQLWrapper;
 };
 
 export function searchTerms(input: string): string[] {
@@ -27,13 +28,28 @@ function escapeLike(term: string): string {
   return term.replace(/[\\%_]/g, '\\$&');
 }
 
-function phrase(term: string): string {
-  return `"${term}"`;
+function phrase(columns: readonly string[], term: string): string {
+  return `{${columns.join(' ')}} : "${term}"`;
+}
+
+function termCondition(target: SearchTarget, term: string): SQL {
+  const index = sql.identifier(target.index);
+  const rowids =
+    characters(term) >= INDEXED_TERM_LENGTH
+      ? sql`(SELECT rowid FROM ${index} WHERE ${index} MATCH ${phrase(target.columns, term)})`
+      : sql`(SELECT rowid FROM ${index} WHERE ${or(
+          ...target.columns.map(
+            (column) =>
+              sql`${sql.identifier(column)} LIKE ${`%${escapeLike(term)}%`} ESCAPE '\\'`
+          )
+        )})`;
+
+  return sql`${target.id} IN ${target.rowsOf ? target.rowsOf(rowids) : rowids}`;
 }
 
 export function searchCondition(
   input: string,
-  target: SearchTarget
+  targets: SearchTarget | readonly SearchTarget[]
 ): SQL | null {
   const terms = searchTerms(input);
 
@@ -41,33 +57,12 @@ export function searchCondition(
     return null;
   }
 
-  const indexed = terms.filter(
-    (term) => characters(term) >= INDEXED_TERM_LENGTH
-  );
-  const scanned = terms.filter(
-    (term) => characters(term) < INDEXED_TERM_LENGTH
-  );
-  const index = sql.identifier(target.index);
-  const conditions: SQL[] = [];
+  const searched = Array.isArray(targets) ? targets : [targets];
 
-  if (indexed.length > 0) {
-    conditions.push(
-      sql`${target.id} IN (SELECT rowid FROM ${index} WHERE ${index} MATCH ${indexed.map(phrase).join(' AND ')})`
-    );
-  }
-
-  for (const term of scanned) {
-    const pattern = `%${escapeLike(term)}%`;
-    const anyColumn = or(
-      ...target.columns.map(
-        (column) => sql`${sql.identifier(column)} LIKE ${pattern} ESCAPE '\\'`
-      )
-    );
-
-    conditions.push(
-      sql`${target.id} IN (SELECT rowid FROM ${index} WHERE ${anyColumn})`
-    );
-  }
-
-  return and(...conditions) as SQL;
+  return and(
+    ...terms.map(
+      (term) =>
+        or(...searched.map((target) => termCondition(target, term))) as SQL
+    )
+  ) as SQL;
 }
