@@ -39,6 +39,8 @@ export type ReportDetail = Report & {
   content_snapshot: string | null;
   target_available: boolean;
   moderatable_parent: ModeratableParent | null;
+  target_author_id: number | null;
+  target_map_id: number | null;
   edited_since_filed: boolean;
   decisions: ReviewedDecision[];
   other_pending_reports: Report[];

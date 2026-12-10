@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../../db/client.ts';
 import {
@@ -285,6 +285,8 @@ describe('GET /admin/reports/:id', () => {
       content_snapshot: 'Matcha Latte\nNotes on Matcha Latte',
       target_available: true,
       moderatable_parent: null,
+      target_author_id: ids.bob,
+      target_map_id: ids.cafe,
       edited_since_filed: false,
       decisions: [
         {
@@ -394,6 +396,66 @@ describe('GET /admin/reports/:id', () => {
       });
     } finally {
       await db().delete(reports).where(eq(reports.id, 104));
+    }
+  });
+
+  it('names the author of the target and the map it appears on', async () => {
+    await file([
+      report(105, 'Note', ids.shoyuNote, ids.carol, at(30)),
+      report(106, 'Chapter', ids.noodleStory, ids.carol, at(30))
+    ]);
+
+    const contextOf = async (reportId: number) => {
+      const { body } = await sendAsStaff(
+        'GET',
+        `/admin/reports/${reportId}`,
+        STAFF.reader.email
+      );
+
+      return { author: body.target_author_id, map: body.target_map_id };
+    };
+
+    try {
+      expect(await contextOf(REPORTS.shoyuByBob)).toEqual({
+        author: ids.alice,
+        map: ids.ramen
+      });
+      expect(await contextOf(105)).toEqual({
+        author: ids.alice,
+        map: ids.ramen
+      });
+      expect(await contextOf(REPORTS.pinCommentOrphaned)).toEqual({
+        author: ids.bob,
+        map: ids.ramen
+      });
+      expect(await contextOf(REPORTS.chapterComment)).toEqual({
+        author: ids.bob,
+        map: ids.ramen
+      });
+      expect(await contextOf(106)).toEqual({
+        author: ids.alice,
+        map: ids.ramen
+      });
+      expect(await contextOf(REPORTS.decidedMap)).toEqual({
+        author: ids.bob,
+        map: ids.removedMap
+      });
+      expect(await contextOf(REPORTS.journal)).toEqual({
+        author: ids.alice,
+        map: null
+      });
+      expect(await contextOf(REPORTS.editedUser)).toEqual({
+        author: ids.carol,
+        map: null
+      });
+      expect(await contextOf(REPORTS.missingPin)).toEqual({
+        author: null,
+        map: null
+      });
+    } finally {
+      await db()
+        .delete(reports)
+        .where(inArray(reports.id, [105, 106]));
     }
   });
 
