@@ -32,7 +32,6 @@ import {
   moderationDecisions,
   noteRevisionImages,
   notes,
-  pinRevisionImages,
   pins,
   reports,
   users
@@ -102,35 +101,16 @@ async function moderatablePin(
   id: number,
   viewer: Viewer | undefined
 ): Promise<ModeratableContent | undefined> {
-  const [[pin], pinImages] = await db.batch([
-    db
-      .select({
-        authorId: pins.userId,
-        currentRevisionId: pins.currentRevisionId,
-        name: pins.name,
-        comment: pins.comment
-      })
-      .from(pins)
-      .where(and(eq(pins.id, id), viewer && referenceablePin(viewer))),
-    db
-      .select({ url: images.url })
-      .from(pins)
-      .innerJoin(
-        pinRevisionImages,
-        eq(pinRevisionImages.pinRevisionId, pins.currentRevisionId)
-      )
-      .innerJoin(images, eq(images.id, pinRevisionImages.imageId))
-      .where(eq(pins.id, id))
-      .orderBy(asc(images.id))
-  ]);
+  const [pin] = await db
+    .select({
+      authorId: pins.userId,
+      currentRevisionId: pins.currentRevisionId,
+      body: pins.name
+    })
+    .from(pins)
+    .where(and(eq(pins.id, id), viewer && referenceablePin(viewer)));
 
-  return (
-    pin && {
-      ...pin,
-      body: [pin.name, pin.comment].join('\n'),
-      imageUrls: urls(pinImages)
-    }
-  );
+  return pin && { ...pin, imageUrls: [] };
 }
 
 function reportableNote(db: Database, viewer: Viewer) {

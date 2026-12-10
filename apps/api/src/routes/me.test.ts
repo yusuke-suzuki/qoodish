@@ -1,5 +1,5 @@
 import { env, introspectWorkflow } from 'cloudflare:test';
-import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DELETE_ACCOUNT_URL } from '../auth/identity-platform.ts';
 import { GOOGLE_TOKEN_URL } from '../auth/service-account.ts';
@@ -2316,14 +2316,10 @@ describe('DELETE /me/account', () => {
     ]);
     expect(leftPinRevisions).toEqual([]);
 
-    const [[handedOver], notesOnHandedOver, [handedOverRevision]] =
+    const [[handedOver], notesOnHandedOver, handedOverRevisions] =
       await db().batch([
         db()
-          .select({
-            userId: pins.userId,
-            status: pins.status,
-            comment: pins.comment
-          })
+          .select({ userId: pins.userId, status: pins.status })
           .from(pins)
           .where(eq(pins.id, fixture.alicePinOnCafe)),
         db()
@@ -2332,30 +2328,18 @@ describe('DELETE /me/account', () => {
           .where(eq(notes.pinId, fixture.alicePinOnCafe))
           .orderBy(asc(notes.id)),
         db()
-          .select({
-            userId: pinRevisions.userId,
-            comment: pinRevisions.comment
-          })
+          .select({ id: pinRevisions.id })
           .from(pinRevisions)
           .where(eq(pinRevisions.pinId, fixture.alicePinOnCafe))
-          .orderBy(desc(pinRevisions.id))
-          .limit(1)
       ]);
 
-    expect(handedOver).toEqual({
-      userId: ids.carol,
-      status: 'published',
-      comment: 'Carol first'
-    });
+    expect(handedOver).toEqual({ userId: ids.carol, status: 'published' });
     expect(notesOnHandedOver).toEqual([
       { userId: ids.bob, status: 'deleted' },
       { userId: ids.carol, status: 'published' },
       { userId: ids.bob, status: 'published' }
     ]);
-    expect(handedOverRevision).toEqual({
-      userId: ids.carol,
-      comment: 'Carol first'
-    });
+    expect(handedOverRevisions).toEqual([]);
     expect((await send('GET', '/me/profile', 'alice')).status).toBe(401);
   });
 

@@ -64,7 +64,7 @@ describe('createPost', () => {
     ).toBe(0);
   });
 
-  it('writes no note of the pin owner, whose note mirrors the pin', async () => {
+  it('writes the note of the pin owner like any other', async () => {
     const now = currentTimestamp();
     const { id: pinId } = await db()
       .insert(pins)
@@ -81,15 +81,16 @@ describe('createPost', () => {
       .returning({ id: pins.id })
       .get();
 
-    await expect(
-      createNote(db(), {
-        pinId,
-        authorId: ids.carol,
-        body: 'Owner',
-        imageIds: []
-      })
-    ).rejects.toThrow();
-    expect(await db().$count(notes, eq(notes.pinId, pinId))).toBe(0);
+    await createNote(db(), {
+      pinId,
+      authorId: ids.carol,
+      body: 'Owner',
+      imageIds: []
+    });
+
+    expect(
+      await db().select().from(notes).where(eq(notes.pinId, pinId))
+    ).toMatchObject([{ userId: ids.carol, body: 'Owner' }]);
   });
 
   it('writes no note of someone the pin owner has blocked', async () => {

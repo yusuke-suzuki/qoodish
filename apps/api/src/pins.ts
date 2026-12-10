@@ -2,7 +2,6 @@ import type {
   GuestNote,
   GuestNoteWithPin,
   GuestPin,
-  GuestPinComment,
   Image,
   MapRef,
   Note,
@@ -68,7 +67,6 @@ import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
 import {
   createNote,
-  currentNoteImageIds,
   NOTE_IMAGE_LIMIT,
   type NoteRow,
   newNoteStatements,
@@ -76,11 +74,9 @@ import {
   noteDiscardStatements,
   noteIdsOn,
   noteImagesOnQuery,
-  noteRevisionStatements,
   noteRevisionWrites,
   notesOn,
-  notesOnQuery,
-  publishedNoteOf
+  notesOnQuery
 } from './notes.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
@@ -226,11 +222,7 @@ export type PinParts = {
   row: PinRow;
   author: UserRow;
   map: MapRef;
-  comment: string;
-  images: Image[];
   propertyOptionIds: number[];
-  likes: Likes;
-  comments: CommentRow[];
   notes: NoteParts[];
   editable: boolean;
   deletable: boolean;
@@ -352,23 +344,17 @@ export async function loadPins(
     }
 
     const revision = row.currentRevisionId;
-    const pinNotes = notesByPin.get(row.id) ?? [];
-    const authorNote = pinNotes.find((note) => note.author.id === row.userId);
 
     return [
       {
         row,
         author,
         map: { id: map.id, name: map.name, private: map.private as boolean },
-        comment: authorNote?.body ?? '',
-        images: authorNote?.images ?? [],
         propertyOptionIds: (
           (revision === null ? undefined : optionsByRevision.get(revision)) ??
           []
         ).map((option) => option.optionId),
-        likes: authorNote?.likes ?? { likes: 0, liked: false },
-        comments: authorNote?.comments ?? [],
-        notes: pinNotes,
+        notes: notesByPin.get(row.id) ?? [],
         editable: editableIds.has(row.id),
         deletable: deletableIds.has(row.id)
       }
@@ -389,17 +375,8 @@ export async function guestPins(
     latitude: row.latitude,
     longitude: row.longitude,
     author: userSummary(author),
-    comment: pin.comment,
-    comments: pin.comments.map(
-      (comment): GuestPinComment => ({
-        ...guestComment(comment),
-        pin_id: row.id
-      })
-    ),
-    images: pin.images,
     property_option_ids: pin.propertyOptionIds,
     map,
-    likes_count: pin.likes.likes,
     notes: pin.notes.map(
       (note): GuestNote => ({
         id: note.id,
@@ -441,18 +418,10 @@ export async function viewerPins(
     latitude: row.latitude,
     longitude: row.longitude,
     author: { ...userSummary(author), ...relation(viewer, author.id) },
-    comment: pin.comment,
-    comments: pin.comments.map((comment) => ({
-      ...viewerComment(comment),
-      pin_id: row.id
-    })),
-    images: pin.images,
     property_option_ids: pin.propertyOptionIds,
     map,
     editable: pin.editable,
     deletable: pin.deletable,
-    liked: pin.likes.liked,
-    likes_count: pin.likes.likes,
     notes: pin.notes
       .filter(
         (note) =>
@@ -551,14 +520,12 @@ const OPTIONS_PER_INSERT = 20;
 
 type PinContent = {
   name: string;
-  comment: string;
   latitude: number;
   longitude: number;
   status: 'published' | 'deleted';
 };
 
 type PinChoices = {
-  imageIds: number[];
   propertyOptionIds: number[];
 };
 
@@ -569,16 +536,7 @@ const pinName = text({
 
 const pinCoordinate = coordinate('pin_location_required');
 
-const pinChoices = {
-  image_ids: imageIds({
-    max: NOTE_IMAGE_LIMIT,
-    error: 'pin_images_exceed'
-  }).optional(),
-  property_option_ids: z
-    .array(id)
-    .transform((ids) => uniqueIds(ids))
-    .optional()
-};
+const propertyOptionIds = z.array(id).transform((ids) => uniqueIds(ids));
 
 function withChoices<
   Changes extends { image_ids?: number[]; property_option_ids?: number[] }
@@ -596,17 +554,11 @@ export const newPinInput = z
     name: pinName,
     latitude: pinCoordinate,
     longitude: pinCoordinate,
-    ...pinChoices
-  })
-  .transform(withChoices);
-
-export const pinInput = z
-  .object({
-    comment: commentBody.optional(),
-    name: pinName.optional(),
-    latitude: pinCoordinate.optional(),
-    longitude: pinCoordinate.optional(),
-    ...pinChoices
+    image_ids: imageIds({
+      max: NOTE_IMAGE_LIMIT,
+      error: 'pin_images_exceed'
+    }).optional(),
+    property_option_ids: propertyOptionIds.optional()
   })
   .transform(withChoices);
 
@@ -615,12 +567,12 @@ export const sharedPinInput = z
     name: pinName.optional(),
     latitude: pinCoordinate.optional(),
     longitude: pinCoordinate.optional(),
-    property_option_ids: pinChoices.property_option_ids
+    property_option_ids: propertyOptionIds.optional()
   })
   .transform(withChoices);
 
 export const pinPropertyOptionsInput = z
-  .object({ property_option_ids: pinChoices.property_option_ids.unwrap() })
+  .object({ property_option_ids: propertyOptionIds })
   .transform(withChoices);
 
 async function propertyOptionErrors(
@@ -664,29 +616,9 @@ async function propertyOptionErrors(
   return usable ? [] : ['pin_property_options_invalid'];
 }
 
-async function assertChoicesUsable(
-  db: Database,
-  {
-    choices,
-    editorId,
-    mapId
-  }: {
-    choices: Partial<PinChoices>;
-    editorId: number;
-    mapId: number;
-  }
-): Promise<void> {
-  const [imageErrors, optionErrors] = await Promise.all([
-    unownedImageErrors(db, choices.imageIds ?? [], editorId),
-    propertyOptionErrors(db, {
-      optionIds: choices.propertyOptionIds ?? [],
-      mapId
-    })
-  ]);
-  const errors = [...imageErrors, ...optionErrors];
-
+function assertErrorless(errors: readonly MessageKey[]): void {
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.invalid([...errors]);
   }
 }
 
@@ -727,23 +659,12 @@ function pinRevisionStatements(
   return [
     db.insert(pinRevisions).values({
       ...content,
+      comment: '',
       pinId: revisionParent,
       userId: editorId,
       createdAt: now,
       updatedAt: now
     }),
-    ...(choices.imageIds.length === 0
-      ? []
-      : [
-          db.insert(pinRevisionImages).values(
-            choices.imageIds.map((imageId) => ({
-              pinRevisionId: revisionId,
-              imageId,
-              createdAt: now,
-              updatedAt: now
-            }))
-          )
-        ]),
     ...chunks(choices.propertyOptionIds, OPTIONS_PER_INSERT).map((optionIds) =>
       db.insert(pinRevisionPropertyOptions).values(
         optionIds.map((pinPropertyOptionId) => ({
@@ -769,26 +690,40 @@ export async function createPin(
     changes
   }: { mapId: number; userId: number; changes: z.output<typeof newPinInput> }
 ): Promise<PinRow> {
+  const imageIds = changes.imageIds ?? [];
   const choices: PinChoices = {
-    imageIds: changes.imageIds ?? [],
     propertyOptionIds: changes.propertyOptionIds ?? []
   };
   const content: PinContent = {
     name: changes.name,
-    comment: changes.comment,
     latitude: changes.latitude,
     longitude: changes.longitude,
     status: 'published'
   };
 
-  await assertChoicesUsable(db, { choices, editorId: userId, mapId });
+  assertErrorless(
+    (
+      await Promise.all([
+        unownedImageErrors(db, imageIds, userId),
+        propertyOptionErrors(db, {
+          optionIds: choices.propertyOptionIds,
+          mapId
+        })
+      ])
+    ).flat()
+  );
 
   const now = currentTimestamp();
   const pinId = newestPinOf(db, userId);
   const results = await db.batch([
-    db
-      .insert(pins)
-      .values({ ...content, mapId, userId, createdAt: now, updatedAt: now }),
+    db.insert(pins).values({
+      ...content,
+      comment: '',
+      mapId,
+      userId,
+      createdAt: now,
+      updatedAt: now
+    }),
     ...pinRevisionStatements(db, {
       pinId,
       editorId: userId,
@@ -799,8 +734,8 @@ export async function createPin(
     ...newNoteStatements(db, {
       pinId,
       authorId: userId,
-      body: content.comment,
-      imageIds: choices.imageIds,
+      body: changes.comment,
+      imageIds,
       now
     }),
     db.select().from(pins).where(eq(pins.id, pinId))
@@ -814,34 +749,21 @@ async function currentPinChoices(
   pin: PinRow
 ): Promise<PinChoices> {
   if (pin.currentRevisionId === null) {
-    return { imageIds: [], propertyOptionIds: [] };
+    return { propertyOptionIds: [] };
   }
 
-  const [imageRows, optionRows] = await db.batch([
-    db
-      .select({ id: pinRevisionImages.imageId })
-      .from(pinRevisionImages)
-      .where(eq(pinRevisionImages.pinRevisionId, pin.currentRevisionId))
-      .orderBy(asc(pinRevisionImages.imageId)),
-    db
-      .select({ id: pinRevisionPropertyOptions.pinPropertyOptionId })
-      .from(pinRevisionPropertyOptions)
-      .where(
-        eq(pinRevisionPropertyOptions.pinRevisionId, pin.currentRevisionId)
-      )
-      .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId))
-  ]);
+  const optionRows = await db
+    .select({ id: pinRevisionPropertyOptions.pinPropertyOptionId })
+    .from(pinRevisionPropertyOptions)
+    .where(eq(pinRevisionPropertyOptions.pinRevisionId, pin.currentRevisionId))
+    .orderBy(asc(pinRevisionPropertyOptions.pinPropertyOptionId));
 
-  return {
-    imageIds: imageRows.map((row) => row.id),
-    propertyOptionIds: optionRows.map((row) => row.id)
-  };
+  return { propertyOptionIds: optionRows.map((row) => row.id) };
 }
 
 function currentPinContent(pin: PinRow): PinContent {
   return {
     name: pin.name,
-    comment: pin.comment,
     latitude: pin.latitude,
     longitude: pin.longitude,
     status: pin.status === 'deleted' ? 'deleted' : 'published'
@@ -854,99 +776,43 @@ const PIN_REVISION_PARENTS = [
   notes.pinId
 ];
 
-async function pinPostableBy(
-  db: Database,
-  pinId: number,
-  userId: number
-): Promise<boolean> {
-  return (
-    (await db.$count(pins, and(eq(pins.id, pinId), postablePinBy(userId)))) > 0
-  );
-}
-
 async function pinRevisionWrites(
   db: Database,
   pin: PinRow,
   {
     editorId,
-    content: requested,
+    content,
     submitted,
-    mirrorsNote,
-    authorNoteId,
-    createsNote = false,
     pinCondition
   }: {
     editorId: number;
     content: PinContent;
     submitted: Partial<PinChoices>;
-    mirrorsNote: boolean;
-    authorNoteId?: number;
-    createsNote?: boolean;
     pinCondition?: SQL;
   }
 ): Promise<BatchItem<'sqlite'>[]> {
   const current = currentPinContent(pin);
-  const [carried, authorNote] = await Promise.all([
-    currentPinChoices(db, pin),
-    mirrorsNote
-      ? publishedNoteOf(db, { pinId: pin.id, authorId: pin.userId })
-      : undefined
-  ]);
-
-  if (authorNoteId !== undefined && authorNote?.id !== authorNoteId) {
-    throw new ApiError('NotFound');
-  }
-
-  if (createsNote && authorNote) {
-    throw ApiError.invalid(['duplicate_note']);
-  }
-
-  const noteCreated =
-    mirrorsNote &&
-    authorNoteId === undefined &&
-    authorNote === undefined &&
-    requested.status === 'published' &&
-    requested.comment !== '' &&
-    (await pinPostableBy(db, pin.id, pin.userId));
-  if (createsNote && !noteCreated) {
-    throw new ApiError('NotFound');
-  }
-
-  const mirrorless = mirrorsNote && authorNote === undefined && !noteCreated;
-  const content: PinContent = mirrorless
-    ? { ...requested, comment: current.comment }
-    : requested;
-
+  const carried = await currentPinChoices(db, pin);
   const choices: PinChoices = {
-    imageIds: mirrorless
-      ? carried.imageIds
-      : (submitted.imageIds ?? carried.imageIds),
     propertyOptionIds: submitted.propertyOptionIds ?? carried.propertyOptionIds
   };
   const changed = (Object.keys(content) as (keyof PinContent)[]).some(
     (key) => content[key] !== current[key]
   );
-  const noteRevised =
-    authorNote !== undefined &&
-    (content.comment !== current.comment ||
-      content.status !== current.status ||
-      !sameIds(choices.imageIds, carried.imageIds));
 
   if (
     !changed &&
-    !noteRevised &&
-    !noteCreated &&
-    sameIds(choices.imageIds, carried.imageIds) &&
     sameIds(choices.propertyOptionIds, carried.propertyOptionIds)
   ) {
     return [];
   }
 
-  await assertChoicesUsable(db, {
-    choices: submitted,
-    editorId,
-    mapId: pin.mapId
-  });
+  assertErrorless(
+    await propertyOptionErrors(db, {
+      optionIds: submitted.propertyOptionIds ?? [],
+      mapId: pin.mapId
+    })
+  );
 
   const now = currentTimestamp();
 
@@ -957,36 +823,12 @@ async function pinRevisionWrites(
       .where(eq(pins.id, pin.id)),
     ...pinRevisionStatements(db, {
       pinId: pin.id,
-      revisionParent: unrevisedRecord(
-        db,
-        pins,
-        pin,
-        and(mirrorsNote ? eq(pins.userId, pin.userId) : undefined, pinCondition)
-      ),
+      revisionParent: unrevisedRecord(db, pins, pin, pinCondition),
       editorId,
       content,
       choices,
       now
-    }),
-    ...(authorNote && noteRevised
-      ? noteRevisionStatements(db, {
-          noteId: authorNote.id,
-          revisionParent: unrevisedRecord(db, notes, authorNote),
-          editorId: pin.userId,
-          content: { body: content.comment, status: content.status },
-          imageIds: choices.imageIds,
-          now
-        })
-      : []),
-    ...(noteCreated
-      ? newNoteStatements(db, {
-          pinId: pin.id,
-          authorId: pin.userId,
-          body: content.comment,
-          imageIds: choices.imageIds,
-          now
-        })
-      : [])
+    })
   ];
 }
 
@@ -999,39 +841,6 @@ async function runBatch(
   if (head) {
     await db.batch([head, ...rest]);
   }
-}
-
-function pinEditWrites(
-  db: Database,
-  pin: PinRow,
-  {
-    editorId,
-    changes,
-    authorNoteId
-  }: {
-    editorId: number;
-    changes: z.output<typeof pinInput>;
-    authorNoteId?: number;
-  }
-): Promise<BatchItem<'sqlite'>[]> {
-  const current = currentPinContent(pin);
-
-  return pinRevisionWrites(db, pin, {
-    editorId,
-    content: {
-      ...current,
-      name: changes.name ?? current.name,
-      comment: changes.comment ?? current.comment,
-      latitude: changes.latitude ?? current.latitude,
-      longitude: changes.longitude ?? current.longitude
-    },
-    submitted: {
-      imageIds: changes.imageIds,
-      propertyOptionIds: changes.propertyOptionIds
-    },
-    mirrorsNote: true,
-    authorNoteId
-  });
 }
 
 export function reviseSharedPin(
@@ -1057,7 +866,6 @@ export function reviseSharedPin(
           longitude: changes.longitude ?? current.longitude
         },
         submitted: { propertyOptionIds: changes.propertyOptionIds },
-        mirrorsNote: false,
         pinCondition: postablePinBy(editorId)
       })
     );
@@ -1078,31 +886,15 @@ export function reviseNoteOnPin(
   }
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const { pin, note } = await read();
+    const { note } = await read();
 
     await runBatch(
       db,
-      note.userId === pin.userId
-        ? await pinEditWrites(db, pin, {
-            editorId,
-            changes: {
-              comment: body,
-              imageIds: imageIds && [...imageIds],
-              propertyOptionIds: undefined
-            },
-            authorNoteId: note.id
-          })
-        : await noteRevisionWrites(db, note, {
-            editorId,
-            body,
-            submittedImageIds: imageIds,
-            condition: notExists(
-              db
-                .select({ id: pins.id })
-                .from(pins)
-                .where(and(eq(pins.id, pin.id), eq(pins.userId, note.userId)))
-            )
-          })
+      await noteRevisionWrites(db, note, {
+        editorId,
+        body,
+        submittedImageIds: imageIds
+      })
     );
   });
 }
@@ -1119,20 +911,7 @@ export function writeNoteOnPin(
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const pin = await read();
 
-    if (pin.userId !== authorId) {
-      return createNote(db, { pinId: pin.id, authorId, body, imageIds });
-    }
-
-    await runBatch(
-      db,
-      await pinRevisionWrites(db, pin, {
-        editorId: authorId,
-        content: { ...currentPinContent(pin), comment: body },
-        submitted: { imageIds: [...imageIds] },
-        mirrorsNote: true,
-        createsNote: true
-      })
-    );
+    await createNote(db, { pinId: pin.id, authorId, body, imageIds });
   });
 }
 
@@ -1145,28 +924,13 @@ export function withdrawNote(
       pinId: pin.id,
       noteId: note.id
     });
-    const pinContent = currentPinContent(current.pin);
-    const sameOwner = exists(
-      db
-        .select({ id: pins.id })
-        .from(pins)
-        .where(and(eq(pins.id, pin.id), eq(pins.userId, current.pin.userId)))
-    );
 
-    await runBatch(db, [
-      ...(await noteDiscardStatements(db, [current.note], {
-        editorId: note.userId,
-        condition: sameOwner
-      })),
-      ...(current.pin.userId === note.userId
-        ? await pinRevisionWrites(db, current.pin, {
-            editorId: note.userId,
-            content: { ...pinContent, comment: '' },
-            submitted: { imageIds: [] },
-            mirrorsNote: false
-          })
-        : [])
-    ]);
+    await runBatch(
+      db,
+      await noteDiscardStatements(db, [current.note], {
+        editorId: note.userId
+      })
+    );
   });
 }
 
@@ -1220,7 +984,6 @@ export function discardPin(
         editorId: viewer.id,
         content: { ...currentPinContent(pin), status: 'deleted' },
         submitted: {},
-        mirrorsNote: false,
         pinCondition: noUnreadNotes
       }))
     ]);
@@ -1318,15 +1081,10 @@ export async function handOverPinsOf(
             )
         );
 
-        await runBatch(db, [
-          db.update(pins).set({ userId: heirId }).where(eq(pins.id, pin.id)),
-          ...(await pinRevisionWrites(db, pin, {
-            editorId: heir.userId,
-            content: { ...currentPinContent(pin), comment: heir.body },
-            submitted: { imageIds: await currentNoteImageIds(db, heir) },
-            mirrorsNote: false
-          }))
-        ]);
+        await db
+          .update(pins)
+          .set({ userId: heirId })
+          .where(eq(pins.id, pin.id));
       }
     );
   }

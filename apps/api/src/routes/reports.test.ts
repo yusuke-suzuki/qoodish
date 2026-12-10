@@ -59,12 +59,7 @@ describe('POST /reports', () => {
       locale: 'en',
       reportedRevisionId: 1,
       createdAt: body.created_at,
-      contentSnapshot: [
-        'Shoyu Ramen',
-        'Notes on Shoyu Ramen',
-        `${IMAGE_BASE}/shoyu/public`,
-        `${IMAGE_BASE}/shoyu-2/public`
-      ].join('\n')
+      contentSnapshot: 'Shoyu Ramen'
     });
     expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
       { body: { mail: 'report_received', reportId: body.id } },
