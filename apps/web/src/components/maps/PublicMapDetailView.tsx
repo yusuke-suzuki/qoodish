@@ -1,9 +1,4 @@
-import {
-  CHAPTERS_TAG,
-  CONTENT_TAG,
-  mapTag,
-  userTag
-} from '../../lib/cacheTags.ts';
+import { CONTENT_TAG, mapTag, userTag } from '../../lib/cacheTags.ts';
 import {
   getMap,
   getMapChapters,
@@ -23,7 +18,7 @@ type Props = {
 
 export default async function PublicMapDetailView({ mapId, lang }: Props) {
   'use cache';
-  await cachePublic(300, [mapTag(mapId), CHAPTERS_TAG, CONTENT_TAG]);
+  await cachePublic(300, [mapTag(mapId), CONTENT_TAG]);
 
   const [map, pins, pinProperties, coauthors, chapters] = await Promise.all([
     getMap(mapId, lang),

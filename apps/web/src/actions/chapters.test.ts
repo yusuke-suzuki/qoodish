@@ -242,12 +242,12 @@ describe('deleteChapter', () => {
     assert.deepEqual(revalidatedTags(), []);
   });
 
-  it('refreshes only what it knows when map and author are absent', async () => {
+  it('skips the map when the chapter has lost its map', async () => {
     const { deleteChapter } = await actions();
 
-    await deleteChapter(5, null);
+    await deleteChapter(5, null, 9);
 
-    assert.deepEqual(expiredTags(), ['chapter:5', 'chapters']);
+    assert.deepEqual(expiredTags(), ['chapter:5', 'chapters', 'user:9']);
 
     assert.deepEqual(revalidatedTags(), []);
   });
