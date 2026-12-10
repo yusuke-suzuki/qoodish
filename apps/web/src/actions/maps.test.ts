@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
   apiRequests,
+  expiredTags,
   failWith,
   recordedEvents,
   resetServerActionMocks,
@@ -72,7 +73,14 @@ describe('updateMap', () => {
         body: { ...params, invitable: false }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2', 'maps', 'user:9']);
+    assert.deepEqual(expiredTags(), [
+      'map:2',
+      'maps',
+      'pins',
+      'chapters',
+      'user:9'
+    ]);
+    assert.deepEqual(revalidatedTags(), []);
     assert.deepEqual(recordedEvents(), []);
   });
 
@@ -84,7 +92,7 @@ describe('updateMap', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 
@@ -98,7 +106,14 @@ describe('deleteMap', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/maps/2', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2', 'maps', 'user:9']);
+    assert.deepEqual(expiredTags(), [
+      'map:2',
+      'maps',
+      'pins',
+      'chapters',
+      'user:9'
+    ]);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('skips the author tag when the author is unknown', async () => {
@@ -106,7 +121,9 @@ describe('deleteMap', () => {
 
     await deleteMap(2);
 
-    assert.deepEqual(revalidatedTags(), ['map:2', 'maps']);
+    assert.deepEqual(expiredTags(), ['map:2', 'maps', 'pins', 'chapters']);
+
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -117,6 +134,6 @@ describe('deleteMap', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });

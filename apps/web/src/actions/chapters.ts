@@ -11,7 +11,7 @@ import { apiFetch } from '../lib/api.ts';
 import { CHAPTERS_TAG, chapterTag, mapTag, userTag } from '../lib/cacheTags.ts';
 import { getChapterFeed } from '../lib/chapters.ts';
 import { recordEvent } from '../lib/events.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 import { createChapterContent } from '../utils/chapterContent.ts';
 import { createMapFeatures } from '../utils/mapFeatures.ts';
 
@@ -99,7 +99,7 @@ export async function updateChapter(
     return { success: false, error };
   }
 
-  revalidateTags([
+  expireTags([
     chapterTag(chapterId),
     CHAPTERS_TAG,
     data?.map_id && mapTag(data.map_id),
@@ -126,7 +126,7 @@ export async function deleteChapter(
     return { success: false, error };
   }
 
-  revalidateTags([
+  expireTags([
     chapterTag(chapterId),
     CHAPTERS_TAG,
     mapId && mapTag(mapId),

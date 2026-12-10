@@ -6,6 +6,7 @@ import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import {
   apiFetch,
   apiRequests,
+  expiredTags,
   failWith,
   recordedEvents,
   resetServerActionMocks,
@@ -169,12 +170,13 @@ describe('updateChapter', () => {
         body: { title: 'Renamed', status: 'draft' }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), [
+    assert.deepEqual(expiredTags(), [
       'chapter:5',
       'chapters',
       'map:2',
       'user:9'
     ]);
+    assert.deepEqual(revalidatedTags(), []);
     assert.deepEqual(recordedEvents(), []);
   });
 
@@ -204,7 +206,9 @@ describe('updateChapter', () => {
 
     await updateChapter(5, { title: 'Loose' });
 
-    assert.deepEqual(revalidatedTags(), ['chapter:5', 'chapters', 'user:9']);
+    assert.deepEqual(expiredTags(), ['chapter:5', 'chapters', 'user:9']);
+
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports a failed publish without recording it', async () => {
@@ -214,7 +218,7 @@ describe('updateChapter', () => {
     const result = await updateChapter(5, { status: 'published' });
 
     assert.deepEqual(result, { success: false, error: 'Forbidden' });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
     assert.deepEqual(recordedEvents(), []);
   });
 });
@@ -229,12 +233,13 @@ describe('deleteChapter', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/me/chapters/5', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), [
+    assert.deepEqual(expiredTags(), [
       'chapter:5',
       'chapters',
       'map:2',
       'user:9'
     ]);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('refreshes only what it knows when map and author are absent', async () => {
@@ -242,7 +247,9 @@ describe('deleteChapter', () => {
 
     await deleteChapter(5, null);
 
-    assert.deepEqual(revalidatedTags(), ['chapter:5', 'chapters']);
+    assert.deepEqual(expiredTags(), ['chapter:5', 'chapters']);
+
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -252,6 +259,6 @@ describe('deleteChapter', () => {
     const result = await deleteChapter(5, 2, 9);
 
     assert.deepEqual(result, { success: false, error: 'Forbidden' });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
   apiRequests,
+  expiredTags,
   failWith,
   resetServerActionMocks,
   respondWith,
@@ -74,7 +75,8 @@ describe('updatePinProperty', () => {
         body: { name: 'Genre' }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), ['map:2']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('sends only the appearance field that changed', async () => {
@@ -102,7 +104,8 @@ describe('deletePinProperty', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/maps/2/pin_properties/5', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), ['map:2']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -113,7 +116,7 @@ describe('deletePinProperty', () => {
       success: false,
       error: 'Not found'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 
@@ -149,7 +152,8 @@ describe('updatePinPropertyOption', () => {
         body: { name: 'PayPay' }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), ['map:2']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('sends only the fields that changed', async () => {
@@ -181,6 +185,7 @@ describe('deletePinPropertyOption', () => {
         body: undefined
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), ['map:2']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 });

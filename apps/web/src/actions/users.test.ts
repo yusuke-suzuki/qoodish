@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
   apiRequests,
+  expiredTags,
   failWith,
   resetServerActionMocks,
   respondWith,
@@ -28,7 +29,8 @@ describe('updateProfile', () => {
         body: { name: 'Ann', biography: 'Walker' }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['user:9']);
+    assert.deepEqual(expiredTags(), ['user:9']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -39,7 +41,7 @@ describe('updateProfile', () => {
       success: false,
       error: 'Name is required'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 
@@ -53,13 +55,14 @@ describe('deleteAccount', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/me/account', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), [
+    assert.deepEqual(expiredTags(), [
       'maps',
       'pins',
       'chapters',
       'content',
       'user:9'
     ]);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('still refreshes shared lists when the user id is unknown', async () => {
@@ -67,12 +70,9 @@ describe('deleteAccount', () => {
 
     await deleteAccount();
 
-    assert.deepEqual(revalidatedTags(), [
-      'maps',
-      'pins',
-      'chapters',
-      'content'
-    ]);
+    assert.deepEqual(expiredTags(), ['maps', 'pins', 'chapters', 'content']);
+
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -83,7 +83,7 @@ describe('deleteAccount', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 

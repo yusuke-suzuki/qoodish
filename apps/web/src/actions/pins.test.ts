@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
   apiRequests,
+  expiredTags,
   failWith,
   recordedEvents,
   resetServerActionMocks,
@@ -71,7 +72,8 @@ describe('updatePin', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/pins/3', method: 'PATCH', body: placeParams }
     ]);
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
+    assert.deepEqual(expiredTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
+    assert.deepEqual(revalidatedTags(), []);
     assert.deepEqual(recordedEvents(), []);
   });
 
@@ -83,7 +85,7 @@ describe('updatePin', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 
@@ -102,7 +104,8 @@ describe('updatePinPropertyOptions', () => {
         body: { property_option_ids: [11, 12] }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
+    assert.deepEqual(expiredTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -113,7 +116,7 @@ describe('updatePinPropertyOptions', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 
@@ -127,13 +130,14 @@ describe('deletePin', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/pins/3', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), [
+    assert.deepEqual(expiredTags(), [
       'pin:3',
       'pins',
       'map:2',
       'user:9',
       'user:10'
     ]);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -144,6 +148,6 @@ describe('deletePin', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });

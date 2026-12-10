@@ -9,7 +9,7 @@ import {
   PINS_TAG,
   userTag
 } from '../lib/cacheTags.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags } from '../lib/revalidate.ts';
 
 type UpdateProfileParams = {
   name: string;
@@ -44,7 +44,7 @@ export async function updateProfile(
     return { success: false, error };
   }
 
-  revalidateTags([data && userTag(data.id)]);
+  expireTags([data && userTag(data.id)]);
 
   return { success: true, data };
 }
@@ -58,7 +58,7 @@ export async function deleteAccount(userId?: number): Promise<ActionResult> {
     return { success: false, error };
   }
 
-  revalidateTags([
+  expireTags([
     MAPS_TAG,
     PINS_TAG,
     CHAPTERS_TAG,

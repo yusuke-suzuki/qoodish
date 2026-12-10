@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import {
   apiFetch,
   apiRequests,
+  expiredTags,
   failWith,
   resetServerActionMocks,
   respondWith,
@@ -79,7 +80,8 @@ describe('removeCoauthor', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/maps/2/coauthors/7', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), ['map:2']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -90,7 +92,7 @@ describe('removeCoauthor', () => {
       success: false,
       error: 'Forbidden'
     });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 

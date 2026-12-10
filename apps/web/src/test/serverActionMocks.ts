@@ -16,6 +16,8 @@ export type ApiRequest = {
 export const apiFetch = mock.fn<ApiFetch>();
 export const revalidateTags =
   mock.fn<(tags: (string | null | undefined)[]) => void>();
+export const expireTags =
+  mock.fn<(tags: (string | null | undefined)[]) => void>();
 export const recordEvent = mock.fn<(event: AnalyticsEvent) => void>();
 
 mock.module(new URL('../lib/api.ts', import.meta.url).href, {
@@ -25,7 +27,7 @@ mock.module(new URL('../lib/events.ts', import.meta.url).href, {
   namedExports: { recordEvent }
 });
 mock.module(new URL('../lib/revalidate.ts', import.meta.url).href, {
-  namedExports: { revalidateTags }
+  namedExports: { revalidateTags, expireTags }
 });
 
 export function respondWith(data: unknown, status = 200): void {
@@ -43,6 +45,7 @@ export function failWith(error = 'Forbidden', status = 403): void {
 export function resetServerActionMocks(): void {
   apiFetch.mock.resetCalls();
   revalidateTags.mock.resetCalls();
+  expireTags.mock.resetCalls();
   recordEvent.mock.resetCalls();
   respondWith(null, 204);
 }
@@ -58,6 +61,12 @@ export function apiRequests(): ApiRequest[] {
 
 export function revalidatedTags(): string[] {
   return revalidateTags.mock.calls
+    .flatMap(({ arguments: [tags] }) => tags)
+    .filter((tag): tag is string => Boolean(tag));
+}
+
+export function expiredTags(): string[] {
+  return expireTags.mock.calls
     .flatMap(({ arguments: [tags] }) => tags)
     .filter((tag): tag is string => Boolean(tag));
 }

@@ -2,9 +2,15 @@
 
 import type { AppMap } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
-import { MAPS_TAG, mapTag, userTag } from '../lib/cacheTags.ts';
+import {
+  CHAPTERS_TAG,
+  MAPS_TAG,
+  mapTag,
+  PINS_TAG,
+  userTag
+} from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 
 export type MapParams = {
   name: string;
@@ -55,7 +61,13 @@ export async function updateMap(
     return { success: false, error };
   }
 
-  revalidateTags([mapTag(mapId), MAPS_TAG, data && userTag(data.author.id)]);
+  expireTags([
+    mapTag(mapId),
+    MAPS_TAG,
+    PINS_TAG,
+    CHAPTERS_TAG,
+    data && userTag(data.author.id)
+  ]);
 
   return { success: true, data };
 }
@@ -72,7 +84,13 @@ export async function deleteMap(
     return { success: false, error };
   }
 
-  revalidateTags([mapTag(mapId), MAPS_TAG, authorId && userTag(authorId)]);
+  expireTags([
+    mapTag(mapId),
+    MAPS_TAG,
+    PINS_TAG,
+    CHAPTERS_TAG,
+    authorId && userTag(authorId)
+  ]);
 
   return { success: true };
 }
