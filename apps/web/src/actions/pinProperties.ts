@@ -3,7 +3,7 @@
 import type { PinProperty } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag } from '../lib/cacheTags.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 import type {
   PinPropertyAppearance,
   PinPropertyOptionChanges
@@ -28,7 +28,11 @@ async function mutateMap(
     return { success: false, error };
   }
 
-  revalidateTags([mapTag(mapId)]);
+  if (init.method === 'POST') {
+    revalidateTags([mapTag(mapId)]);
+  } else {
+    expireTags([mapTag(mapId)]);
+  }
 
   return { success: true };
 }

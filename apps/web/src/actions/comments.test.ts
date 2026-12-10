@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
   apiRequests,
+  expiredTags,
   failWith,
   recordedEvents,
   resetServerActionMocks,
@@ -79,7 +80,8 @@ describe('comments on a note', () => {
         body: undefined
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pin:3']);
+    assert.deepEqual(revalidatedTags(), ['pin:3']);
+    assert.deepEqual(expiredTags(), ['pin:3']);
     assert.deepEqual(recordedEvents(), [
       { name: 'add_comment', params: { content_type: 'note', item_id: 12 } }
     ]);
@@ -96,7 +98,8 @@ describe('deleteComment', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/chapters/8/comments/21', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), ['chapter:8']);
+    assert.deepEqual(expiredTags(), ['chapter:8']);
+    assert.deepEqual(revalidatedTags(), []);
     assert.deepEqual(recordedEvents(), []);
   });
 
@@ -107,6 +110,6 @@ describe('deleteComment', () => {
     const result = await deleteComment({ type: 'note', id: 12, pinId: 3 }, 21);
 
     assert.deepEqual(result, { success: false, error: 'Forbidden' });
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });

@@ -8,12 +8,24 @@ import { after } from 'next/server';
 // Server Action that wrote.
 type Falsy = false | 0 | '' | null | undefined;
 
-export function revalidateTags(tags: (string | Falsy)[]): void {
+function forEachTag(tags: (string | Falsy)[], run: (tag: string) => void) {
   after(() => {
     for (const tag of tags) {
       if (tag) {
-        revalidateTag(tag, 'max');
+        run(tag);
       }
     }
   });
+}
+
+// For writes that add content or only move a count: guests keep the cached
+// page while it is rebuilt.
+export function revalidateTags(tags: (string | Falsy)[]): void {
+  forEachTag(tags, (tag) => revalidateTag(tag, 'max'));
+}
+
+// For writes that edit or remove content: the store drops the cached page
+// instead of serving it while it is rebuilt.
+export function expireTags(tags: (string | Falsy)[]): void {
+  forEachTag(tags, (tag) => revalidateTag(tag, { expire: 0 }));
 }

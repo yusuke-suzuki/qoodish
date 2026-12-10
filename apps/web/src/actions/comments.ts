@@ -4,7 +4,7 @@ import type { ContentRef } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { cacheTagFor, commentsPath } from '../lib/contentRefs.ts';
 import { recordEvent } from '../lib/events.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 
 type ActionResult = {
   success: boolean;
@@ -45,7 +45,7 @@ export async function deleteComment(
     return { success: false, error };
   }
 
-  revalidateTags([cacheTagFor(subject)]);
+  expireTags([cacheTagFor(subject)]);
 
   return { success: true };
 }

@@ -3,6 +3,7 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import type { CursorPage, NoteWithPin } from '../../types/index.ts';
 import {
   apiRequests,
+  expiredTags,
   failWith,
   recordedEvents,
   resetServerActionMocks,
@@ -136,7 +137,8 @@ describe('updateNote', () => {
         body: { body: 'Edited', image_ids: [] }
       }
     ]);
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:7']);
+    assert.deepEqual(expiredTags(), ['pin:3', 'pins', 'map:7']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -147,7 +149,7 @@ describe('updateNote', () => {
       (await updateNote(3, 12, { body: 'Edited', image_ids: [] })).success,
       false
     );
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 
@@ -161,7 +163,8 @@ describe('deleteNote', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/pins/3/notes/12', method: 'DELETE', body: undefined }
     ]);
-    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:7', 'user:5']);
+    assert.deepEqual(expiredTags(), ['pin:3', 'pins', 'map:7', 'user:5']);
+    assert.deepEqual(revalidatedTags(), []);
   });
 
   it('reports the API error without refreshing', async () => {
@@ -169,7 +172,7 @@ describe('deleteNote', () => {
     failWith();
 
     assert.equal((await deleteNote(3, 12, 7, 5)).success, false);
-    assert.deepEqual(revalidatedTags(), []);
+    assert.deepEqual(expiredTags(), []);
   });
 });
 

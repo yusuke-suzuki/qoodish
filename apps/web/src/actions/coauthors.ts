@@ -3,7 +3,7 @@
 import type { UserSummary } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag } from '../lib/cacheTags.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 
 type ActionResult = {
   success: boolean;
@@ -52,7 +52,7 @@ export async function removeCoauthor(
     return { success: false, error };
   }
 
-  revalidateTags([mapTag(mapId)]);
+  expireTags([mapTag(mapId)]);
 
   return { success: true };
 }

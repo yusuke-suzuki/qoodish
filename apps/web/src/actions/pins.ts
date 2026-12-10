@@ -4,7 +4,7 @@ import type { Pin } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 
 type CreatePinParams = {
   name: string;
@@ -55,7 +55,7 @@ export async function updatePin(
     return { success: false, error };
   }
 
-  revalidateTags([
+  expireTags([
     pinTag(pinId),
     PINS_TAG,
     data && mapTag(data.map.id),
@@ -82,7 +82,7 @@ export async function updatePinPropertyOptions(
     return { success: false, error };
   }
 
-  revalidateTags([
+  expireTags([
     pinTag(pinId),
     PINS_TAG,
     mapTag(mapId),
@@ -103,7 +103,7 @@ export async function deletePin(
     return { success: false, error };
   }
 
-  revalidateTags([
+  expireTags([
     pinTag(pinId),
     PINS_TAG,
     mapTag(mapId),

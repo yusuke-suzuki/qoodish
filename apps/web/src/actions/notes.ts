@@ -16,7 +16,7 @@ import {
   getTimelineNotes,
   getUserNotes
 } from '../lib/notes.ts';
-import { revalidateTags } from '../lib/revalidate.ts';
+import { expireTags, revalidateTags } from '../lib/revalidate.ts';
 
 type NoteParams = {
   body: string;
@@ -96,7 +96,7 @@ export async function updateNote(
     return { success: false, error };
   }
 
-  revalidateTags(pinTags(pinId, data));
+  expireTags(pinTags(pinId, data));
 
   return { success: true, data };
 }
@@ -115,7 +115,7 @@ export async function deleteNote(
     return { success: false, error };
   }
 
-  revalidateTags([pinTag(pinId), PINS_TAG, mapTag(mapId), userTag(authorId)]);
+  expireTags([pinTag(pinId), PINS_TAG, mapTag(mapId), userTag(authorId)]);
 
   return { success: true };
 }
