@@ -6,7 +6,8 @@ import {
   Divider,
   IconButton
 } from '@mui/material';
-import { useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import ActionButton from '../common/ActionButton.tsx';
@@ -27,6 +28,7 @@ type MilestoneAction = {
 };
 
 type Props = {
+  container: HTMLElement;
   layout: 'popup' | 'sheet';
   currentPin: Pin | null;
   open: boolean;
@@ -38,7 +40,41 @@ type Props = {
   onDeleted: (pin: Pin) => void;
 };
 
+export function createPinDetailsContainer() {
+  const container = document.createElement('div');
+  container.style.display = 'contents';
+
+  return container;
+}
+
+export function PinDetailsSlot({ container }: { container: HTMLElement }) {
+  return (
+    <Box
+      ref={(slot: HTMLDivElement | null) => {
+        if (!slot) {
+          return;
+        }
+
+        slot.appendChild(container);
+
+        return () => {
+          if (container.parentNode === slot) {
+            slot.removeChild(container);
+          }
+        };
+      }}
+      sx={{
+        flex: '1 1 auto',
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column'
+      }}
+    />
+  );
+}
+
 export default function PinDetails({
+  container,
   layout,
   currentPin,
   open,
@@ -80,89 +116,105 @@ export default function PinDetails({
     }
   };
 
+  // Rendered through a portal, the details are not React children of the
+  // popup or the sheet, so their Escape handlers never see a key pressed here.
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key === 'Escape' &&
+      event.target instanceof Node &&
+      event.currentTarget.contains(event.target)
+    ) {
+      onClose();
+    }
+  };
+
   const pin = currentPin;
 
   return (
     <>
-      <Box
-        sx={{
-          flex: '1 1 auto',
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-      >
-        <CardHeader
-          sx={layout === 'sheet' ? { pt: 0 } : undefined}
-          title={pin?.name}
-          slotProps={{ title: { variant: 'h6', component: 'h2' } }}
-          action={
-            <Box sx={{ display: 'flex' }}>
-              <ProfileBoundary>
-                {(profile) => (
-                  <PinMenuButton
-                    key={selectedPinId}
-                    pin={pin}
-                    currentProfile={profile}
-                    onReportClick={() => setReportDialogOpen(true)}
-                    onEditClick={() => setEditDialogOpen(true)}
-                    onDeleteClick={() => setDeleteDialogOpen(true)}
-                    hideDetail
-                  />
-                )}
-              </ProfileBoundary>
-              {layout === 'popup' && (
-                <IconButton aria-label={dictionary.close} onClick={onClose}>
-                  <Close />
-                </IconButton>
-              )}
-            </Box>
-          }
-        />
-        {/* Only the content below the header scrolls, so the close
-              button stays in view however many notes there are. */}
-        <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
-          {pin && (
-            <>
-              <CardContent sx={{ pt: 0 }}>
-                <PinTags
-                  key={pin.id}
-                  pin={pin}
-                  map={map}
-                  pinProperties={pinProperties}
-                  onSaved={onSaved}
-                />
-                <ActionButtonGroup sx={{ mt: 2 }}>
-                  <CreateNoteButton
-                    key={pin.id}
-                    pin={pin}
-                    onCreated={onSaved}
-                  />
-                  <ShareButton
-                    title={pin.name}
-                    path={`/maps/${pin.map.id}/pins/${pin.id}`}
-                    labeled
-                  />
-                  {milestoneAction && (
-                    <ActionButton
-                      icon={
-                        milestoneAction.selected ? <Flag /> : <OutlinedFlag />
-                      }
-                      label={dictionary.milestone}
-                      active={milestoneAction.selected}
-                      disabled={milestoneAction.selected}
-                      loading={milestoneLoading}
-                      onClick={handleAddMilestone}
+      {createPortal(
+        <Box
+          onKeyDown={handleKeyDown}
+          sx={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column'
+          }}
+        >
+          <CardHeader
+            sx={layout === 'sheet' ? { pt: 0 } : undefined}
+            title={pin?.name}
+            slotProps={{ title: { variant: 'h6', component: 'h2' } }}
+            action={
+              <Box sx={{ display: 'flex' }}>
+                <ProfileBoundary>
+                  {(profile) => (
+                    <PinMenuButton
+                      key={selectedPinId}
+                      pin={pin}
+                      currentProfile={profile}
+                      onReportClick={() => setReportDialogOpen(true)}
+                      onEditClick={() => setEditDialogOpen(true)}
+                      onDeleteClick={() => setDeleteDialogOpen(true)}
+                      hideDetail
                     />
                   )}
-                </ActionButtonGroup>
-              </CardContent>
-              <Divider />
-              <PinNotes key={pin.id} pin={pin} onChanged={onSaved} />
-            </>
-          )}
-        </Box>
-      </Box>
+                </ProfileBoundary>
+                {layout === 'popup' && (
+                  <IconButton aria-label={dictionary.close} onClick={onClose}>
+                    <Close />
+                  </IconButton>
+                )}
+              </Box>
+            }
+          />
+          {/* Only the content below the header scrolls, so the close
+              button stays in view however many notes there are. */}
+          <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+            {pin && (
+              <>
+                <CardContent sx={{ pt: 0 }}>
+                  <PinTags
+                    key={pin.id}
+                    pin={pin}
+                    map={map}
+                    pinProperties={pinProperties}
+                    onSaved={onSaved}
+                  />
+                  <ActionButtonGroup sx={{ mt: 2 }}>
+                    <CreateNoteButton
+                      key={pin.id}
+                      pin={pin}
+                      onCreated={onSaved}
+                    />
+                    <ShareButton
+                      title={pin.name}
+                      path={`/maps/${pin.map.id}/pins/${pin.id}`}
+                      labeled
+                    />
+                    {milestoneAction && (
+                      <ActionButton
+                        icon={
+                          milestoneAction.selected ? <Flag /> : <OutlinedFlag />
+                        }
+                        label={dictionary.milestone}
+                        active={milestoneAction.selected}
+                        disabled={milestoneAction.selected}
+                        loading={milestoneLoading}
+                        onClick={handleAddMilestone}
+                      />
+                    )}
+                  </ActionButtonGroup>
+                </CardContent>
+                <Divider />
+                <PinNotes key={pin.id} pin={pin} onChanged={onSaved} />
+              </>
+            )}
+          </Box>
+        </Box>,
+        container
+      )}
 
       <EditPinDialog
         open={editDialogOpen}
