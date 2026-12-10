@@ -34,7 +34,12 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [
     vinext({
-      cache: responseStoreAdapter({ mode: 'self-contained' }),
+      cache: responseStoreAdapter({
+        mode: 'self-contained',
+        // Edge purges share 5 requests a minute across the account, so the
+        // prod and dev workers each send theirs at most once a minute.
+        purgeBatchWindow: 60
+      }),
       react: { compiler: true }
     }),
     cloudflare({
