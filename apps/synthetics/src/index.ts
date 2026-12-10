@@ -1,8 +1,7 @@
-import type { BrowserWorker } from '@cloudflare/playwright';
 import { runChecks } from './checks.ts';
 
 export interface Env {
-  BROWSER: BrowserWorker;
+  BROWSER: BrowserRun;
   TARGET_ORIGIN: string;
 }
 
