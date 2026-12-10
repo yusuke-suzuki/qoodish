@@ -1,5 +1,13 @@
 import type { GuestPin } from '@qoodish/api-contract';
-import { and, asc, count, desc, eq, getTableColumns } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  inArray
+} from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../app.ts';
@@ -31,11 +39,19 @@ app.get('/', listingQuery, async (c) => {
   const { input, recent, popular } = c.req.valid('query');
 
   if (input !== undefined) {
-    const matched = searchCondition(input, {
-      index: 'pins_fts',
-      id: pins.id,
-      columns: ['name', 'comment']
-    });
+    const matched = searchCondition(input, [
+      { index: 'pins_fts', id: pins.id, columns: ['name'] },
+      {
+        index: 'notes_fts',
+        id: pins.id,
+        columns: ['body'],
+        rowsOf: (rowids) =>
+          db
+            .select({ id: notes.pinId })
+            .from(notes)
+            .where(and(inArray(notes.id, rowids), visibleNote()))
+      }
+    ]);
 
     if (!matched) {
       return c.json<GuestPin[]>([]);
