@@ -11,6 +11,7 @@ import {
 import type { Pin } from '../../../types/index.ts';
 import useCountLabel from '../../hooks/useCountLabel.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { noteWriters } from '../../utils/noteWriters.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';
 import NoContents from '../common/NoContents.tsx';
 
@@ -76,11 +77,11 @@ function MapPinList({ pins, onPinClick }: Props) {
                 }
               }}
             >
-              {pin.notes.map((note) => (
+              {noteWriters(pin).map((writer) => (
                 <Avatar
-                  key={note.id}
-                  src={note.author.image?.avatar}
-                  alt={note.author.name}
+                  key={writer.id}
+                  src={writer.image?.avatar}
+                  alt={writer.name}
                   slotProps={{
                     img: {
                       loading: 'lazy'
