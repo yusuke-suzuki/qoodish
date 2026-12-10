@@ -33,8 +33,19 @@ beforeAll(async () => {
 
 const db = () => database(env.DB);
 
-function bodies(pin: { comments: { body: string }[] }) {
-  return pin.comments.map(({ body }) => body);
+type NoteBody = {
+  id: number;
+  liked: boolean;
+  likes_count: number;
+  comments: { id: number; body: string; liked: boolean; likes_count: number }[];
+};
+
+function shoyuNoteIn(pin: { notes: NoteBody[] }): NoteBody | undefined {
+  return pin.notes.find(({ id }) => id === ids.shoyuNote);
+}
+
+function bodies(pin: { notes: NoteBody[] }) {
+  return (shoyuNoteIn(pin)?.comments ?? []).map(({ body }) => body);
 }
 
 describe('pins', () => {
@@ -45,19 +56,24 @@ describe('pins', () => {
     expect(body).toMatchObject({
       id: ids.shoyu,
       author: { ...alice, blocking: false, muting: false },
-      comments: [
-        {
-          id: ids.pinComment,
-          author: bob,
-          body: `Comment ${ids.pinComment}`,
-          liked: false,
-          likes_count: 1,
-          pin_id: ids.shoyu
-        }
-      ],
       editable: true,
-      liked: true,
-      likes_count: 2
+      notes: [
+        {
+          id: ids.shoyuNote,
+          comments: [
+            {
+              id: ids.pinComment,
+              author: bob,
+              body: `Comment ${ids.pinComment}`,
+              liked: false,
+              likes_count: 1,
+              pin_id: ids.shoyu
+            }
+          ],
+          liked: true,
+          likes_count: 2
+        }
+      ]
     });
   });
 
@@ -135,7 +151,6 @@ describe('pins', () => {
         { id: daveNote, author: { id: dave.id } },
         { id: carolNote, author: carol, editable: true, liked: false }
       ]);
-      expect(asCarol.body).toMatchObject({ liked: true, likes_count: 2 });
       expect(
         (await get(`/pins/${ids.shoyu}`, 'alice')).body.notes.map(
           ({ id }: { id: number }) => id
@@ -175,7 +190,10 @@ describe('pins', () => {
   it('hides comments by users the viewer mutes', async () => {
     const { body } = await get(`/pins/${ids.shoyu}`, 'alice');
 
-    expect(body).toMatchObject({ editable: true, liked: false, comments: [] });
+    expect(body).toMatchObject({
+      editable: true,
+      notes: [{ liked: false, comments: [] }]
+    });
   });
 });
 
@@ -192,11 +210,21 @@ describe('POST/DELETE /pins/:pinId/notes/:noteId/like', () => {
 
     expect(unliked).toMatchObject({
       status: 200,
-      body: { id: ids.shoyu, liked: false, likes_count: 1 }
+      body: { id: ids.shoyu }
+    });
+    expect(shoyuNoteIn(unliked.body)).toMatchObject({
+      liked: false,
+      likes_count: 1
     });
     expect(missing.status).toBe(404);
-    expect(liked.body).toMatchObject({ liked: true, likes_count: 2 });
-    expect(again.body).toMatchObject({ liked: true, likes_count: 2 });
+    expect(shoyuNoteIn(liked.body)).toMatchObject({
+      liked: true,
+      likes_count: 2
+    });
+    expect(shoyuNoteIn(again.body)).toMatchObject({
+      liked: true,
+      likes_count: 2
+    });
     expect(await likesBy(ids.bob, 'Note', ids.shoyuNote)).toHaveLength(1);
     expect(await likedNotifications('Note', ids.shoyuNote)).toEqual([
       { notifierId: ids.bob, recipientId: ids.alice }
@@ -210,7 +238,7 @@ describe('POST/DELETE /pins/:pinId/notes/:noteId/like', () => {
       'alice'
     );
 
-    expect(body).toMatchObject({ liked: true, likes_count: 3 });
+    expect(shoyuNoteIn(body)).toMatchObject({ liked: true, likes_count: 3 });
     expect(await likedNotifications('Note', ids.shoyuNote)).toHaveLength(1);
   });
 
@@ -231,7 +259,7 @@ describe('POST/DELETE /pins/:pinId/notes/:noteId/comments/:commentId/like', () =
   it('likes a comment and answers with the pin', async () => {
     const path = `/pins/${ids.shoyu}/notes/${ids.shoyuNote}/comments/${ids.pinComment}/like`;
     const liked = await send('POST', path, 'carol');
-    const comment = liked.body.comments.find(
+    const comment = shoyuNoteIn(liked.body)?.comments.find(
       ({ id }: { id: number }) => id === ids.pinComment
     );
 
@@ -244,7 +272,7 @@ describe('POST/DELETE /pins/:pinId/notes/:noteId/comments/:commentId/like', () =
     const unliked = await send('DELETE', path, 'carol');
 
     expect(
-      unliked.body.comments.find(
+      shoyuNoteIn(unliked.body)?.comments.find(
         ({ id }: { id: number }) => id === ids.pinComment
       )
     ).toMatchObject({ liked: false, likes_count: 1 });
@@ -532,7 +560,7 @@ describe('notes on a pin', () => {
     );
   });
 
-  it('revises only the own note, mirroring the pin author note on the pin', async () => {
+  it('revises only the own note, leaving the pin alone', async () => {
     const carolPath = `/pins/${pinId}/notes/${carolNote}`;
 
     expect(
@@ -547,19 +575,17 @@ describe('notes on a pin', () => {
       id: carolNote,
       body: 'Carol again'
     });
-    expect(revised.body.comment).toBe('Rich broth');
 
     const [aliceNote] = await noteIds();
-    const mirrored = await send(
+    const revisionsBefore = await pinRevisionsOf(pinId);
+    const ownRevised = await send(
       'PUT',
       `/pins/${pinId}/notes/${aliceNote}`,
       'alice',
       { body: 'Richer broth', image_ids: [ids.shoyuSecondImage] }
     );
 
-    expect(mirrored.body).toMatchObject({
-      comment: 'Richer broth',
-      images: [{ id: ids.shoyuSecondImage }],
+    expect(ownRevised.body).toMatchObject({
       notes: [
         {
           id: aliceNote,
@@ -569,6 +595,7 @@ describe('notes on a pin', () => {
         { id: carolNote }
       ]
     });
+    expect(await pinRevisionsOf(pinId)).toEqual(revisionsBefore);
   });
 
   it('likes and comments on a note of its own', async () => {
@@ -576,7 +603,6 @@ describe('notes on a pin', () => {
     const liked = await send('POST', `${path}/like`, 'dave');
 
     expect(liked.body).toMatchObject({
-      likes_count: 0,
       notes: [
         { likes_count: 0 },
         { id: carolNote, liked: true, likes_count: 1 }
@@ -590,7 +616,7 @@ describe('notes on a pin', () => {
     const [comment] = commented.body.notes[1].comments;
 
     expect(comment).toMatchObject({ body: 'On Carol', pin_id: pinId });
-    expect(commented.body.comments).toEqual([]);
+    expect(commented.body.notes[0].comments).toEqual([]);
     expect(
       (await send('POST', `${path}/comments/${comment.id}/like`, 'carol')).body
         .notes[1].comments[0]
@@ -662,14 +688,6 @@ describe('notes on a pin', () => {
         .status
     ).toBe(204);
 
-    const withdrawn = await get(`/pins/${pinId}`, 'carol');
-
-    expect(withdrawn.body).toMatchObject({
-      comment: '',
-      images: [],
-      comments: [],
-      likes_count: 0
-    });
     expect(await noteIds()).toEqual([carolNote]);
     expect(
       (await send('POST', `/pins/${pinId}/notes/${aliceNote}/like`, 'bob'))
@@ -682,8 +700,7 @@ describe('notes on a pin', () => {
 
     expect(withoutNote.body).toMatchObject({
       name: 'Tonkotsu Stand',
-      comment: '',
-      images: []
+      notes: [{ id: carolNote }]
     });
 
     const reposts = await Promise.all(
@@ -698,8 +715,6 @@ describe('notes on a pin', () => {
 
     expect(reposts.map(({ status }) => status).sort()).toEqual([200, 422]);
     expect(reposted.body).toMatchObject({
-      comment: reposted.body.notes[1].body,
-      images: [{ id: ids.shoyuImage }],
       notes: [
         { id: carolNote },
         { author: { id: ids.alice }, images: [{ id: ids.shoyuImage }] }
@@ -724,8 +739,6 @@ describe('notes on a pin', () => {
     expect(emptied.status).toBe(200);
     expect(emptied.body).toMatchObject({
       name: 'Tonkotsu Stand',
-      comment: '',
-      images: [],
       notes: []
     });
     expect(
@@ -762,17 +775,16 @@ describe('PATCH /pins/:id', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({
       name: 'Tsukemen Place',
-      comment: 'Dipping noodles',
       latitude: 35.7,
       longitude: 139.7,
-      images: [{ id: ids.shoyuImage }],
-      property_option_ids: []
+      property_option_ids: [],
+      notes: [{ body: 'Dipping noodles', images: [{ id: ids.shoyuImage }] }]
     });
     expect(revisions.at(-1)).toMatchObject({
       userId: ids.carol,
       name: 'Tsukemen Place',
-      comment: 'Dipping noodles',
-      imageIds: [ids.shoyuImage],
+      comment: '',
+      imageIds: [],
       propertyOptionIds: []
     });
     expect((await notesOf(pinId))[0]?.revisions).toHaveLength(1);
@@ -789,10 +801,9 @@ describe('PATCH /pins/:id', () => {
 
     expect(renamed.body).toMatchObject({
       name: 'Renamed',
-      comment: 'Dipping noodles',
       latitude: 35.6,
-      images: [{ id: ids.shoyuImage }],
-      property_option_ids: [ids.salty]
+      property_option_ids: [ids.salty],
+      notes: [{ body: 'Dipping noodles', images: [{ id: ids.shoyuImage }] }]
     });
     expect(unchanged.status).toBe(200);
     expect(await pinRevisionsOf(pinId)).toHaveLength(2);
@@ -1062,21 +1073,21 @@ describe('notes removed by moderation', () => {
     ).not.toContain(pinId);
   });
 
-  it('answers the v1 comment and images of the pin author note only while it is shown', async () => {
+  it('leaves a removed note of the pin author out of the pin', async () => {
     const { pinId, carolNote } = await sharedPin();
     const pinAuthorNote = (await notesOf(pinId))[0]?.id ?? 0;
 
-    expect((await get(`/pins/${pinId}`, 'carol')).body).toMatchObject({
-      comment: 'Alice on miso',
-      images: [{ id: ids.shoyuImage }]
-    });
+    expect(
+      (await get(`/pins/${pinId}`, 'carol')).body.notes.map(
+        ({ id }: { id: number }) => id
+      )
+    ).toEqual([pinAuthorNote, carolNote]);
 
     await decide(pinAuthorNote, 'removed');
 
     const { status, body } = await get(`/pins/${pinId}`, 'carol');
 
     expect(status).toBe(200);
-    expect(body).toMatchObject({ comment: '', images: [], likes_count: 0 });
     expect(body.notes.map(({ id }: { id: number }) => id)).toEqual([carolNote]);
     expect(
       (

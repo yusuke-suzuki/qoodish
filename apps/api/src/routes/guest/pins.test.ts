@@ -43,12 +43,8 @@ const shoyuPin = {
   latitude: 35.7,
   longitude: 139.7,
   author: alice,
-  comment: 'Notes on Shoyu Ramen',
-  comments: pinComments,
-  images: shoyuImages,
   property_option_ids: [ids.salty, ids.sweet],
   map: { id: ids.ramen, name: 'Tokyo Ramen', private: false },
-  likes_count: 2,
   notes: [
     {
       id: ids.shoyuNote,
@@ -93,7 +89,7 @@ describe('GET /guest/pins', () => {
     await withEmptyPin({ mapId: ids.cafe, userId: ids.bob }, async (pinId) => {
       expect(await get(`/guest/pins/${pinId}`)).toMatchObject({
         status: 200,
-        body: { id: pinId, comment: '', images: [] }
+        body: { id: pinId, notes: [] }
       });
       expect(await idsOf('/guest/pins?recent=true')).toEqual([
         112, 111, 110, 109, 108, 107, 106, 105
@@ -166,14 +162,20 @@ describe('GET /guest/pins', () => {
 
       expect(
         body.map(
-          ({ id, likes_count }: { id: number; likes_count: number }) => ({
+          ({
             id,
-            likes_count
+            notes
+          }: {
+            id: number;
+            notes: { likes_count: number }[];
+          }) => ({
+            id,
+            likes: notes.map(({ likes_count }) => likes_count)
           })
         )
       ).toEqual([
-        { id: ids.latte, likes_count: 3 },
-        { id: ids.shoyu, likes_count: 2 }
+        { id: ids.latte, likes: [3] },
+        { id: ids.shoyu, likes: [2] }
       ]);
     } finally {
       await db.delete(votes).where(

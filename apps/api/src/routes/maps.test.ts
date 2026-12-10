@@ -183,8 +183,7 @@ describe('GET /maps/:mapId/pins', () => {
       {
         id: ids.shoyu,
         editable: false,
-        liked: true,
-        comments: [{ liked: false }]
+        notes: [{ liked: true, comments: [{ liked: false }] }]
       }
     ]);
   });
@@ -255,25 +254,31 @@ describe('POST /maps/:mapId/pins', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({
       name: 'Miso Ramen',
-      comment: 'Rich\nand warm',
       latitude: 35.69,
       longitude: 139.7,
       editable: true,
-      liked: false,
-      likes_count: 0,
-      comments: [],
       property_option_ids: [ids.salty],
       map: { id: ids.ramen },
-      author: { id: ids.alice }
+      author: { id: ids.alice },
+      notes: [
+        {
+          body: 'Rich\nand warm',
+          images: [{ id: ids.shoyuImage }],
+          liked: false,
+          likes_count: 0,
+          comments: []
+        }
+      ]
     });
-    expect(body.images).toHaveLength(1);
     expect(revision).toMatchObject({
       userId: ids.alice,
       name: 'Miso Ramen',
+      comment: '',
       status: 'published',
-      imageIds: [ids.shoyuImage],
+      imageIds: [],
       propertyOptionIds: [ids.salty]
     });
+    expect(pin?.comment).toBe('');
     expect(pin?.currentRevisionId).toBe(revision?.id);
     const [note, ...others] = await notesOf(body.id);
 
@@ -479,7 +484,7 @@ describe('PUT /maps/:mapId/pins/:id/property_options', () => {
       body: {
         name: 'Tsukemen',
         property_option_ids: [thick],
-        images: [{ id: ids.shoyuImage }],
+        notes: [{ images: [{ id: ids.shoyuImage }] }],
         editable: true
       }
     });
@@ -491,17 +496,9 @@ describe('PUT /maps/:mapId/pins/:id/property_options', () => {
         propertyOptionIds
       }))
     ).toEqual([
-      {
-        userId: ids.alice,
-        imageIds: [ids.shoyuImage],
-        propertyOptionIds: [thin]
-      },
-      {
-        userId: ids.carol,
-        imageIds: [ids.shoyuImage],
-        propertyOptionIds: [thick]
-      },
-      { userId: ids.carol, imageIds: [ids.shoyuImage], propertyOptionIds: [] }
+      { userId: ids.alice, imageIds: [], propertyOptionIds: [thin] },
+      { userId: ids.carol, imageIds: [], propertyOptionIds: [thick] },
+      { userId: ids.carol, imageIds: [], propertyOptionIds: [] }
     ]);
     expect((await notesOf(pinId))[0]?.revisions).toHaveLength(1);
   });

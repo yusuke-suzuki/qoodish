@@ -5,7 +5,6 @@ import {
   eq,
   inArray,
   max,
-  ne,
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
@@ -119,7 +118,7 @@ export async function publishedNoteOf(
   return note;
 }
 
-export async function currentNoteImageIds(
+async function currentNoteImageIds(
   db: Database,
   note: NoteRow
 ): Promise<number[]> {
@@ -224,15 +223,13 @@ export function newNoteStatements(
     authorId,
     body,
     imageIds,
-    now,
-    pinCondition
+    now
   }: {
     pinId: number | SQL;
     authorId: number;
     body: string;
     imageIds: readonly number[];
     now: string;
-    pinCondition?: SQL;
   }
 ) {
   const content: NoteContent = { body, status: 'published' };
@@ -241,7 +238,7 @@ export function newNoteStatements(
     db
       .select({ id: pins.id })
       .from(pins)
-      .where(and(eq(pins.id, pinId), postablePinBy(authorId), pinCondition))
+      .where(and(eq(pins.id, pinId), postablePinBy(authorId)))
   );
 
   return [
@@ -263,7 +260,7 @@ export function newNoteStatements(
   ] as const;
 }
 
-export function noteRevisionStatements(
+function noteRevisionStatements(
   db: Database,
   {
     noteId,
@@ -385,8 +382,7 @@ export async function createNote(
         authorId,
         body,
         imageIds,
-        now: currentTimestamp(),
-        pinCondition: ne(pins.userId, authorId)
+        now: currentTimestamp()
       })
     );
   } catch (error) {
@@ -417,7 +413,7 @@ export async function noteRevisionWrites(
     editorId: number;
     body: string | undefined;
     submittedImageIds: readonly number[] | undefined;
-    condition: SQL;
+    condition?: SQL;
   }
 ) {
   const carried = await currentNoteImageIds(db, note);
@@ -452,7 +448,7 @@ export async function noteRevisionWrites(
 export async function noteDiscardStatements(
   db: Database,
   discarded: readonly NoteRow[],
-  { editorId, condition }: { editorId: number; condition: SQL }
+  { editorId, condition }: { editorId: number; condition?: SQL }
 ) {
   const revisionIds = discarded.flatMap(({ currentRevisionId }) =>
     currentRevisionId === null ? [] : [currentRevisionId]
