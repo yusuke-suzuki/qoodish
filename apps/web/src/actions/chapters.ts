@@ -115,8 +115,8 @@ export async function updateChapter(
 
 export async function deleteChapter(
   chapterId: number,
-  mapId?: number | null,
-  authorId?: number
+  mapId: number | null,
+  authorId: number
 ): Promise<ActionResult> {
   const { error } = await apiFetch(`/me/chapters/${chapterId}`, {
     method: 'DELETE'
@@ -130,7 +130,7 @@ export async function deleteChapter(
     chapterTag(chapterId),
     CHAPTERS_TAG,
     mapId && mapTag(mapId),
-    authorId && userTag(authorId)
+    userTag(authorId)
   ]);
 
   return { success: true };

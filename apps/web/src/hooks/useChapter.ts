@@ -151,7 +151,11 @@ export default function useChapter(initialChapter: Chapter) {
       return { success: false };
     }
 
-    const result = await deleteChapter(chapter.id);
+    const result = await deleteChapter(
+      chapter.id,
+      chapter.map_id,
+      chapter.author.id
+    );
 
     if (result.success) {
       discardedRef.current = true;

@@ -6,7 +6,7 @@ import type {
   PinProperty
 } from '../../types/index.ts';
 import { apiFetch, apiFetchList, assertApiAvailable } from './api.ts';
-import { CHAPTERS_TAG, CONTENT_TAG, MAPS_TAG, mapTag } from './cacheTags.ts';
+import { CONTENT_TAG, MAPS_TAG, mapTag } from './cacheTags.ts';
 import { cachePublic } from './publicCache.ts';
 
 async function fetchMap(
@@ -69,11 +69,7 @@ async function getPublicMapResource<T>(
   lang: string
 ): Promise<T[]> {
   'use cache';
-  const tags =
-    resource === 'chapters'
-      ? [mapTag(mapId), CHAPTERS_TAG, CONTENT_TAG]
-      : [mapTag(mapId), CONTENT_TAG];
-  await cachePublic(300, tags);
+  await cachePublic(300, [mapTag(mapId), CONTENT_TAG]);
   return fetchMapResource<T>(mapId, resource, lang, true);
 }
 
