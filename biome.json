@@ -1,12 +1,18 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.10/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/next-env.d.ts", "!apps/api/migrations/meta"]
+    "includes": [
+      "**",
+      "!**/next-env.d.ts",
+      "!apps/api/migrations/meta",
+      "!apps/web/src/content/legal",
+      "!pnpm-workspace.yaml"
+    ]
   },
   "assist": {
     "actions": {

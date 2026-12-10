@@ -21,26 +21,26 @@ This document provides essential context for Claude Code to understand the Qoodi
 ## 3. Architectural Patterns & Conventions
 
 - **Directory Structure:** The repository is a pnpm workspace. `apps/web` is the web app, and every `src/` path in this document is relative to it. `apps/admin` (moderation dashboard) and `apps/synthetics` (scheduled production checks) are separate Workers with their own READMEs. `apps/api` is the API Worker, with its own README and `CLAUDE.md`. `packages/api-contract` declares the API's response types shared by the apps.
-    - `src/app`: App Router routes, locale-prefixed under `[lang]`. Internal API route handlers live under `src/app/api/`.
-    - `src/actions`: Server Actions (`'use server'`) for all mutations.
-    - `src/lib`: Internal BFF — `api.ts` wraps the API with auth and `Accept-Language` headers; per-domain fetchers (`maps.ts`, `pins.ts`, `chapters.ts`, `journeys.ts`, `users.ts`, `auth.ts`) call it from Server Components and Server Actions.
-    - `src/components`: Reusable React components, organized by feature/domain.
-    - `src/components/common`: Shared components referenced by multiple features. Place components here when they are used across two or more feature directories.
-    - `src/hooks`: Custom client hooks (e.g., `useDictionary`, `useMapSearch`). Data-fetching SWR hooks have been removed — fetch on the server in `src/lib/` instead.
-    - `src/context`: React context providers (e.g., `AuthContext`, `GoogleMapsContext`).
-    - `src/utils`: Utility functions.
-    - `src/dictionaries`: JSON files for internationalization (i18n).
+  - `src/app`: App Router routes, locale-prefixed under `[lang]`. Internal API route handlers live under `src/app/api/`.
+  - `src/actions`: Server Actions (`'use server'`) for all mutations.
+  - `src/lib`: Internal BFF — `api.ts` wraps the API with auth and `Accept-Language` headers; per-domain fetchers (`maps.ts`, `pins.ts`, `chapters.ts`, `journeys.ts`, `users.ts`, `auth.ts`) call it from Server Components and Server Actions.
+  - `src/components`: Reusable React components, organized by feature/domain.
+  - `src/components/common`: Shared components referenced by multiple features. Place components here when they are used across two or more feature directories.
+  - `src/hooks`: Custom client hooks (e.g., `useDictionary`, `useMapSearch`). Data-fetching SWR hooks have been removed — fetch on the server in `src/lib/` instead.
+  - `src/context`: React context providers (e.g., `AuthContext`, `GoogleMapsContext`).
+  - `src/utils`: Utility functions.
+  - `src/dictionaries`: JSON files for internationalization (i18n).
 - **Component Style:** Components are written as functions using TypeScript (`.tsx`). Styling is done using Emotion and MUI components.
 - **Data Fetching:** For initial render, fetch on the server in Server Components via the per-domain fetchers in `src/lib/`. For client-side fetches (e.g., search-as-you-type), call the internal API route handlers under `src/app/api/`. Mutations go through Server Actions in `src/actions/`.
 - **State Management:** For global state, React Context is used. Server state is fetched on the server and passed down as props; after a Server Action mutation, refresh by re-invoking the server fetch (e.g., `router.refresh()` or refetching the parent query) — there is no client-side cache layer like SWR to mutate.
 - **Internationalization (i18n):** The app supports English and Japanese. Text displayed to the user should be retrieved via the `useDictionary` hook.
 - **Authentication Flow:** The app uses a unified sign-in/sign-up pattern:
-    - Firebase Authentication handles authentication (Google OAuth, Email Link)
-    - After successful Firebase auth, `AuthProvider` listens via `onAuthStateChanged`
-    - `AuthProvider.signIn(user)` calls backend `POST /users` (the API determines if user is new or existing)
-    - Backend response sets `currentUser` in AuthContext
-    - Supported methods: Google OAuth (`signInWithPopup`), Email Link (`sendSignInLinkToEmail`)
-    - Facebook and Twitter authentication have been removed
+  - Firebase Authentication handles authentication (Google OAuth, Email Link)
+  - After successful Firebase auth, `AuthProvider` listens via `onAuthStateChanged`
+  - `AuthProvider.signIn(user)` calls backend `POST /users` (the API determines if user is new or existing)
+  - Backend response sets `currentUser` in AuthContext
+  - Supported methods: Google OAuth (`signInWithPopup`), Email Link (`sendSignInLinkToEmail`)
+  - Facebook and Twitter authentication have been removed
 - **Terms of Service Revisions:** Each revision of the Terms is a separate file per locale, `src/content/legal/terms/<effective date>.<locale>.md`, registered in `src/utils/getLegalDocument.ts` newest first. `/terms` serves the newest revision as soon as it is published, with its effective date stated in the text. Earlier revisions are served under `/terms/archive/<effective date>`, and each entry in the newest revision's revision history links to its own revision there. Until the newest revision takes effect (midnight Asia/Tokyo), a site-wide snackbar announces it to signed-in users. To revise the Terms, add a new revision file with an effective date far enough ahead to give users notice (Article 13), instead of editing an existing revision. A published revision is what users were notified of, so any change to its substance is a new revision.
 
 ## 4. Code Generation & Modification Guidelines
