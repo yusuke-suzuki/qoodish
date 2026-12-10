@@ -16,7 +16,7 @@ export default function CreateNoteButton({ pin, onCreated }: Props) {
 
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  if (!pin.editable || pin.notes.some((note) => note.editable)) {
+  if (!pin.editable) {
     return null;
   }
 
