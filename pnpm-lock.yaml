@@ -25,8 +25,8 @@ importers:
         specifier: 2.0.1
         version: 2.0.1(@types/node@24.19.2)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15))(workerd@1.20261207.1)
       '@cloudflare/workers-types':
-        specifier: ^5.20261110.1
-        version: 5.20261110.1
+        specifier: ^5.20261207.1
+        version: 5.20261207.1
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -50,7 +50,7 @@ importers:
         version: link:../../packages/api-contract
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(@cloudflare/workers-types@5.20261110.1)
+        version: 0.45.4(@cloudflare/workers-types@5.20261207.1)
       hono:
         specifier: ^4.13.8
         version: 4.13.8
@@ -68,8 +68,8 @@ importers:
         specifier: ^1.11.1
         version: 1.11.1(@types/node@24.19.2)(vitest@4.1.11(@types/node@24.19.2)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)))
       '@cloudflare/workers-types':
-        specifier: ^5.20261110.1
-        version: 5.20261110.1
+        specifier: ^5.20261207.1
+        version: 5.20261207.1
       cf:
         specifier: 1.0.0
         version: 1.0.0(@types/node@24.19.2)
@@ -99,8 +99,8 @@ importers:
         specifier: 2.0.1
         version: 2.0.1(@types/node@24.19.2)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15))(workerd@1.20261207.1)
       '@cloudflare/workers-types':
-        specifier: ^5.20261110.1
-        version: 5.20261110.1
+        specifier: ^5.20261207.1
+        version: 5.20261207.1
       cf:
         specifier: 1.0.0
         version: 1.0.0(@types/node@24.19.2)
@@ -426,9 +426,6 @@ packages:
   '@cloudflare/workers-response-store@1.2.1':
     resolution: {integrity: sha512-fJ1oqoMXb0N+WygOd1+lzIEJFHkXqnzmNW+VRVuXYePJLdUuc0NOpgR1YwuVIjF1L6mibWBbOKT8Kytbn/QWqg==}
     engines: {node: '>=22'}
-
-  '@cloudflare/workers-types@5.20261110.1':
-    resolution: {integrity: sha512-XOr3TDQ2sNDiP9zoZtdwYVhuLZ3aFY+G+G4iSeNO9p/HDSveZJpyCbUtmpEElaClLBe9hIzfN26qd0i/S7ksPg==}
 
   '@cloudflare/workers-types@5.20261207.1':
     resolution: {integrity: sha512-VTDKl/dJDuNCBNEu95D1CPEV+y69Ak3lFw2xdgVyv29zHjGPYJrPbVN0fKqtPx6rUUjOhWVcOOZhN9ieixLq3Q==}
@@ -4609,8 +4606,6 @@ snapshots:
 
   '@cloudflare/workers-response-store@1.2.1': {}
 
-  '@cloudflare/workers-types@5.20261110.1': {}
-
   '@cloudflare/workers-types@5.20261207.1': {}
 
   '@cspotcode/source-map-support@0.8.1':
@@ -6705,9 +6700,9 @@ snapshots:
       esbuild: 0.25.4
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261110.1):
+  drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261207.1):
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261110.1
+      '@cloudflare/workers-types': 5.20261207.1
 
   duplexer2@0.1.4:
     dependencies:
