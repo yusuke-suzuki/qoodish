@@ -1,35 +1,14 @@
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import BottomSheet from '../common/BottomSheet.tsx';
-import PinDetails from './PinDetails.tsx';
-
-type MilestoneAction = {
-  selected: boolean;
-  onAdd: () => void | Promise<void>;
-};
+import { PinDetailsSlot } from './PinDetails.tsx';
 
 type Props = {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  currentPin: Pin | null;
-  map: AppMap | null;
-  pinProperties: PinProperty[];
-  milestoneAction?: MilestoneAction | null;
-  onSaved: () => void;
-  onDeleted: (pin: Pin) => void;
+  details: HTMLElement | null;
 };
 
-function PinDrawer({
-  open,
-  onOpen,
-  onClose,
-  currentPin,
-  map,
-  pinProperties,
-  milestoneAction,
-  onSaved,
-  onDeleted
-}: Props) {
+function PinDrawer({ open, onOpen, onClose, details }: Props) {
   return (
     <BottomSheet
       open={open}
@@ -40,17 +19,7 @@ function PinDrawer({
         zIndex: (theme) => theme.zIndex.appBar - 1
       }}
     >
-      <PinDetails
-        layout="sheet"
-        currentPin={currentPin}
-        open={open}
-        map={map}
-        pinProperties={pinProperties}
-        milestoneAction={milestoneAction}
-        onClose={onClose}
-        onSaved={onSaved}
-        onDeleted={onDeleted}
-      />
+      {details && <PinDetailsSlot container={details} />}
     </BottomSheet>
   );
 }

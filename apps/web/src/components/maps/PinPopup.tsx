@@ -1,9 +1,9 @@
 import { Box } from '@mui/material';
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
+import type { Pin } from '../../../types/index.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
 import { MARKER_SIZE } from './constants.ts';
 import MapPopup from './MapPopup.tsx';
-import PinDetails from './PinDetails.tsx';
+import { PinDetailsSlot } from './PinDetails.tsx';
 
 type Props = {
   currentPin: Pin | null;
@@ -13,25 +13,19 @@ type Props = {
     origin: google.maps.LatLngLiteral;
     offset: { x: number; y: number };
   };
-  map: AppMap | null;
-  pinProperties: PinProperty[];
+  details: HTMLElement;
   open: boolean;
   align: PopupAlign;
   onClose: () => void;
-  onSaved: () => void;
-  onDeleted: (pin: Pin) => void;
 };
 
 function PinPopup({
   currentPin,
   markerPlacement,
-  map,
-  pinProperties,
+  details,
   open,
   align,
-  onClose,
-  onSaved,
-  onDeleted
+  onClose
 }: Props) {
   const pin = currentPin;
 
@@ -59,16 +53,7 @@ function PinPopup({
             flexDirection: 'column'
           }}
         >
-          <PinDetails
-            layout="popup"
-            currentPin={pin}
-            open={open}
-            map={map}
-            pinProperties={pinProperties}
-            onClose={onClose}
-            onSaved={onSaved}
-            onDeleted={onDeleted}
-          />
+          <PinDetailsSlot container={details} />
         </Box>
       )}
     </MapPopup>

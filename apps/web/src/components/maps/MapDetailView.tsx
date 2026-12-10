@@ -15,6 +15,7 @@ import type {
 } from '../../../types/index.ts';
 import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
+import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
@@ -32,6 +33,7 @@ import EditMapDialog from './EditMapDialog.tsx';
 import GoogleMaps from './GoogleMaps.tsx';
 import MapSummaryCard from './MapSummaryCard.tsx';
 import MobileMapDrawer from './MobileMapDrawer.tsx';
+import PinDetails, { createPinDetailsContainer } from './PinDetails.tsx';
 import PinDrawer from './PinDrawer.tsx';
 import PinPropertiesDialog from './PinPropertiesDialog.tsx';
 import PinPropertyFilter from './PinPropertyFilter.tsx';
@@ -186,6 +188,12 @@ export default function MapDetailView({
   // The details keep showing the pin they last showed while they close, and
   // swiping the drawer back up reopens it.
   const [lastPin, setLastPin] = useState(selectedPin);
+
+  const hydrated = useHydrated();
+  const [pinDetailsContainer] = useState(() =>
+    typeof document === 'undefined' ? null : createPinDetailsContainer()
+  );
+  const pinDetails = hydrated ? pinDetailsContainer : null;
 
   if (selectedPin && selectedPin !== lastPin) {
     setLastPin(selectedPin);
@@ -396,23 +404,33 @@ export default function MapDetailView({
         onOpenChange={setMapDrawerOpen}
       />
 
+      {pinDetails && (
+        <PinDetails
+          container={pinDetails}
+          layout={mdDown ? 'sheet' : 'popup'}
+          currentPin={currentPin}
+          open={pinDrawerOpen}
+          map={map}
+          pinProperties={pinProperties}
+          milestoneAction={
+            mdDown && currentPin
+              ? {
+                  selected: milestoneOrders.has(currentPin.id),
+                  onAdd: () => handleAddMilestone(currentPin)
+                }
+              : null
+          }
+          onClose={() => closePin()}
+          onSaved={handlePinSaved}
+          onDeleted={handlePinDeleted}
+        />
+      )}
+
       <PinDrawer
-        currentPin={currentPin}
-        map={map}
-        pinProperties={pinProperties}
+        details={mdDown ? pinDetails : null}
         open={pinDrawerOpen && mdDown}
         onOpen={() => lastPin && openPin(lastPin)}
         onClose={() => closePin()}
-        milestoneAction={
-          currentPin
-            ? {
-                selected: milestoneOrders.has(currentPin.id),
-                onAdd: () => handleAddMilestone(currentPin)
-              }
-            : null
-        }
-        onSaved={handlePinSaved}
-        onDeleted={handlePinDeleted}
       />
 
       <Box sx={{ display: { xs: 'block', md: 'flex' } }}>
@@ -472,8 +490,8 @@ export default function MapDetailView({
             pinDetailsOpen={pinDrawerOpen}
             pinDetailsAlign={pinDetailsAlign}
             pinDetailsKey={pinDetailsKey}
+            pinDetails={pinDetails}
             onPinSaved={handlePinSaved}
-            onPinDeleted={handlePinDeleted}
             onPinClick={handleMarkerClick}
             onPinDetailsClose={() => closePin()}
           />

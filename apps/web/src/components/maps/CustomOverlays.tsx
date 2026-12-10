@@ -32,8 +32,8 @@ type Props = {
   pinDetailsOpen: boolean;
   pinDetailsAlign: PopupAlign;
   pinDetailsKey: number;
+  pinDetails: HTMLElement | null;
   onPinSaved: () => void;
-  onPinDeleted: (pin: Pin) => void;
   onPinClick: (pin: Pin) => void;
   onPinDetailsClose: () => void;
 };
@@ -49,8 +49,8 @@ function CustomOverlays({
   pinDetailsOpen,
   pinDetailsAlign,
   pinDetailsKey,
+  pinDetails,
   onPinSaved,
-  onPinDeleted,
   onPinClick,
   onPinDetailsClose
 }: Props) {
@@ -323,18 +323,15 @@ function CustomOverlays({
         )
       )}
 
-      {mdUp && (
+      {mdUp && pinDetails && (
         <PinPopup
           key={pinDetailsKey}
           currentPin={currentPin}
           markerPlacement={currentMarkerPlacement}
-          map={map}
-          pinProperties={pinProperties}
+          details={pinDetails}
           open={pinDetailsOpen}
           align={pinDetailsAlign}
           onClose={onPinDetailsClose}
-          onSaved={onPinSaved}
-          onDeleted={onPinDeleted}
         />
       )}
 
