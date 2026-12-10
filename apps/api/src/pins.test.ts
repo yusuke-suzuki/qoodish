@@ -9,7 +9,7 @@ import {
   pinPropertyOptions,
   pins
 } from './db/schema.ts';
-import { createNote, publishedNoteOf } from './notes.ts';
+import { createNote } from './notes.ts';
 import {
   createPin,
   editablePinOf,
@@ -21,11 +21,17 @@ import {
   writeNoteOnPin
 } from './pins.ts';
 import { first } from './routing.ts';
-import { pinRevisionsOf } from './test/records.ts';
+import { notesOf, pinRevisionsOf } from './test/records.ts';
 import { ids, seedWorld } from './test/world.ts';
 import { postablePinBy, shownPin } from './visibility.ts';
 
 const db = () => database(env.DB);
+
+async function publishedNoteBy(pinId: number, authorId: number) {
+  return (await notesOf(pinId)).find(
+    (note) => note.userId === authorId && note.status === 'published'
+  );
+}
 
 beforeAll(async () => {
   await seedWorld(env.DB);
@@ -83,9 +89,7 @@ describe('handOverPinsOf', () => {
       .insert(moderationDecisions)
       .values({
         moderatableType: 'Note',
-        moderatableId:
-          (await publishedNoteOf(db(), { pinId, authorId: ids.alice }))?.id ??
-          0,
+        moderatableId: (await publishedNoteBy(pinId, ids.alice))?.id ?? 0,
         outcome: 'removed',
         reason: 'Reviewed',
         staffMemberId: 1,
@@ -143,9 +147,9 @@ describe('writeNoteOnPin', () => {
 
     expect(await readPin()).toEqual(created);
     expect(await pinRevisionsOf(created.id)).toEqual([]);
-    expect(
-      await publishedNoteOf(db(), { pinId: created.id, authorId: ids.alice })
-    ).toMatchObject({ body: 'Mine' });
+    expect(await publishedNoteBy(created.id, ids.alice)).toMatchObject({
+      body: 'Mine'
+    });
   });
 
   it('answers 404 without writing when the author can no longer write on the pin after the read', async () => {
@@ -173,9 +177,7 @@ describe('writeNoteOnPin', () => {
         { authorId: ids.bob, body: 'Not an editor any more', imageIds: [] }
       )
     ).rejects.toMatchObject({ status: 404 });
-    expect(await publishedNoteOf(db(), { pinId, authorId: ids.bob })).toBe(
-      undefined
-    );
+    expect(await publishedNoteBy(pinId, ids.bob)).toBe(undefined);
   });
 });
 
@@ -220,7 +222,12 @@ describe('reviseNoteOnPin', () => {
       db(),
       async () => ({
         pin: await readPin(),
-        note: (await ownNoteOnPin(db(), ids.alice, { pinId: created.id })).note
+        note: (
+          await ownNoteOnPin(db(), ids.alice, {
+            pinId: created.id,
+            noteId: (await notesOf(created.id))[0]?.id ?? 0
+          })
+        ).note
       }),
       { editorId: ids.alice, body: 'After', imageIds: undefined }
     );
@@ -231,9 +238,9 @@ describe('reviseNoteOnPin', () => {
       id: created.currentRevisionId,
       propertyOptionIds: optionIds
     });
-    expect(
-      await publishedNoteOf(db(), { pinId: created.id, authorId: ids.alice })
-    ).toMatchObject({ body: 'After' });
+    expect(await publishedNoteBy(created.id, ids.alice)).toMatchObject({
+      body: 'After'
+    });
   });
 
   it('answers 404 without writing when the note was withdrawn after the read', async () => {
@@ -247,7 +254,10 @@ describe('reviseNoteOnPin', () => {
       imageIds: []
     });
 
-    const read = await ownNoteOnPin(db(), ids.alice, { pinId });
+    const read = await ownNoteOnPin(db(), ids.alice, {
+      pinId,
+      noteId: (await notesOf(pinId))[0]?.id ?? 0
+    });
     let reads = 0;
 
     await withdrawNote(db(), read);

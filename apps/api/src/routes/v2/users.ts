@@ -9,7 +9,7 @@ import {
   type ViewerEnv
 } from '../../middleware/authenticate-user.ts';
 import { requireUser } from '../../middleware/require-user.ts';
-import { postedPinsPage } from '../../notes.ts';
+import { latestNoteOfAuthorOnPin, postedPinsPage } from '../../notes.ts';
 import { viewerPins } from '../../pins.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
 import { notBlockedBy, referenceablePin } from '../../visibility.ts';
@@ -32,6 +32,7 @@ app.get(
       userId,
       c.req.valid('query').cursor,
       and(
+        latestNoteOfAuthorOnPin(db),
         referenceablePin(viewer),
         or(eq(pins.userId, userId), notBlockedBy(viewer, pins.userId))
       )

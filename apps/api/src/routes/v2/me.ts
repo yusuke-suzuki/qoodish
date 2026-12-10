@@ -14,7 +14,7 @@ import {
   authenticateUser,
   type ViewerEnv
 } from '../../middleware/authenticate-user.ts';
-import { postedPinsPage } from '../../notes.ts';
+import { latestNoteOfAuthorOnPin, postedPinsPage } from '../../notes.ts';
 import { notificationGroups } from '../../notifications.ts';
 import { viewerPins } from '../../pins.ts';
 import { present } from '../../routing.ts';
@@ -61,7 +61,11 @@ app.get('/pins', feedCursorQuery, async (c) => {
     db,
     viewer.id,
     c.req.valid('query').cursor,
-    and(shownPin(), or(eq(pins.userId, viewer.id), referenceablePin(viewer)))
+    and(
+      latestNoteOfAuthorOnPin(db),
+      shownPin(),
+      or(eq(pins.userId, viewer.id), referenceablePin(viewer))
+    )
   );
 
   return c.json<ApiCursorPage<Pin>>({

@@ -514,7 +514,7 @@ describe('notes on a pin', () => {
     pinId = body.id;
   });
 
-  it('lets each editor of the map write one note on a pin', async () => {
+  it('lets each editor of the map write notes on a pin', async () => {
     const path = `/pins/${pinId}/notes`;
     const { status, body } = await send('POST', path, 'carol', {
       body: 'Carol here'
@@ -532,10 +532,23 @@ describe('notes on a pin', () => {
       }
     ]);
     carolNote = body.notes[1].id;
-    expect(await send('POST', path, 'carol', { body: 'Again' })).toMatchObject({
-      status: 422,
-      body: { detail: 'You have already written a note on this pin.' }
+
+    const again = await send('POST', path, 'carol', { body: 'Again' });
+
+    expect(again).toMatchObject({
+      status: 200,
+      body: {
+        notes: [
+          { body: 'Rich broth' },
+          { id: carolNote },
+          { author: carol, body: 'Again', editable: true }
+        ]
+      }
     });
+    expect(
+      (await send('DELETE', `${path}/${again.body.notes[2].id}`, 'carol'))
+        .status
+    ).toBe(204);
     expect((await send('POST', path, 'bob', { body: 'Bob' })).status).toBe(404);
   });
 
@@ -659,7 +672,7 @@ describe('notes on a pin', () => {
     }
   });
 
-  it('answers 422 to the second of two notes sent at once', async () => {
+  it('records both of two notes sent at once', async () => {
     const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
       name: 'Miso',
       comment: 'Thick',
@@ -672,8 +685,8 @@ describe('notes on a pin', () => {
       send('POST', path, 'carol', { body: 'Second' })
     ]);
 
-    expect(responses.map(({ status }) => status).sort()).toEqual([200, 422]);
-    expect((await get(`/pins/${body.id}`, 'carol')).body.notes).toHaveLength(2);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect((await get(`/pins/${body.id}`, 'carol')).body.notes).toHaveLength(3);
   });
 
   it('withdraws notes and keeps the pin after the last one', async () => {
@@ -703,17 +716,11 @@ describe('notes on a pin', () => {
       notes: [{ id: carolNote }]
     });
 
-    const reposts = await Promise.all(
-      ['Back again', 'Back twice'].map((body) =>
-        send('POST', `/pins/${pinId}/notes`, 'alice', {
-          body,
-          image_ids: [ids.shoyuImage]
-        })
-      )
-    );
-    const reposted = await get(`/pins/${pinId}`, 'carol');
+    const reposted = await send('POST', `/pins/${pinId}/notes`, 'alice', {
+      body: 'Back again',
+      image_ids: [ids.shoyuImage]
+    });
 
-    expect(reposts.map(({ status }) => status).sort()).toEqual([200, 422]);
     expect(reposted.body).toMatchObject({
       notes: [
         { id: carolNote },
@@ -1063,14 +1070,14 @@ describe('notes removed by moderation', () => {
     ).toBe(404);
     expect((await send('DELETE', notePath, 'carol')).status).toBe(404);
     expect(
-      (await send('POST', `/pins/${pinId}/notes`, 'carol', { body: 'Again' }))
-        .status
-    ).toBe(422);
-    expect(
       (await get('/v2/me/pins', 'carol')).body.data.map(
         ({ id }: { id: number }) => id
       )
     ).not.toContain(pinId);
+    expect(
+      (await send('POST', `/pins/${pinId}/notes`, 'carol', { body: 'Again' }))
+        .status
+    ).toBe(200);
   });
 
   it('leaves a removed note of the pin author out of the pin', async () => {

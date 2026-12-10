@@ -184,7 +184,7 @@ export async function editablePinOf(
 export async function ownNoteOnPin(
   db: Database,
   authorId: number,
-  { pinId, noteId }: { pinId: number; noteId?: number },
+  { pinId, noteId }: { pinId: number; noteId: number },
   noteCondition?: SQL
 ): Promise<{ pin: PinRow; note: NoteRow }> {
   const { pin, note } = first(
@@ -198,7 +198,7 @@ export async function ownNoteOnPin(
           eq(pins.status, 'published'),
           eq(notes.userId, authorId),
           eq(notes.status, 'published'),
-          noteId === undefined ? undefined : eq(notes.id, noteId),
+          eq(notes.id, noteId),
           noteCondition
         )
       )
