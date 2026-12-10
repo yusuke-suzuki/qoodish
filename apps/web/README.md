@@ -56,6 +56,8 @@ pnpm cf:build:dev && pnpm cf:deploy:dev    # the dev environment
 
 Rendered responses and cached fetches live in the [Workers Response Store](https://vinext.dev/docs/guides/caching): the bodies in the R2 bucket `<worker name>-response-store`, their metadata and tags in a Durable Object of the worker itself. `revalidateTag` reaches every isolate through it.
 
+Workers Cache keeps edge copies of guest pages in front of the store. Every Worker in the account shares 5 edge purge requests a minute, so each worker version queues its purges and invalidations and sends them once a minute (`purgeBatchWindow` in `vite.config.ts`), up to 100 tags a request. Once this worker learns of a write, a guest can be served the edge copy of a page it changed for up to that minute, plus a minute for each retry of a refused request. Signed-in viewers read from the API and see the change at once.
+
 Moderation happens in the admin app, so the admin app announces each decision that removes or keeps content: it sends the reported content, with its parent, author and map, to the queue `<environment>-qoodish-visibility-changes`, which this worker consumes. The announcement is best effort: a change that never arrives leaves the pages cached until they expire. `src/worker.ts` wraps the worker vinext builds to add the queue handler. vinext expires tags only while it handles a request, so the handler passes each change to `POST /api/visibility-changes` within the isolate, with a token the isolate made up. The route answers `404` to any other request. A change that fails to expire is retried a minute later.
 
 ## Maintenance mode
