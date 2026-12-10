@@ -36,8 +36,8 @@ export default defineConfig({
     vinext({
       cache: responseStoreAdapter({
         mode: 'self-contained',
-        // Edge purges share 5 requests a minute across the account, so the
-        // prod and dev workers each send theirs at most once a minute.
+        // Every Worker in the account shares 5 edge purge requests a minute,
+        // so each worker version sends a minute's purges together.
         purgeBatchWindow: 60
       }),
       react: { compiler: true }
