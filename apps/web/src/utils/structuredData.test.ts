@@ -189,6 +189,23 @@ describe('pinStructuredData', () => {
     ]);
   });
 
+  it('counts the likes of every note on the pin', () => {
+    const { pin: _pin, ...item } = note;
+    const notes = [
+      { ...item, id: 31, likes_count: 4 },
+      { ...item, id: 32, likes_count: 2 }
+    ];
+
+    assert.deepEqual(
+      pinStructuredData({ ...pin, notes }, 'en')?.interactionStatistic,
+      {
+        '@type': 'InteractionCounter',
+        interactionType: 'https://schema.org/LikeAction',
+        userInteractionCount: 6
+      }
+    );
+  });
+
   it('leaves out the image when the pin has no photograph', () => {
     const data = pinStructuredData(pin, 'en');
 

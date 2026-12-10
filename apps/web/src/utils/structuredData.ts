@@ -133,7 +133,9 @@ export function pinStructuredData(
         longitude: pin.longitude
       }
     },
-    interactionStatistic: likeCounter(pin.likes_count)
+    interactionStatistic: likeCounter(
+      pin.notes.reduce((likes, note) => likes + note.likes_count, 0)
+    )
   });
 }
 
