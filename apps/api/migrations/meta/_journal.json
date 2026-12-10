@@ -155,6 +155,13 @@
       "when": 1796861041736,
       "tag": "0021_notes_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796862067845,
+      "tag": "0022_drop_one_note_per_author",
+      "breakpoints": true
     }
   ]
 }

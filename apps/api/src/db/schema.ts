@@ -480,9 +480,6 @@ export const notes = sqliteTable(
       .references(() => users.id)
   },
   (t) => [
-    uniqueIndex('index_notes_on_pin_id_and_user_id_published')
-      .on(t.pinId, t.userId)
-      .where(sql`status = 'published'`),
     index('index_notes_on_current_revision_id').on(t.currentRevisionId),
     index('index_notes_on_pin_id').on(t.pinId),
     index('index_notes_on_status_and_created_at').on(t.status, t.createdAt),

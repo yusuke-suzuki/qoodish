@@ -1,0 +1,1 @@
+DROP INDEX `index_notes_on_pin_id_and_user_id_published`;

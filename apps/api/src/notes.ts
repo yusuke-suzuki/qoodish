@@ -3,16 +3,19 @@ import {
   asc,
   desc,
   eq,
+  gt,
   inArray,
   max,
+  notExists,
+  or,
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import { commentBody } from './comments.ts';
 import { FEED_PER_PAGE, type FeedCursor } from './cursor.ts';
 import {
-  constraintViolated,
   currentTimestamp,
   type Database,
   inIds,
@@ -27,11 +30,10 @@ import {
   pins
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
-import type { MessageKey } from './i18n/index.ts';
 import { sameIds, unownedImageErrors } from './images.ts';
 import { feedPage, first } from './routing.ts';
 import { imageIds } from './validation.ts';
-import { postablePinBy, visibleNote } from './visibility.ts';
+import { postablePinBy, visible, visibleNote } from './visibility.ts';
 
 export type NoteContent = {
   body: string;
@@ -98,24 +100,6 @@ export async function pinAuthorNoteOf(
   pinId: number
 ): Promise<number> {
   return first(await pinAuthorNotesQuery(db, [pinId])).id;
-}
-
-export async function publishedNoteOf(
-  db: Database,
-  { pinId, authorId }: { pinId: number; authorId: number }
-): Promise<NoteRow | undefined> {
-  const [note] = await db
-    .select()
-    .from(notes)
-    .where(
-      and(
-        eq(notes.pinId, pinId),
-        eq(notes.userId, authorId),
-        eq(notes.status, 'published')
-      )
-    );
-
-  return note;
 }
 
 async function currentNoteImageIds(
@@ -326,6 +310,28 @@ export function notesOnPins(db: Database, condition: SQL | undefined) {
     .where(condition);
 }
 
+export function latestNoteOfAuthorOnPin(db: Database): SQL {
+  const later = alias(notes, 'later');
+
+  return notExists(
+    db
+      .select({ id: later.id })
+      .from(later)
+      .where(
+        and(
+          eq(later.pinId, notes.pinId),
+          eq(later.userId, notes.userId),
+          eq(later.status, 'published'),
+          visible(later.id, 'Note'),
+          or(
+            gt(later.createdAt, notes.createdAt),
+            and(eq(later.createdAt, notes.createdAt), gt(later.id, notes.id))
+          )
+        )
+      )
+  );
+}
+
 export function postedPinsPage(
   db: Database,
   authorId: number,
@@ -362,36 +368,21 @@ export async function createNote(
     imageIds: readonly number[];
   }
 ): Promise<void> {
-  const [existing, imageErrors] = await Promise.all([
-    publishedNoteOf(db, { pinId, authorId }),
-    unownedImageErrors(db, imageIds, authorId)
-  ]);
-  const errors: MessageKey[] = [
-    ...(existing ? (['duplicate_note'] as const) : []),
-    ...imageErrors
-  ];
+  const imageErrors = await unownedImageErrors(db, imageIds, authorId);
 
-  if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+  if (imageErrors.length > 0) {
+    throw ApiError.invalid(imageErrors);
   }
 
-  try {
-    await db.batch(
-      newNoteStatements(db, {
-        pinId,
-        authorId,
-        body,
-        imageIds,
-        now: currentTimestamp()
-      })
-    );
-  } catch (error) {
-    if (constraintViolated(error, 'UNIQUE', notes.pinId, notes.userId)) {
-      throw ApiError.invalid(['duplicate_note']);
-    }
-
-    throw error;
-  }
+  await db.batch(
+    newNoteStatements(db, {
+      pinId,
+      authorId,
+      body,
+      imageIds,
+      now: currentTimestamp()
+    })
+  );
 }
 
 function currentNoteContent(note: NoteRow): NoteContent {

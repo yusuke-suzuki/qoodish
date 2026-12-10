@@ -335,7 +335,7 @@ describe('notifications on a note', () => {
 });
 
 describe('GET /v2/me/pins', () => {
-  it('lists the pins the viewer wrote notes on and may see, newest note first', async () => {
+  it('lists once each pin the viewer wrote notes on and may see, newest note first', async () => {
     const before = await idsOf('/v2/me/pins', 'alice');
     const db = database(env.DB);
     const [hidden] = await db
@@ -355,7 +355,7 @@ describe('GET /v2/me/pins', () => {
     const added = await db
       .insert(notes)
       .values(
-        [ids.latte, hidden?.id ?? 0].map((pinId, index) => ({
+        [ids.latte, hidden?.id ?? 0, ids.latte].map((pinId, index) => ({
           pinId,
           userId: ids.alice,
           body: 'Alice was here',
