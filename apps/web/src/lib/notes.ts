@@ -47,7 +47,7 @@ export async function getPublicUserNotes(
   lang: string
 ): Promise<CursorPage<NoteItem>> {
   'use cache';
-  await cachePublic(300, [userTag(userId)]);
+  await cachePublic(300, [userTag(userId), PINS_TAG]);
   const page = await apiFetchPage<NoteItem>(`/users/${userId}/notes`, {
     lang,
     guest: true
