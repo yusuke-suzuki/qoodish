@@ -540,7 +540,6 @@ describe('GET /users/:userId/notes', () => {
         mapId: ids.ramen,
         userId: ids.carol,
         name: 'Tantanmen',
-        comment: '',
         latitude: 35,
         longitude: 139,
         status: 'published',

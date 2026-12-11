@@ -2,13 +2,7 @@ import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { database } from './db/client.ts';
-import {
-  chapters,
-  maps,
-  moderationDecisions,
-  notes,
-  pins
-} from './db/schema.ts';
+import { chapters, maps, moderationDecisions, notes } from './db/schema.ts';
 import { get, idsOf } from './test/client.ts';
 import { variants } from './test/serialized.ts';
 import { at, ids, seedWorld } from './test/world.ts';
@@ -140,11 +134,6 @@ describe('search indexes', () => {
       staffMemberId: 1,
       createdAt: at(30)
     });
-    await db
-      .update(pins)
-      .set({ comment: 'Stale miso' })
-      .where(eq(pins.id, ids.shoyu));
-
     expect(await idsOf('/guest/pins?input=tonkotsu')).toEqual([ids.shoyu]);
     expect(await idsOf('/guest/pins?input=shoyu%20broth')).toEqual([ids.shoyu]);
     expect(await idsOf('/guest/pins?input=latte%20tonkotsu')).toEqual([]);

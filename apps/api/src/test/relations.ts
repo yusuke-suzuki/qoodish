@@ -43,7 +43,6 @@ export async function seedDave(binding: D1Database): Promise<void> {
     mapId: dave.map,
     userId: dave.id,
     name: 'Dave Burger',
-    comment: 'Notes on Dave Burger',
     latitude: 35,
     longitude: 139,
     status: 'published',

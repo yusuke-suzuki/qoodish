@@ -19,7 +19,6 @@ import {
   notes,
   pinProperties,
   pinPropertyOptions,
-  pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
@@ -268,7 +267,6 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     mapId,
     userId,
     name,
-    comment: `Notes on ${name}`,
     latitude: 35.7,
     longitude: 139.7,
     status: 'published',
@@ -306,15 +304,10 @@ export async function seedWorld(binding: D1Database): Promise<void> {
       pinId: ids.shoyu,
       userId: ids.alice,
       name: 'Shoyu Ramen',
-      comment: 'Notes on Shoyu Ramen',
       latitude: 35.7,
       longitude: 139.7,
       ...stamp
     }
-  ]);
-  await db.insert(pinRevisionImages).values([
-    { pinRevisionId: 1, imageId: ids.shoyuSecondImage, ...stamp },
-    { pinRevisionId: 1, imageId: ids.shoyuImage, ...stamp }
   ]);
   await db.insert(pinProperties).values([
     {
@@ -385,7 +378,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
       group.map((row) => ({
         pinId: row.id,
         userId: row.userId,
-        body: row.comment,
+        body: `Notes on ${row.name}`,
         status: row.status,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt

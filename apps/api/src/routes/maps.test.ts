@@ -273,12 +273,9 @@ describe('POST /maps/:mapId/pins', () => {
     expect(revision).toMatchObject({
       userId: ids.alice,
       name: 'Miso Ramen',
-      comment: '',
       status: 'published',
-      imageIds: [],
       propertyOptionIds: [ids.salty]
     });
-    expect(pin?.comment).toBe('');
     expect(pin?.currentRevisionId).toBe(revision?.id);
     const [note, ...others] = await notesOf(body.id);
 
@@ -490,15 +487,14 @@ describe('PUT /maps/:mapId/pins/:id/property_options', () => {
     });
     expect(cleared.body.property_option_ids).toEqual([]);
     expect(
-      revisions.map(({ userId, imageIds, propertyOptionIds }) => ({
+      revisions.map(({ userId, propertyOptionIds }) => ({
         userId,
-        imageIds,
         propertyOptionIds
       }))
     ).toEqual([
-      { userId: ids.alice, imageIds: [], propertyOptionIds: [thin] },
-      { userId: ids.carol, imageIds: [], propertyOptionIds: [thick] },
-      { userId: ids.carol, imageIds: [], propertyOptionIds: [] }
+      { userId: ids.alice, propertyOptionIds: [thin] },
+      { userId: ids.carol, propertyOptionIds: [thick] },
+      { userId: ids.carol, propertyOptionIds: [] }
     ]);
     expect((await notesOf(pinId))[0]?.revisions).toHaveLength(1);
   });

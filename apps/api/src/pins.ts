@@ -56,7 +56,6 @@ import {
   notes,
   pinProperties,
   pinPropertyOptions,
-  pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
@@ -659,7 +658,6 @@ function pinRevisionStatements(
   return [
     db.insert(pinRevisions).values({
       ...content,
-      comment: '',
       pinId: revisionParent,
       userId: editorId,
       createdAt: now,
@@ -718,7 +716,6 @@ export async function createPin(
   const results = await db.batch([
     db.insert(pins).values({
       ...content,
-      comment: '',
       mapId,
       userId,
       createdAt: now,
@@ -1123,9 +1120,6 @@ export function pinRevisionsDeletion(db: Database, pinIds: SQLWrapper) {
 
   return [
     db
-      .delete(pinRevisionImages)
-      .where(inArray(pinRevisionImages.pinRevisionId, revisionIds)),
-    db
       .delete(pinRevisionPropertyOptions)
       .where(inArray(pinRevisionPropertyOptions.pinRevisionId, revisionIds)),
     db.delete(pinRevisions).where(inArray(pinRevisions.pinId, pinIds))
@@ -1137,15 +1131,6 @@ export function detachPinRevisionsFromUser(db: Database, userId: number) {
     .update(pinRevisions)
     .set({ userId: null })
     .where(eq(pinRevisions.userId, userId));
-}
-
-export function pinRevisionImagesOfImagesDeletion(
-  db: Database,
-  imageIds: SQLWrapper
-) {
-  return db
-    .delete(pinRevisionImages)
-    .where(inArray(pinRevisionImages.imageId, imageIds));
 }
 
 export function pinsDeletion(db: Database, pinIds: SQLWrapper) {

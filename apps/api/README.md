@@ -86,8 +86,6 @@ erDiagram
   users ||..o{ notes : "user_id"
   maps ||..o{ pin_properties : "map_id"
   pin_properties ||..o{ pin_property_options : "pin_property_id"
-  images ||..o{ pin_revision_images : "image_id"
-  pin_revisions ||..o{ pin_revision_images : "pin_revision_id"
   pin_property_options ||..o{ pin_revision_property_options : "pin_property_option_id"
   pin_revisions ||..o{ pin_revision_property_options : "pin_revision_id"
   pins ||..o{ pin_revisions : "pin_id"
@@ -386,13 +384,6 @@ erDiagram
     text created_at
     text updated_at
   }
-  pin_revision_images {
-    integer id PK
-    text created_at
-    integer image_id FK
-    integer pin_revision_id FK
-    text updated_at
-  }
   pin_revision_property_options {
     integer id PK
     integer pin_revision_id FK
@@ -402,7 +393,6 @@ erDiagram
   }
   pin_revisions {
     integer id PK
-    text comment
     text created_at
     real latitude
     real longitude
@@ -414,7 +404,6 @@ erDiagram
   }
   pins {
     integer id PK
-    text comment
     text created_at
     integer current_revision_id FK
     real latitude

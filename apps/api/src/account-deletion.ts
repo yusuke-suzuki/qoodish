@@ -62,7 +62,6 @@ import { pinPropertiesDeletion } from './pin-properties.ts';
 import {
   detachPinRevisionsFromUser,
   handOverPinsOf,
-  pinRevisionImagesOfImagesDeletion,
   pinRevisionsDeletion,
   pinsDeletion,
   withdrawNotesOf
@@ -202,7 +201,6 @@ function accountDeletion(
     ...journalsDeletion(db, ownedJournals),
     userRevisionsDeletion(db, userId),
     mapRevisionImagesOfImagesDeletion(db, ownedImages),
-    pinRevisionImagesOfImagesDeletion(db, ownedImages),
     noteRevisionImagesOfImagesDeletion(db, ownedImages),
     chapterRevisionImagesOfImagesDeletion(db, ownedImages),
     checkinImagesOfImagesDeletion(db, ownedImages),

@@ -12,7 +12,6 @@ import {
   noteRevisions,
   notes,
   notifications,
-  pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
@@ -35,7 +34,6 @@ export async function withEmptyPin(
       mapId,
       userId,
       name: 'Without notes',
-      comment: '',
       latitude: 35.7,
       longitude: 139.7,
       createdAt: at(40),
@@ -77,10 +75,6 @@ export async function pinRevisionsOf(pinId: number) {
     .from(pinRevisions)
     .where(eq(pinRevisions.pinId, pinId))
     .orderBy(asc(pinRevisions.id));
-  const revisionImages = await db()
-    .select()
-    .from(pinRevisionImages)
-    .orderBy(asc(pinRevisionImages.imageId));
   const revisionOptions = await db()
     .select()
     .from(pinRevisionPropertyOptions)
@@ -88,9 +82,6 @@ export async function pinRevisionsOf(pinId: number) {
 
   return revisions.map((revision) => ({
     ...revision,
-    imageIds: revisionImages
-      .filter((image) => image.pinRevisionId === revision.id)
-      .map((image) => image.imageId),
     propertyOptionIds: revisionOptions
       .filter((option) => option.pinRevisionId === revision.id)
       .map((option) => option.pinPropertyOptionId)

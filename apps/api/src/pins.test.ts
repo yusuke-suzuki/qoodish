@@ -56,7 +56,6 @@ describe('handOverPinsOf', () => {
       first(await db().select().from(pins).where(eq(pins.id, pinId)))
     ).toMatchObject({
       userId: ids.alice,
-      comment: '',
       currentRevisionId: null
     });
     expect(await pinRevisionsOf(pinId)).toEqual(revisionsBefore);
@@ -69,7 +68,6 @@ describe('handOverPinsOf', () => {
         mapId: ids.ramen,
         userId: ids.carol,
         name: 'Carol pin with a removed note',
-        comment: '',
         latitude: 35,
         longitude: 139,
         createdAt: now,
@@ -123,7 +121,6 @@ async function pinOnRamen(userId: number) {
       mapId: ids.ramen,
       userId,
       name: 'Pin on Ramen',
-      comment: '',
       latitude: 35,
       longitude: 139,
       createdAt: now,

@@ -344,7 +344,6 @@ describe('GET /v2/me/pins', () => {
         mapId: ids.removedMap,
         userId: ids.bob,
         name: 'On a removed map',
-        comment: '',
         latitude: 35,
         longitude: 139,
         status: 'published',
