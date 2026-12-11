@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allowedOutcomes, parseDecision, publicPath } from './reports.ts';
+import type { ReportDetail } from '@qoodish/api-contract';
+import {
+  allowedOutcomes,
+  parseDecision,
+  publicPath,
+  visibilityChange
+} from './reports.ts';
 
 describe('allowedOutcomes', () => {
   it('offers keeping or removing content that is still there', () => {
@@ -87,6 +93,39 @@ describe('publicPath', () => {
         moderatable_id: 7,
         moderatable_parent: null
       }),
+      null
+    );
+  });
+});
+
+describe('visibilityChange', () => {
+  const note = {
+    moderatable_type: 'Note',
+    moderatable_id: 9,
+    moderatable_parent: { type: 'Pin', id: 5 },
+    target_author_id: 7,
+    target_map_id: 3
+  } as const;
+  const report = {
+    ...note,
+    id: 1,
+    status: 'pending',
+    target_available: true
+  } as unknown as ReportDetail;
+
+  it('names the content, its parent, author and map when it is removed or kept', () => {
+    assert.deepEqual(visibilityChange(report, 'removed'), note);
+    assert.deepEqual(visibilityChange(report, 'kept'), note);
+  });
+
+  it('names nothing when the content is gone or cannot be removed', () => {
+    assert.equal(visibilityChange(report, 'unavailable'), null);
+    assert.equal(
+      visibilityChange({ ...report, moderatable_type: 'Journal' }, 'kept'),
+      null
+    );
+    assert.equal(
+      visibilityChange({ ...report, moderatable_type: 'User' }, 'kept'),
       null
     );
   });
