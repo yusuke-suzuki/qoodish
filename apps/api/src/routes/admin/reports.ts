@@ -18,6 +18,7 @@ import {
   maps,
   moderationDecisions,
   notes,
+  pinRevisions,
   pins,
   reports,
   staffMembers,
@@ -31,6 +32,7 @@ import {
   decideReport,
   MODERATION_OUTCOMES
 } from '../../moderation-decisions.ts';
+import { answerablePinEditor } from '../../pins.ts';
 import { moderatableType, pendingReport } from '../../reports.ts';
 import { first } from '../../routing.ts';
 import { withoutCarriageReturns } from '../../text.ts';
@@ -90,10 +92,11 @@ async function pinTarget(
   const [pin] = await db
     .select({
       currentRevisionId: pins.currentRevisionId,
-      authorId: pins.userId,
+      authorId: answerablePinEditor(),
       mapId: pins.mapId
     })
     .from(pins)
+    .leftJoin(pinRevisions, eq(pinRevisions.id, pins.currentRevisionId))
     .where(eq(pins.id, targetId));
 
   return pin && { ...pin, parent: null };

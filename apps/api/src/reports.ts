@@ -32,6 +32,7 @@ import {
   moderationDecisions,
   noteRevisionImages,
   notes,
+  pinRevisions,
   pins,
   reports,
   users
@@ -40,6 +41,7 @@ import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
 import { noteIdsOn, notesOn } from './notes.ts';
+import { answerablePinEditor } from './pins.ts';
 import { present } from './routing.ts';
 import { truncate } from './text.ts';
 import {
@@ -103,11 +105,12 @@ async function moderatablePin(
 ): Promise<ModeratableContent | undefined> {
   const [pin] = await db
     .select({
-      authorId: pins.userId,
+      authorId: answerablePinEditor(),
       currentRevisionId: pins.currentRevisionId,
       body: pins.name
     })
     .from(pins)
+    .leftJoin(pinRevisions, eq(pinRevisions.id, pins.currentRevisionId))
     .where(and(eq(pins.id, id), viewer && referenceablePin(viewer)));
 
   return pin && { ...pin, imageUrls: [] };

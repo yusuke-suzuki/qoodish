@@ -9,7 +9,7 @@ import {
   reports
 } from '../db/schema.ts';
 import { send } from '../test/client.ts';
-import { pinNoteOf } from '../test/records.ts';
+import { pinNoteOf, pinRevisionsOf } from '../test/records.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
 
 const db = () => database(env.DB);
@@ -340,6 +340,42 @@ describe('POST /reports', () => {
         title: 'UnprocessableContent',
         detail: 'Reporter is the author and cannot report their own post.'
       }
+    });
+  });
+
+  it('counts the editor of the current pin revision as the author of a pin', async () => {
+    const created = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Shared Ramen',
+      comment: 'Alice wrote this',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+    const pinId = created.body.id as number;
+    const report = (reporter: string) =>
+      send('POST', '/reports', reporter, {
+        moderatable_type: 'Pin',
+        moderatable_id: pinId,
+        category: 'spam'
+      });
+
+    expect((await report('alice')).status).toBe(422);
+
+    await send('PATCH', `/pins/${pinId}`, 'carol', {
+      name: 'Renamed Ramen',
+      latitude: 35.6,
+      longitude: 139.6,
+      property_option_ids: []
+    });
+
+    const fromCarol = await report('carol');
+    const fromAlice = await report('alice');
+    const revisions = await pinRevisionsOf(pinId);
+
+    expect(fromCarol.status).toBe(422);
+    expect(fromAlice.status).toBe(201);
+    expect(await filed(fromAlice.body.id)).toMatchObject({
+      contentSnapshot: 'Renamed Ramen',
+      reportedRevisionId: revisions.at(-1)?.id
     });
   });
 
