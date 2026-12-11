@@ -15,7 +15,9 @@
     "db:migrate:prod": "cf d1 migrations apply 7d615fd7-7907-407b-b5fc-de93a6cb1d55",
     "db:script:local": "cf d1 raw 80c87870-73f2-4f5e-b057-d9296600418a --local --persist-to .cloudflare/state --sql",
     "db:script:dev": "cf d1 raw 80c87870-73f2-4f5e-b057-d9296600418a --sql",
-    "db:script:prod": "cf d1 raw 7d615fd7-7907-407b-b5fc-de93a6cb1d55 --sql"
+    "db:script:prod": "cf d1 raw 7d615fd7-7907-407b-b5fc-de93a6cb1d55 --sql",
+    "db:bookmark:dev": "cf d1 time-travel get-bookmark 80c87870-73f2-4f5e-b057-d9296600418a",
+    "db:bookmark:prod": "cf d1 time-travel get-bookmark 7d615fd7-7907-407b-b5fc-de93a6cb1d55"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",

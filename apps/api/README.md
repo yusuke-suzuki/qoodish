@@ -514,10 +514,38 @@ Workers Builds applies pending migrations and deploys the worker from `master`, 
 pnpm db:migrate:dev && pnpm exec cf deploy --mode dev
 ```
 
-A change to existing data ships as a SQL script under `scripts/`, which leaves the data as it found it when run again. Run it from this directory on both databases with an account that may write to D1. Its statements are sent as one batch:
+A change to existing data ships as a SQL script under `scripts/`, which leaves the data as it found it when run again. Run it from this directory, on dev and then on prod, with these commands and no other client: `db:script:*` sends its statements as one batch, so a failing statement leaves the database as it was.
 
 ```bash
 pnpm db:script:local "$(cat scripts/<script>.sql)"  # the local D1 that cf dev uses
-pnpm db:script:dev "$(cat scripts/<script>.sql)"
-pnpm db:script:prod "$(cat scripts/<script>.sql)"
 ```
+
+On dev and prod:
+
+1. Log in with the device flow, which prints a URL and a code for an account owner to approve, and keeps the token out of the keychain:
+
+   ```bash
+   pnpm exec cf auth login --no-browser --no-use-keyring
+   ```
+
+2. Take a Time Travel bookmark of each database, and keep it until the result is checked:
+
+   ```bash
+   pnpm db:bookmark:dev
+   pnpm db:bookmark:prod
+   ```
+
+3. Run the script on dev, check the result, then run it on prod:
+
+   ```bash
+   pnpm db:script:dev "$(cat scripts/<script>.sql)"
+   pnpm db:script:prod "$(cat scripts/<script>.sql)"
+   ```
+
+4. Log out:
+
+   ```bash
+   pnpm exec cf auth logout
+   ```
+
+To undo a run, restore the database to its bookmark with `pnpm exec cf d1 time-travel restore <database-id> --bookmark <bookmark>`.
