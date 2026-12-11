@@ -65,6 +65,35 @@ export function allowedOutcomes(
     : ['kept', 'removed'];
 }
 
+export type VisibilityChange = Pick<
+  ReportDetail,
+  | 'moderatable_type'
+  | 'moderatable_id'
+  | 'moderatable_parent'
+  | 'target_author_id'
+  | 'target_map_id'
+>;
+
+export function visibilityChange(
+  report: ReportDetail,
+  outcome: ModerationOutcome
+): VisibilityChange | null {
+  if (
+    outcome === 'unavailable' ||
+    UNREMOVABLE_TYPES.has(report.moderatable_type)
+  ) {
+    return null;
+  }
+
+  return {
+    moderatable_type: report.moderatable_type,
+    moderatable_id: report.moderatable_id,
+    moderatable_parent: report.moderatable_parent,
+    target_author_id: report.target_author_id,
+    target_map_id: report.target_map_id
+  };
+}
+
 export function parseDecision(
   outcome: unknown,
   reason: unknown

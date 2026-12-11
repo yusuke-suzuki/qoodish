@@ -22,7 +22,12 @@ import {
   type Locale,
   preferredLocale
 } from './i18n/index.ts';
-import { parseDecision } from './reports.ts';
+import {
+  type DecisionInput,
+  parseDecision,
+  type VisibilityChange,
+  visibilityChange
+} from './reports.ts';
 import { parseGrant } from './staff.ts';
 import { STYLES } from './styles.ts';
 import { AssetDocument, READY_SELECTOR } from './views/AssetDocument.tsx';
@@ -34,6 +39,7 @@ import { type GrantFormState, StaffList } from './views/StaffList.tsx';
 
 type Env = {
   API: Fetcher;
+  VISIBILITY_CHANGES: Queue<VisibilityChange>;
   WEB_ENDPOINT: string;
   TIME_ZONE: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
@@ -101,6 +107,30 @@ function apiContext(c: Context<AppEnv>, locale: Locale): ApiContext {
     assertion: c.get('assertion'),
     locale
   };
+}
+
+async function announceVisibilityChange(
+  queue: Queue<VisibilityChange>,
+  context: ApiContext,
+  reportId: string,
+  decision: DecisionInput
+): Promise<void> {
+  try {
+    const report = await getReport(context, reportId);
+
+    if (!report.ok) {
+      console.error('Failed to read a decided report', reportId, report.status);
+      return;
+    }
+
+    const change = visibilityChange(report.data, decision.outcome);
+
+    if (change) {
+      await queue.send(change);
+    }
+  } catch (error) {
+    console.error('Failed to announce a visibility change', error);
+  }
 }
 
 function notFound(c: Context<AppEnv>, locale: Locale) {
@@ -339,6 +369,15 @@ app.post('/:lang/reports/:id{[0-9]+}/decision', async (c) => {
       422
     );
   }
+
+  c.executionCtx.waitUntil(
+    announceVisibilityChange(
+      c.env.VISIBILITY_CHANGES,
+      apiContext(c, locale),
+      reportId,
+      decision
+    )
+  );
 
   return c.redirect(`/${locale}/reports?decided=${reportId}`, 303);
 });
