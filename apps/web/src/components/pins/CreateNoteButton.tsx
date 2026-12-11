@@ -1,4 +1,4 @@
-import { AddComment } from '@mui/icons-material';
+import { RateReview } from '@mui/icons-material';
 import { useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
 import { createNote } from '../../actions/notes.ts';
@@ -23,7 +23,7 @@ export default function CreateNoteButton({ pin, onCreated }: Props) {
   return (
     <>
       <ActionButton
-        icon={<AddComment />}
+        icon={<RateReview />}
         label={dictionary['create note']}
         onClick={() => setDialogOpen(true)}
       />
