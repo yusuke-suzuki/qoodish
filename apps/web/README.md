@@ -56,6 +56,8 @@ pnpm cf:build:dev && pnpm cf:deploy:dev    # the dev environment
 
 Rendered responses and cached fetches live in the [Workers Response Store](https://vinext.dev/docs/guides/caching): the bodies in the R2 bucket `<worker name>-response-store`, their metadata and tags in a Durable Object of the worker itself. `revalidateTag` reaches every isolate through it.
 
+Moderation happens in the admin app, so the admin app announces each decision that removes or keeps content: it sends the reported content, with its parent, author and map, to the queue `<environment>-qoodish-visibility-changes`, which this worker consumes. The announcement is best effort: a change that never arrives leaves the pages cached until they expire. `src/worker.ts` wraps the worker vinext builds to add the queue handler. vinext expires tags only while it handles a request, so the handler passes each change to `POST /api/visibility-changes` within the isolate, with a token the isolate made up. The route answers `404` to any other request. A change that fails to expire is retried a minute later.
+
 ## Maintenance mode
 
 The `MAINTENANCE` KV namespace holds one key, `maintenance`. While it is set, every page shows a maintenance notice to signed-in users and guests alike, and every write the app would send to the API answers `503` without reaching it: Server Actions, the image upload allocation and the account registration that follows a sign-in. Reads keep working, and a visitor who already holds a session stays signed in. The flag is read per environment, so the dev worker and the production worker are toggled independently through the ID of their namespace, which `cloudflare.config.ts` lists as `maintenanceNamespaceId`.

@@ -29,3 +29,11 @@ export function revalidateTags(tags: (string | Falsy)[]): void {
 export function expireTags(tags: (string | Falsy)[]): void {
   forEachTag(tags, (tag) => revalidateTag(tag, { expire: 0 }));
 }
+
+// For a route handler that must fail when the store does: vinext awaits these
+// before it answers, while after() runs them once the response has gone.
+export function expireTagsBeforeResponding(tags: string[]): void {
+  for (const tag of tags) {
+    revalidateTag(tag, { expire: 0 });
+  }
+}

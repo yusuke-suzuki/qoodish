@@ -1,11 +1,12 @@
 import { createWorkersResponseStoreSelfContainedConfig } from '@vinext/cloudflare/cache/config';
-import { bindings, defineConfig, exports } from 'cf/config';
+import { bindings, defineConfig, exports, triggers } from 'cf/config';
 
 const ACCOUNT_ID = '9671c836ad132f87d892b12ccd1809e0';
 
 type Environment = {
   appEnv: string;
   apiWorker: string;
+  visibilityChangesQueue: string;
   maintenanceNamespaceId: string;
   analyticsDataset: string;
   imageUploadBurstNamespace: string;
@@ -15,6 +16,7 @@ type Environment = {
 const PRODUCTION: Environment = {
   appEnv: 'production',
   apiWorker: 'prod-qoodish-api',
+  visibilityChangesQueue: 'prod-qoodish-visibility-changes',
   maintenanceNamespaceId: '6c78b3e0223e45889bce5d43c6a96844',
   analyticsDataset: 'prod_qoodish_web_events',
   imageUploadBurstNamespace: '1001',
@@ -24,6 +26,7 @@ const PRODUCTION: Environment = {
 const DEVELOPMENT: Environment = {
   appEnv: 'development',
   apiWorker: 'dev-qoodish-api',
+  visibilityChangesQueue: 'dev-qoodish-visibility-changes',
   maintenanceNamespaceId: '8a56a701dfff4c26842908926149f651',
   analyticsDataset: 'dev_qoodish_web_events',
   imageUploadBurstNamespace: '2001',
@@ -45,7 +48,7 @@ async function defineWebWorker(name: string, environment: Environment) {
   return {
     ...responseStore,
     name,
-    entrypoint: 'vinext/server/fetch-handler',
+    entrypoint: 'src/worker.ts',
     compatibilityDate: '2026-11-10',
     compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
     observability: {
@@ -104,6 +107,7 @@ async function selectWorker(mode: string | undefined, isPreview: boolean) {
   if (mode === 'production') {
     return {
       ...(await defineWebWorker('prod-qoodish-web', PRODUCTION)),
+      triggers: [triggers.queue({ name: PRODUCTION.visibilityChangesQueue })],
       workersDev: false,
       previewUrls: false,
       domains: ['qoodish.com']
@@ -112,6 +116,7 @@ async function selectWorker(mode: string | undefined, isPreview: boolean) {
 
   return {
     ...(await defineWebWorker('dev-qoodish-web', DEVELOPMENT)),
+    triggers: [triggers.queue({ name: DEVELOPMENT.visibilityChangesQueue })],
     workersDev: false,
     previewUrls: true,
     domains: ['dev.qoodish.com']
