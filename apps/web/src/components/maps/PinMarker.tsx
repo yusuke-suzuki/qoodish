@@ -1,4 +1,4 @@
-import { Check, Flag, HistoryEdu } from '@mui/icons-material';
+import { Check, Flag, Place } from '@mui/icons-material';
 import { Avatar, AvatarGroup, Badge, Tooltip, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
@@ -125,7 +125,7 @@ function PinMarker({
             }
           }}
         >
-          <HistoryEdu color="primary" />
+          <Place color="primary" />
         </Avatar>
       ))}
     </AvatarGroup>

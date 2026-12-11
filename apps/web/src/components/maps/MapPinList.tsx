@@ -1,4 +1,4 @@
-import { HistoryEdu, Place } from '@mui/icons-material';
+import { Place } from '@mui/icons-material';
 import {
   Avatar,
   AvatarGroup,
@@ -51,7 +51,7 @@ function MapPinList({ pins, onPinClick }: Props) {
           >
             <ListItemAvatar>
               <Avatar alt={pin.name} variant="rounded" src={photo?.avatar}>
-                <HistoryEdu />
+                <Place />
               </Avatar>
             </ListItemAvatar>
             <ListItemText

@@ -1,4 +1,4 @@
-import { Check, HistoryEdu } from '@mui/icons-material';
+import { Check, Place } from '@mui/icons-material';
 import {
   Autocomplete,
   Avatar,
@@ -57,7 +57,7 @@ export default function PinAutocomplete({
               variant="rounded"
               src={pinPhotos(pin)[0]?.avatar}
             >
-              <HistoryEdu />
+              <Place />
             </Avatar>
           </ListItemAvatar>
           <ListItemText
