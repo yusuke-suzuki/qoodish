@@ -1,4 +1,4 @@
-import { Check, HistoryEdu, Place } from '@mui/icons-material';
+import { Check, Place } from '@mui/icons-material';
 import {
   Avatar,
   List,
@@ -54,7 +54,7 @@ export default function PinPickerDialog({
                   variant="rounded"
                   src={pinPhotos(pin)[0]?.avatar}
                 >
-                  <HistoryEdu />
+                  <Place />
                 </Avatar>
               </ListItemAvatar>
               <ListItemText
