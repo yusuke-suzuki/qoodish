@@ -322,7 +322,6 @@ export const pins = sqliteTable(
   'pins',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    comment: text('comment').notNull(),
     createdAt: text('created_at').notNull(),
     currentRevisionId: integer('current_revision_id').references(
       (): AnySQLiteColumn => pinRevisions.id,
@@ -353,7 +352,6 @@ export const pinRevisions = sqliteTable(
   'pin_revisions',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    comment: text('comment').notNull(),
     createdAt: text('created_at').notNull(),
     latitude: real('latitude').notNull(),
     longitude: real('longitude').notNull(),
@@ -369,29 +367,6 @@ export const pinRevisions = sqliteTable(
     index('index_pin_revisions_on_pin_id_and_id').on(t.pinId, t.id),
     index('index_pin_revisions_on_pin_id').on(t.pinId),
     index('index_pin_revisions_on_user_id').on(t.userId)
-  ]
-);
-
-export const pinRevisionImages = sqliteTable(
-  'pin_revision_images',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    createdAt: text('created_at').notNull(),
-    imageId: integer('image_id')
-      .notNull()
-      .references(() => images.id),
-    pinRevisionId: integer('pin_revision_id')
-      .notNull()
-      .references(() => pinRevisions.id),
-    updatedAt: text('updated_at').notNull()
-  },
-  (t) => [
-    uniqueIndex('index_pin_revision_images_on_pin_revision_id_and_image_id').on(
-      t.pinRevisionId,
-      t.imageId
-    ),
-    index('index_pin_revision_images_on_image_id').on(t.imageId),
-    index('index_pin_revision_images_on_pin_revision_id').on(t.pinRevisionId)
   ]
 );
 

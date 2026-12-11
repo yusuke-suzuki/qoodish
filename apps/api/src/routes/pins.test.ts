@@ -790,8 +790,6 @@ describe('PATCH /pins/:id', () => {
     expect(revisions.at(-1)).toMatchObject({
       userId: ids.carol,
       name: 'Tsukemen Place',
-      comment: '',
-      imageIds: [],
       propertyOptionIds: []
     });
     expect((await notesOf(pinId))[0]?.revisions).toHaveLength(1);

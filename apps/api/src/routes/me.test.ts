@@ -26,7 +26,6 @@ import {
   notifications,
   pinProperties,
   pinPropertyOptions,
-  pinRevisionImages,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
@@ -146,7 +145,6 @@ describe('GET /me/notes', () => {
         mapId: ids.removedMap,
         userId: ids.bob,
         name: 'On a removed map',
-        comment: '',
         latitude: 35,
         longitude: 139,
         status: 'published',
@@ -1743,7 +1741,6 @@ describe('DELETE /me/account', () => {
         mapId: ids.ramen,
         userId: ids.bob,
         name: 'Bob Stall',
-        comment: 'By Bob',
         latitude: 35.7,
         longitude: 139.7,
         ...stamp
@@ -1794,7 +1791,6 @@ describe('DELETE /me/account', () => {
         pinId: bobPin.id,
         userId: ids.bob,
         name: 'Bob Stall',
-        comment: 'By Bob',
         latitude: 35.7,
         longitude: 139.7,
         ...stamp
@@ -1808,7 +1804,6 @@ describe('DELETE /me/account', () => {
         mapId: ids.cafe,
         userId: ids.bob,
         name: 'Left to Alice',
-        comment: '',
         latitude: 35,
         longitude: 135.5,
         ...stamp
@@ -1841,7 +1836,6 @@ describe('DELETE /me/account', () => {
         mapId: ids.cafe,
         userId: ids.alice,
         name: 'Handed over',
-        comment: 'By Alice',
         latitude: 35,
         longitude: 135.6,
         ...stamp
@@ -1887,7 +1881,6 @@ describe('DELETE /me/account', () => {
         pinId: ids.latte,
         userId: ids.alice,
         name: 'Matcha Latte',
-        comment: 'Edited by Alice',
         latitude: 35.7,
         longitude: 139.7,
         ...stamp
@@ -1908,13 +1901,6 @@ describe('DELETE /me/account', () => {
     fixture.aliceRevisionOfLatte = aliceRevisionOfLatte.id;
     fixture.cafeOption = cafeOption.id;
 
-    await db()
-      .insert(pinRevisionImages)
-      .values({
-        pinRevisionId: aliceRevisionOfLatte.id,
-        imageId: bobImage.id,
-        ...stamp
-      });
     await db()
       .insert(pinRevisionPropertyOptions)
       .values({
@@ -2207,7 +2193,6 @@ describe('DELETE /me/account', () => {
       [bobChapter],
       [aliceEditOfCafe],
       [aliceEditOfLatte],
-      imagesOfAliceEdit,
       optionsOfAliceEdit,
       [aliceReport],
       [authoredDecision],
@@ -2239,13 +2224,7 @@ describe('DELETE /me/account', () => {
       db()
         .select({ userId: pinRevisions.userId })
         .from(pinRevisions)
-        .where(eq(pinRevisions.comment, 'Edited by Alice')),
-      db()
-        .select({ imageId: pinRevisionImages.imageId })
-        .from(pinRevisionImages)
-        .where(
-          eq(pinRevisionImages.pinRevisionId, fixture.aliceRevisionOfLatte)
-        ),
+        .where(eq(pinRevisions.id, fixture.aliceRevisionOfLatte)),
       db()
         .select({
           pinPropertyOptionId: pinRevisionPropertyOptions.pinPropertyOptionId
@@ -2278,7 +2257,6 @@ describe('DELETE /me/account', () => {
     expect(bobChapter).toEqual({ mapId: null });
     expect(aliceEditOfCafe).toEqual({ userId: null });
     expect(aliceEditOfLatte).toEqual({ userId: null });
-    expect(imagesOfAliceEdit).toEqual([{ imageId: fixture.bobImage }]);
     expect(optionsOfAliceEdit).toEqual([
       { pinPropertyOptionId: fixture.cafeOption }
     ]);

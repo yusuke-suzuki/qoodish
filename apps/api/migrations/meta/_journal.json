@@ -162,6 +162,13 @@
       "when": 1796862067845,
       "tag": "0022_drop_one_note_per_author",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796951365945,
+      "tag": "0023_default_pin_comments",
+      "breakpoints": true
     }
   ]
 }
