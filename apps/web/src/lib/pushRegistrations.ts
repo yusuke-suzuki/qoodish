@@ -1,6 +1,10 @@
 import pushRegistrationPath from '../utils/pushRegistrationPath.ts';
 import { type ApiResult, apiFetch } from './api.ts';
-import type { DeviceRequestResult } from './devices.ts';
+
+export type PushRegistrationResult = {
+  success: boolean;
+  error?: string;
+};
 
 type PushRegistrationFetch = (
   path: string,
@@ -11,7 +15,7 @@ export async function requestPushRegistration(
   fid: string,
   method: 'PUT' | 'DELETE',
   fetchApi: PushRegistrationFetch = apiFetch
-): Promise<DeviceRequestResult> {
+): Promise<PushRegistrationResult> {
   const path = pushRegistrationPath(fid);
 
   if (!path) {

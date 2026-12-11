@@ -1,12 +1,10 @@
 import { useContext, useEffect, useEffectEvent, useState } from 'react';
-import { unregisterDevice } from '../actions/devices.ts';
 import {
   registerPushRegistration,
   unregisterPushRegistration
 } from '../actions/pushRegistrations.ts';
 import AuthContext from '../context/AuthContext.ts';
 import {
-  legacyFcmToken,
   onFcmRegistered,
   registerFcm,
   unregisterFcm
@@ -156,18 +154,6 @@ export function usePushManager(registration: ServiceWorkerRegistration | null) {
     });
 
     const registerWithFcm = async () => {
-      // Both the legacy token and the FID reach this browser, so the token
-      // has to leave the server before the FID joins it.
-      const legacyToken = await legacyFcmToken();
-
-      if (legacyToken) {
-        const { success, error } = await unregisterDevice(legacyToken);
-
-        if (!success) {
-          throw new Error(`Failed to remove registration token: ${error}`);
-        }
-      }
-
       const registeredFid = await registerFcm(registration);
 
       if (!cancelled) {
