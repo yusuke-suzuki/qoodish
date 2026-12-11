@@ -5,6 +5,8 @@ import { currentTimestamp, database } from '../../db/client.ts';
 import {
   comments,
   moderationDecisions,
+  pinRevisions,
+  pins,
   reports,
   users
 } from '../../db/schema.ts';
@@ -456,6 +458,64 @@ describe('GET /admin/reports/:id', () => {
       await db()
         .delete(reports)
         .where(inArray(reports.id, [105, 106]));
+    }
+  });
+
+  it('names the editor of its current revision as the author of a pin', async () => {
+    const place = { latitude: 35.6, longitude: 139.6, status: 'published' };
+    const [pin] = await db()
+      .insert(pins)
+      .values({
+        ...place,
+        mapId: ids.ramen,
+        userId: ids.alice,
+        name: 'Renamed Ramen',
+        createdAt: at(30),
+        updatedAt: at(31)
+      })
+      .returning();
+    const [revision] = await db()
+      .insert(pinRevisions)
+      .values({
+        ...place,
+        pinId: pin.id,
+        userId: ids.carol,
+        name: 'Renamed Ramen',
+        createdAt: at(31),
+        updatedAt: at(31)
+      })
+      .returning();
+
+    await db()
+      .update(pins)
+      .set({ currentRevisionId: revision.id })
+      .where(eq(pins.id, pin.id));
+    await file([report(105, 'Pin', pin.id, ids.bob, at(32))]);
+
+    try {
+      const { body } = await sendAsStaff(
+        'GET',
+        '/admin/reports/105',
+        STAFF.reader.email
+      );
+
+      expect(body.target_author_id).toBe(ids.carol);
+
+      const decided = await decide(105, {
+        outcome: 'removed',
+        reason: 'Spam.'
+      });
+
+      expect(await recorded(decided.body.id)).toMatchObject({
+        authorId: ids.carol,
+        contentSnapshot: 'Renamed Ramen',
+        reviewedRevisionId: revision.id
+      });
+    } finally {
+      await db()
+        .delete(moderationDecisions)
+        .where(eq(moderationDecisions.moderatableId, pin.id));
+      await db().delete(reports).where(eq(reports.id, 105));
     }
   });
 

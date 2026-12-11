@@ -111,6 +111,12 @@ export async function referenceablePinOf(
   return first(await referenceablePinQuery(db, viewer, pinId));
 }
 
+export function answerablePinEditor(): SQL.Aliased<number> {
+  return sql<number>`coalesce(${pinRevisions.userId}, ${pins.userId})`.as(
+    'answerable_editor_id'
+  );
+}
+
 export function editablePin(viewer: Viewer): SQL | undefined {
   return and(referenceablePin(viewer), postablePinBy(viewer.id));
 }
