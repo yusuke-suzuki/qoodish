@@ -2,8 +2,8 @@
 
 import type { GuestNoteWithPin } from '../../../types/index.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
-import PlaceTile from '../common/PlaceTile.tsx';
 import TileGrid from '../common/TileGrid.tsx';
+import NoteTile from './NoteTile.tsx';
 
 type Props = {
   notes: GuestNoteWithPin[];
@@ -19,7 +19,7 @@ export default function NoteGridList({ notes, loading }: Props) {
       itemKey={(note) => note.id}
       loading={loading}
       renderItem={(note) => (
-        <PlaceTile
+        <NoteTile
           href={localePath(`/notes/${note.id}`)}
           images={note.images}
           name={note.pin.name}
