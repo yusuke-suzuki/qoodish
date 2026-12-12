@@ -312,6 +312,7 @@ describe('deliverWebPush', () => {
       notification_id: String(notificationIds.likedComment),
       key: 'liked',
       notifier_id: String(ids.alice),
+      recipient_uid: 'bob',
       notifier_name: 'Alice',
       notifiable_id: String(ids.pinComment),
       notifiable_type: 'comment'
@@ -330,6 +331,7 @@ describe('deliverWebPush', () => {
             notification_id: String(notificationIds.comment),
             key: 'comment',
             notifier_id: String(ids.bob),
+            recipient_uid: 'alice',
             notifier_name: 'Bob',
             notifiable_id: String(ids.noodleStory),
             notifiable_type: 'chapter'
@@ -343,6 +345,7 @@ describe('deliverWebPush', () => {
             notification_id: String(notificationIds.invited),
             key: 'coauthor_invited',
             notifier_id: String(dave),
+            recipient_uid: 'alice',
             notifier_name: 'Dave',
             notifiable_id: String(ids.ramen),
             notifiable_type: 'map'
