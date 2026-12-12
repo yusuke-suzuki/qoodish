@@ -1,6 +1,6 @@
 'use client';
 
-import { PhotoLibrary, Place } from '@mui/icons-material';
+import { PhotoLibrary, Reviews } from '@mui/icons-material';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import type { ImageVariants } from '../../../types/index.ts';
 import {
@@ -48,7 +48,7 @@ export default function NoteTile({ href, images, name, mapName }: Props) {
           />
         ) : (
           <MediaPlaceholder
-            icon={Place}
+            icon={Reviews}
             sx={{ aspectRatio: '1 / 1', borderRadius: 1 }}
           />
         )}
