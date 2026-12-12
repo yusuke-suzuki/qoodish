@@ -148,7 +148,7 @@ export default function JourneyDetailView({
 
   const trail = decodePath(journey.encoded_path);
 
-  const sortedCheckins = checkins.toSorted((a, b) =>
+  const sortedCheckins = [...checkins].sort((a, b) =>
     a.checked_in_at.localeCompare(b.checked_in_at)
   );
 

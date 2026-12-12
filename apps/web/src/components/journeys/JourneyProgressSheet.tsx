@@ -239,7 +239,7 @@ function JourneyProgressSheet({
 
   const checkinsByPin = new Map<number | null, JourneyCheckin>();
 
-  for (const checkin of (journey?.checkins ?? []).toSorted((a, b) =>
+  for (const checkin of [...(journey?.checkins ?? [])].sort((a, b) =>
     a.checked_in_at.localeCompare(b.checked_in_at)
   )) {
     if (checkin.pin_id !== null && !checkinsByPin.has(checkin.pin_id)) {

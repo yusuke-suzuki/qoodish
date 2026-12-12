@@ -260,7 +260,7 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
   };
 
   const handleRemoveDraft = (index: number) => {
-    setDrafts((current) => current.toSpliced(index, 1));
+    setDrafts((current) => current.filter((_, i) => i !== index));
   };
 
   const handleSelectPin = (index: number, pin: Pin) => {

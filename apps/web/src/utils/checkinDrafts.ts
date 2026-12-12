@@ -52,7 +52,7 @@ function mergedWithPrevious<T extends KeyedPhoto>(
     pinId: previous.pinId
   };
 
-  return drafts.toSpliced(index - 1, 2, merged);
+  return [...drafts.slice(0, index - 1), merged, ...drafts.slice(index + 1)];
 }
 
 function sameVisit<T extends KeyedPhoto>(
@@ -94,7 +94,7 @@ export function groupPhotos<T extends DatedPhoto>(
 ): T[][] {
   const groups: T[][] = [];
 
-  for (const photo of photos.toSorted((a, b) => a.capturedAt - b.capturedAt)) {
+  for (const photo of [...photos].sort((a, b) => a.capturedAt - b.capturedAt)) {
     const current = groups.at(-1);
     const previous = current?.at(-1);
 

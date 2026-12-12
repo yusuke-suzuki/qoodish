@@ -9,7 +9,7 @@ import type {
 export function visitedSpots(checkins: JourneyCheckin[]): Spot[] {
   const spots = new Map<number | string, Spot>();
 
-  for (const checkin of checkins.toSorted((a, b) =>
+  for (const checkin of [...checkins].sort((a, b) =>
     a.checked_in_at.localeCompare(b.checked_in_at)
   )) {
     const key = checkin.pin_id ?? `checkin:${checkin.id}`;

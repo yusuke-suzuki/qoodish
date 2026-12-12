@@ -124,8 +124,8 @@ type ChapterSection = {
 };
 
 export function chapterSections(journey: Journey): ChapterSection[] {
-  return journey.checkins
-    .toSorted((a, b) => a.checked_in_at.localeCompare(b.checked_in_at))
+  return [...journey.checkins]
+    .sort((a, b) => a.checked_in_at.localeCompare(b.checked_in_at))
     .map((checkin) => ({
       name: checkin.spot.name,
       images: checkin.images,
