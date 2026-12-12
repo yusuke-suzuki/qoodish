@@ -17,6 +17,7 @@ import {
 } from 'react';
 import AuthContext, { type SignOutCleanup } from '../../context/AuthContext.ts';
 import useEmailLinkHandler from '../../hooks/useEmailLinkHandler.ts';
+import { saveViewerUid } from '../../utils/pushViewer.ts';
 
 type Props = {
   children: ReactNode;
@@ -32,6 +33,16 @@ if (!getApps().length) {
     projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
+  });
+}
+
+function rememberPushViewer(uid: string | null) {
+  if (!('caches' in window)) {
+    return;
+  }
+
+  saveViewerUid(uid).catch((error) => {
+    console.error('Failed to save the push viewer:', error);
   });
 }
 
@@ -107,6 +118,8 @@ function AuthProvider({
 
   const handleIdTokenChanged = useCallback(
     async (user: User | null) => {
+      rememberPushViewer(user && !user.isAnonymous ? user.uid : null);
+
       try {
         if (user) {
           if (user.isAnonymous) {

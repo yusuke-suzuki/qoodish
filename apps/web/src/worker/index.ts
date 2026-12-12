@@ -5,6 +5,7 @@ import jaMessages from '../dictionaries/ja.json';
 import { LOCALES } from '../utils/locales.ts';
 import { notificationMessageKey } from '../utils/notificationMessage.ts';
 import { offlinePath, offlinePathFor } from '../utils/offline.ts';
+import { isForViewer, loadViewer } from '../utils/pushViewer.ts';
 
 declare const self: ServiceWorkerGlobalScope & {
   __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
@@ -41,6 +42,7 @@ interface NotificationData {
   notifiable_type: string;
   notifier_name: string;
   notifier_id: string;
+  recipient_uid?: string;
   notifiable_id: string;
   notification_id: string;
   icon: string;
@@ -96,6 +98,22 @@ const notificationOptions = (data: NotificationData): NotificationOptions => {
   };
 };
 
+const showNotificationForViewer = async (data: NotificationData) => {
+  const viewer = await loadViewer().catch((error) => {
+    console.error('[ServiceWorker] Failed to load the viewer:', error);
+    return undefined;
+  });
+
+  if (!isForViewer(data.recipient_uid, viewer)) {
+    return;
+  }
+
+  await self.registration.showNotification(
+    notificationTitle(data),
+    notificationOptions(data)
+  );
+};
+
 self.addEventListener('push', (e: PushEvent) => {
   console.log('[ServiceWorker] Push message received:', e);
 
@@ -106,13 +124,10 @@ self.addEventListener('push', (e: PushEvent) => {
 
   const payload = eventToPayload(e);
 
-  if (payload?.data) {
-    e.waitUntil(
-      self.registration.showNotification(
-        notificationTitle(payload.data),
-        notificationOptions(payload.data)
-      )
-    );
+  const data = payload?.data;
+
+  if (data) {
+    e.waitUntil(showNotificationForViewer(data));
   }
 });
 
