@@ -7,8 +7,8 @@ import {
   responsiveImage,
   TILE_GRID_SIZES
 } from '../../utils/responsiveImage.ts';
-import Link from './Link.tsx';
-import MediaPlaceholder from './MediaPlaceholder.tsx';
+import Link from '../common/Link.tsx';
+import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
 
 type Props = {
   href: string;
@@ -17,7 +17,7 @@ type Props = {
   mapName: string;
 };
 
-export default function PlaceTile({ href, images, name, mapName }: Props) {
+export default function NoteTile({ href, images, name, mapName }: Props) {
   const [image] = images;
 
   return (
