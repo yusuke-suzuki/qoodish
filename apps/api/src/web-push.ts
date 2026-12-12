@@ -1,5 +1,6 @@
 import type { WebPushPreferences } from '@qoodish/api-contract';
 import { and, eq, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import {
   effectiveWebPush,
@@ -89,6 +90,7 @@ type PushedNotification = {
   notifiableId: number;
   notifierId: number;
   recipientId: number;
+  recipientUid: string;
   notifierName: string | null;
   notifierImageUrl: string | null;
   commentableType: string | null;
@@ -135,6 +137,7 @@ function pushData(
     notification_id: String(row.id),
     key: row.key,
     notifier_id: String(row.notifierId),
+    recipient_uid: row.recipientUid,
     notifier_name: row.notifierName ?? '',
     notifiable_id: String(subject.id),
     notifiable_type: subject.type.toLowerCase()
@@ -145,6 +148,7 @@ async function pushedNotifications(
   db: Database,
   notificationIds: readonly number[]
 ): Promise<PushedNotification[]> {
+  const recipients = alias(users, 'recipients');
   const rows = await db
     .select({
       id: notifications.id,
@@ -153,6 +157,7 @@ async function pushedNotifications(
       notifiableId: notifications.notifiableId,
       notifierId: sql<number>`${users.id}`.as('notifier_user_id'),
       recipientId: notifications.recipientId,
+      recipientUid: recipients.uid,
       notifierName: users.name,
       notifierImageUrl: images.url,
       commentableType: comments.commentableType,
@@ -161,6 +166,7 @@ async function pushedNotifications(
     })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.notifierId))
+    .innerJoin(recipients, eq(recipients.id, notifications.recipientId))
     .leftJoin(images, eq(images.id, users.imageId))
     .leftJoin(
       comments,
