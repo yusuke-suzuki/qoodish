@@ -59,9 +59,6 @@ export const ja: Messages = {
     'あなたか地図の著者がブロックしている、またはブロックされているアカウントは共著者に招待できません。',
   duplicate_pending_invitation: 'このユーザーへの招待は既に保留中です。',
 
-  registration_token_is_required: '登録トークンを入力してください。',
-  registration_token_is_duplicated: '既に登録されているトークンです。',
-
   duplicate_unfinished_journey: 'この地図には未完了の旅が既にあります。',
   journey_already_started: 'この旅は既に開始されています。',
   journey_not_started: 'この旅はまだ開始されていません。',

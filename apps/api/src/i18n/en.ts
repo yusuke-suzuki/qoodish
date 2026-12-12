@@ -60,9 +60,6 @@ export const en = {
   duplicate_pending_invitation:
     'A pending invitation already exists for this user.',
 
-  registration_token_is_required: 'Registration token is required.',
-  registration_token_is_duplicated: 'Registration token is duplicated.',
-
   duplicate_unfinished_journey:
     'An unfinished journey already exists on this map.',
   journey_already_started: 'The journey has already started.',
