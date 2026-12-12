@@ -230,7 +230,7 @@ describe('noteStructuredData', () => {
 
     assert.ok(data);
     assert.equal(data['@type'], 'Article');
-    assert.equal(data.headline, 'Kinkaku-ji');
+    assert.equal(data.headline, "Kinkaku-ji - Kei's note");
     assert.equal(data.description, 'Gold on a still pond.');
     assert.equal(data.url, 'https://qoodish.com/en/notes/30');
     assert.equal(data.datePublished, '2026-03-03T00:00:00Z');

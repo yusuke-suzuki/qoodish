@@ -15,6 +15,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
+import { noteTitle } from '../../utils/noteTitle.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';
 import ExpandableText from '../common/ExpandableText.tsx';
@@ -128,7 +129,10 @@ export default function PinNoteItem({ note, onChanged }: Props) {
         >
           <Comment />
         </IconButton>
-        <ShareButton title={pin.name} path={notePath} />
+        <ShareButton
+          title={noteTitle(dictionary, pin.name, note.author.name)}
+          path={notePath}
+        />
       </CardActions>
 
       <NoteDialogs

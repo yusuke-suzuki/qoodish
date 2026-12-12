@@ -6,8 +6,10 @@ import type {
   UserSummary
 } from '../../types/index.ts';
 import { SUPPORT_EMAIL } from './brand.ts';
+import { getDictionary } from './getDictionary.ts';
 import { localePath } from './locales.ts';
 import { SITE_ORIGIN } from './metadata.ts';
+import { noteTitle } from './noteTitle.ts';
 import { pinDescription } from './pinDescription.ts';
 import { pinPhotos } from './pinPhotos.ts';
 
@@ -157,7 +159,7 @@ export function noteStructuredData(
     '@id': `${url}#article`,
     mainEntityOfPage: url,
     url,
-    headline: pin.name,
+    headline: noteTitle(getDictionary(lang), pin.name, note.author.name),
     description: note.body,
     image: note.images.map((image) => image.ogp),
     datePublished: note.created_at,
