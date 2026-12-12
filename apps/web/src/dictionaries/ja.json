@@ -241,7 +241,6 @@
   "open in google maps": "Google マップで開く",
   "opening hours": "営業時間",
   "unable to get permission": "プッシュ通知の許可が確認できませんでした。",
-  "unable to get registration token": "プッシュ通知が有効化できませんでした。",
   "push successfully enabled": "プッシュ通知が有効化されました。",
   "push successfully disabled": "プッシュ通知が無効化されました。",
   "push unavailable": "※ このブラウザではプッシュ通知がサポートされていません。",

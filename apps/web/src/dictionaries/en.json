@@ -250,7 +250,6 @@
   "open in google maps": "Open in Google Maps",
   "opening hours": "Opening hours",
   "unable to get permission": "Unable to get permission to notify.",
-  "unable to get registration token": "Unable to get registration token.",
   "push successfully enabled": "Push notification was successfully enabled.",
   "push successfully disabled": "Push notification was successfully disabled.",
   "push unavailable": "This browser does not support push notifications.",
