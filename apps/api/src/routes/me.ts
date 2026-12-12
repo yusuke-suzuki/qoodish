@@ -20,9 +20,7 @@ import { z } from 'zod';
 import {
   preferencesInput,
   profile,
-  registerDevice,
   registerPushRegistration,
-  unregisterDevice,
   unregisterPushRegistration,
   updateWebPush
 } from '../accounts.ts';
@@ -101,14 +99,7 @@ const app = new Hono<ViewerEnv>();
 
 app.use(authenticateUser);
 
-const REGISTRATION_TOKEN_LIMIT = 4096;
-
 const idParams = pathParams(z.object({ id }));
-
-const deviceParams = pathParams(
-  z.object({ token: z.string().min(1).max(REGISTRATION_TOKEN_LIMIT) }),
-  'BadRequest'
-);
 
 const pushRegistrationParams = pathParams(
   z.object({ fid: z.string().regex(/^[\w-]{22}$/) }),
@@ -168,26 +159,6 @@ app.on(
       )
     })
 );
-
-app.on(['PUT', 'PATCH'], '/devices/:token', deviceParams, async (c) => {
-  await registerDevice(
-    c.get('db'),
-    c.get('viewer').id,
-    c.req.valid('param').token
-  );
-
-  return c.body(null, 204);
-});
-
-app.delete('/devices/:token', deviceParams, async (c) => {
-  await unregisterDevice(
-    c.get('db'),
-    c.get('viewer').id,
-    c.req.valid('param').token
-  );
-
-  return c.body(null, 204);
-});
 
 app.put('/push-registrations/:fid', pushRegistrationParams, async (c) => {
   await registerPushRegistration(

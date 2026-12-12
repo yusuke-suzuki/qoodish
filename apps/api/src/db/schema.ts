@@ -88,25 +88,6 @@ export const userPreferences = sqliteTable(
   ]
 );
 
-export const devices = sqliteTable(
-  'devices',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    createdAt: text('created_at').notNull(),
-    registrationToken: text('registration_token').notNull(),
-    updatedAt: text('updated_at').notNull(),
-    userId: integer('user_id').notNull()
-  },
-  (t) => [
-    uniqueIndex('index_devices_on_user_id_and_registration_token').on(
-      t.userId,
-      t.registrationToken
-    ),
-    index('index_devices_on_registration_token').on(t.registrationToken),
-    index('index_devices_on_user_id').on(t.userId)
-  ]
-);
-
 export const pushRegistrations = sqliteTable(
   'push_registrations',
   {

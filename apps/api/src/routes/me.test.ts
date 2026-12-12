@@ -10,7 +10,6 @@ import {
   coauthorshipInvitations,
   coauthorships,
   comments,
-  devices,
   images,
   journalBookmarks,
   journalRevisions,
@@ -772,41 +771,6 @@ describe('PUT /me/preferences', () => {
         )
       ).status
     ).toBe(200);
-  });
-});
-
-describe('/me/devices/:token', () => {
-  it('registers a token once and forgets it', async () => {
-    const tokens = async () =>
-      (
-        await db()
-          .select({ token: devices.registrationToken })
-          .from(devices)
-          .where(eq(devices.userId, ids.bob))
-      ).map(({ token }) => token);
-
-    expect(
-      (await send('PUT', '/me/devices/a%2Fb', { sub: 'bob' })).status
-    ).toBe(204);
-    expect(
-      (await send('PUT', '/me/devices/a%2Fb', { sub: 'bob' })).status
-    ).toBe(204);
-    expect(await tokens()).toEqual(['a/b']);
-
-    expect(
-      (await send('DELETE', '/me/devices/a%2Fb', { sub: 'bob' })).status
-    ).toBe(204);
-    expect(
-      (await send('DELETE', '/me/devices/a%2Fb', { sub: 'bob' })).status
-    ).toBe(204);
-    expect(await tokens()).toEqual([]);
-  });
-
-  it('answers 400 for a token that is too long', async () => {
-    expect(
-      (await send('PUT', `/me/devices/${'a'.repeat(4097)}`, { sub: 'bob' }))
-        .status
-    ).toBe(400);
   });
 });
 
@@ -2006,13 +1970,6 @@ describe('DELETE /me/account', () => {
         ...stamp
       });
     await db()
-      .insert(devices)
-      .values({
-        userId: ids.alice,
-        registrationToken: 'alice-account-device',
-        ...stamp
-      });
-    await db()
       .insert(pushRegistrations)
       .values({ userId: ids.alice, fid: 'cAliceAccount000000000', ...stamp });
     await db()
@@ -2175,7 +2132,6 @@ describe('DELETE /me/account', () => {
       db().select().from(journeys).where(eq(journeys.userId, ids.alice)),
       db().select().from(journals).where(eq(journals.userId, ids.alice)),
       db().select().from(images).where(eq(images.userId, ids.alice)),
-      db().select().from(devices).where(eq(devices.userId, ids.alice)),
       db()
         .select()
         .from(pushRegistrations)

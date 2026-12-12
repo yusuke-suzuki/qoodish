@@ -13,7 +13,6 @@ import { database } from './db/client.ts';
 import {
   blocks,
   comments,
-  devices,
   mutes,
   notifications,
   pushRegistrations,
@@ -28,17 +27,16 @@ const FCM_URL = `https://fcm.googleapis.com/v1/projects/${env.GOOGLE_PROJECT_ID}
 const ACCESS_TOKEN = 'fcm-access-token';
 const dave = 4;
 const erin = 5;
-const frank = 6;
-const frankFid = 'cFrankLaptop0000000000';
-const frankGoneFid = 'cFrankGone000000000000';
-const frankInvalidFid = 'cFrankInvalid000000000';
 const stamp = { createdAt: at(28), updatedAt: at(28) };
 
 const db = () => database(env.DB);
 
-const device = (userId: number, registrationToken: string) => ({
+const fidOf = (name: string) => name.padEnd(22, '0');
+const nameOf = (fid: string) => fid.replace(/0+$/, '');
+
+const registration = (userId: number, name: string) => ({
   userId,
-  registrationToken,
+  fid: fidOf(name),
   ...stamp
 });
 
@@ -88,31 +86,20 @@ beforeAll(async () => {
     .insert(users)
     .values([
       { id: dave, uid: 'dave', name: 'Dave', ...stamp },
-      { id: erin, uid: 'erin', name: 'Erin', ...stamp },
-      { id: frank, uid: 'frank', name: 'Frank', ...stamp }
-    ]);
-  await db()
-    .insert(devices)
-    .values([
-      device(ids.alice, 'alice-device'),
-      device(ids.bob, 'bob-phone'),
-      device(ids.bob, 'bob-laptop'),
-      device(ids.carol, 'carol-device'),
-      device(dave, 'dave-gone'),
-      device(dave, 'dave-invalid'),
-      device(dave, 'dave-ok'),
-      device(erin, 'erin-unavailable'),
-      device(frank, 'frank-phone')
+      { id: erin, uid: 'erin', name: 'Erin', ...stamp }
     ]);
   await db()
     .insert(pushRegistrations)
-    .values(
-      [frankFid, frankGoneFid, frankInvalidFid].map((fid) => ({
-        userId: frank,
-        fid,
-        ...stamp
-      }))
-    );
+    .values([
+      registration(ids.alice, 'alice-browser'),
+      registration(ids.bob, 'bob-phone'),
+      registration(ids.bob, 'bob-laptop'),
+      registration(ids.carol, 'carol-browser'),
+      registration(dave, 'dave-gone'),
+      registration(dave, 'dave-invalid'),
+      registration(dave, 'dave-ok'),
+      registration(erin, 'erin-unavailable')
+    ]);
   await db()
     .insert(userPreferences)
     .values({ userId: ids.carol, webPush: '{"liked":false}', ...stamp });
@@ -179,13 +166,6 @@ beforeAll(async () => {
     notifierId: ids.alice,
     recipientId: dave
   });
-  await recordNotification('toFrank', {
-    key: 'liked',
-    notifiableType: 'Pin',
-    notifiableId: ids.shoyu,
-    notifierId: ids.alice,
-    recipientId: frank
-  });
   await recordNotification('toErin', {
     key: 'liked',
     notifiableType: 'Pin',
@@ -220,11 +200,9 @@ beforeAll(async () => {
   });
 });
 
-type Sent = { token?: string; fid?: string; data: Record<string, string> };
+type Sent = { fid: string; data: Record<string, string> };
 
-const targetOf = ({ token, fid }: Sent) => token ?? fid ?? '';
-
-const invalidToken = Response.json(
+const invalidFid = Response.json(
   {
     error: {
       code: 400,
@@ -232,7 +210,7 @@ const invalidToken = Response.json(
       details: [
         {
           '@type': 'type.googleapis.com/google.rpc.BadRequest',
-          fieldViolations: [{ field: 'message.token' }]
+          fieldViolations: [{ field: 'message.fid' }]
         }
       ]
     }
@@ -241,7 +219,7 @@ const invalidToken = Response.json(
 );
 
 function mockGoogle(
-  statusOf: (token: string) => number | Response | Error = () => 200
+  statusOf: (name: string) => number | Response | Error = () => 200
 ) {
   const sent: Sent[] = [];
   const tokenRequests: FormData[] = [];
@@ -261,7 +239,7 @@ function mockGoogle(
       );
 
       const { message } = (await request.json()) as { message: Sent };
-      const status = statusOf(targetOf(message));
+      const status = statusOf(nameOf(message.fid));
 
       if (status instanceof Error) {
         throw status;
@@ -280,11 +258,9 @@ async function deliver(
   names: string[],
   {
     privateKey = account.pem,
-    deviceIds,
     registrationIds
   }: {
     privateKey?: string;
-    deviceIds?: number[];
     registrationIds?: number[];
   } = {}
 ) {
@@ -296,7 +272,6 @@ async function deliver(
       attempts: 1,
       body: {
         notificationId: notificationIds[name] ?? 0,
-        deviceIds,
         registrationIds
       }
     }))
@@ -312,32 +287,15 @@ async function deliver(
   return { ...(await getQueueResult(batch, ctx)), redelivered };
 }
 
-async function deviceIdsOf(userId: number, tokens: string[]) {
-  const rows = await db()
-    .select({ id: devices.id, token: devices.registrationToken })
-    .from(devices)
-    .where(eq(devices.userId, userId));
-
-  return rows.filter((row) => tokens.includes(row.token)).map((row) => row.id);
-}
-
-async function registrationIdsOf(fids: string[]) {
+async function registrationIdsOf(userId: number, names: string[]) {
   const rows = await db()
     .select({ id: pushRegistrations.id, fid: pushRegistrations.fid })
     .from(pushRegistrations)
-    .where(eq(pushRegistrations.userId, frank));
+    .where(eq(pushRegistrations.userId, userId));
 
-  return rows.filter((row) => fids.includes(row.fid)).map((row) => row.id);
-}
-
-async function frankFids() {
-  return (
-    await db()
-      .select({ fid: pushRegistrations.fid })
-      .from(pushRegistrations)
-      .where(eq(pushRegistrations.userId, frank))
-      .orderBy(asc(pushRegistrations.id))
-  ).map(({ fid }) => fid);
+  return rows
+    .filter((row) => names.includes(nameOf(row.fid)))
+    .map((row) => row.id);
 }
 
 afterEach(() => {
@@ -345,7 +303,7 @@ afterEach(() => {
 });
 
 describe('deliverWebPush', () => {
-  it('sends the notification data to every device of the recipient', async () => {
+  it('sends the notification data to every push registration of the recipient', async () => {
     const { sent } = mockGoogle();
     const result = await deliver(['likedComment', 'comment', 'invited']);
     const likedComment = {
@@ -362,10 +320,10 @@ describe('deliverWebPush', () => {
     expect(sent).toHaveLength(4);
     expect(sent).toEqual(
       expect.arrayContaining([
-        { token: 'bob-phone', data: likedComment },
-        { token: 'bob-laptop', data: likedComment },
+        { fid: fidOf('bob-phone'), data: likedComment },
+        { fid: fidOf('bob-laptop'), data: likedComment },
         {
-          token: 'alice-device',
+          fid: fidOf('alice-browser'),
           data: {
             icon: '',
             click_action: `${env.WEB_ENDPOINT}/chapters/${ids.noodleStory}`,
@@ -378,7 +336,7 @@ describe('deliverWebPush', () => {
           }
         },
         {
-          token: 'alice-device',
+          fid: fidOf('alice-browser'),
           data: {
             icon: '',
             click_action: `${env.WEB_ENDPOINT}/coauthorship_invitations`,
@@ -408,7 +366,7 @@ describe('deliverWebPush', () => {
     expect(sent).toEqual(
       expect.arrayContaining([
         {
-          token: 'alice-device',
+          fid: fidOf('alice-browser'),
           data: expect.objectContaining({
             click_action: `${env.WEB_ENDPOINT}/pins/${ids.shoyu}`,
             notification_id: String(notificationIds.likedNote),
@@ -417,7 +375,7 @@ describe('deliverWebPush', () => {
           })
         },
         {
-          token: 'bob-phone',
+          fid: fidOf('bob-phone'),
           data: expect.objectContaining({
             click_action: `${env.WEB_ENDPOINT}/pins/${ids.shoyu}`,
             notification_id: String(notificationIds.likedNoteComment),
@@ -443,23 +401,23 @@ describe('deliverWebPush', () => {
     expect(result.retryMessages).toEqual([]);
   });
 
-  it('keeps the device and drops the push when FCM rejects the message itself', async () => {
-    mockGoogle((token) => (token === 'alice-device' ? 400 : 200));
+  it('keeps the registration and drops the push when FCM rejects the message itself', async () => {
+    mockGoogle((name) => (name === 'alice-browser' ? 400 : 200));
     const result = await deliver(['comment']);
 
     expect(result.explicitAcks).toEqual(['comment']);
     expect(result.retryMessages).toEqual([]);
     expect(
       await db()
-        .select({ token: devices.registrationToken })
-        .from(devices)
-        .where(eq(devices.userId, ids.alice))
-    ).toEqual([{ token: 'alice-device' }]);
+        .select({ fid: pushRegistrations.fid })
+        .from(pushRegistrations)
+        .where(eq(pushRegistrations.userId, ids.alice))
+    ).toEqual([{ fid: fidOf('alice-browser') }]);
   });
 
-  it('removes a device registered under another sender', async () => {
-    mockGoogle((token) =>
-      token === 'erin-unavailable'
+  it('removes a registration made under another sender', async () => {
+    mockGoogle((name) =>
+      name === 'erin-unavailable'
         ? Response.json(
             {
               error: {
@@ -481,9 +439,14 @@ describe('deliverWebPush', () => {
 
     expect(result.explicitAcks).toEqual(['toErin']);
     expect(
-      await db().select().from(devices).where(eq(devices.userId, erin))
+      await db()
+        .select()
+        .from(pushRegistrations)
+        .where(eq(pushRegistrations.userId, erin))
     ).toEqual([]);
-    await db().insert(devices).values(device(erin, 'erin-unavailable'));
+    await db()
+      .insert(pushRegistrations)
+      .values(registration(erin, 'erin-unavailable'));
   });
 
   it('retries the whole batch later when no access token can be had', async () => {
@@ -512,25 +475,24 @@ describe('deliverWebPush', () => {
     expect(tokenRequests).toHaveLength(2);
   });
 
-  it('removes the devices FCM reports as unregistered or invalid', async () => {
+  it('removes the registrations FCM reports as unregistered or invalid', async () => {
     const { sent } = mockGoogle(
-      (token) =>
-        ({ 'dave-gone': 404, 'dave-invalid': invalidToken })[token] ?? 200
+      (name) => ({ 'dave-gone': 404, 'dave-invalid': invalidFid })[name] ?? 200
     );
     const result = await deliver(['toDave']);
 
-    expect(sent.map(({ token }) => token).sort()).toEqual([
+    expect(sent.map(({ fid }) => nameOf(fid)).sort()).toEqual([
       'dave-gone',
       'dave-invalid',
       'dave-ok'
     ]);
     expect(
       await db()
-        .select({ token: devices.registrationToken })
-        .from(devices)
-        .where(eq(devices.userId, dave))
-        .orderBy(asc(devices.id))
-    ).toEqual([{ token: 'dave-ok' }]);
+        .select({ fid: pushRegistrations.fid })
+        .from(pushRegistrations)
+        .where(eq(pushRegistrations.userId, dave))
+        .orderBy(asc(pushRegistrations.id))
+    ).toEqual([{ fid: fidOf('dave-ok') }]);
     expect(result.explicitAcks).toEqual(['toDave']);
   });
 
@@ -541,7 +503,7 @@ describe('deliverWebPush', () => {
   ])(
     'retries only the message whose push failed when %s',
     async (_, failure) => {
-      mockGoogle((token) => (token === 'erin-unavailable' ? failure : 200));
+      mockGoogle((name) => (name === 'erin-unavailable' ? failure : 200));
       const result = await deliver(['toErin', 'likedComment']);
 
       expect(result.retryMessages).toEqual([{ msgId: 'toErin' }]);
@@ -549,20 +511,18 @@ describe('deliverWebPush', () => {
       expect(result.redelivered).not.toHaveBeenCalled();
       expect(
         await db()
-          .select({ token: devices.registrationToken })
-          .from(devices)
-          .where(eq(devices.userId, erin))
-      ).toEqual([{ token: 'erin-unavailable' }]);
+          .select({ fid: pushRegistrations.fid })
+          .from(pushRegistrations)
+          .where(eq(pushRegistrations.userId, erin))
+      ).toEqual([{ fid: fidOf('erin-unavailable') }]);
     }
   );
 
-  it('redelivers only to the devices whose push failed', async () => {
-    const { sent } = mockGoogle((token) =>
-      token === 'bob-laptop' ? 503 : 200
-    );
+  it('redelivers only to the registrations whose push failed', async () => {
+    const { sent } = mockGoogle((name) => (name === 'bob-laptop' ? 503 : 200));
     const result = await deliver(['likedComment']);
 
-    expect(sent.map(({ token }) => token).sort()).toEqual([
+    expect(sent.map(({ fid }) => nameOf(fid)).sort()).toEqual([
       'bob-laptop',
       'bob-phone'
     ]);
@@ -572,21 +532,20 @@ describe('deliverWebPush', () => {
       {
         body: {
           notificationId: notificationIds.likedComment,
-          deviceIds: await deviceIdsOf(ids.bob, ['bob-laptop']),
-          registrationIds: []
+          registrationIds: await registrationIdsOf(ids.bob, ['bob-laptop'])
         },
         delaySeconds: 60
       }
     ]);
   });
 
-  it('sends a redelivery only to the devices it names', async () => {
+  it('sends a redelivery only to the registrations it names', async () => {
     const { sent } = mockGoogle();
     const result = await deliver(['likedComment'], {
-      deviceIds: await deviceIdsOf(ids.bob, ['bob-laptop'])
+      registrationIds: await registrationIdsOf(ids.bob, ['bob-laptop'])
     });
 
-    expect(sent.map(({ token }) => token)).toEqual(['bob-laptop']);
+    expect(sent.map(({ fid }) => nameOf(fid))).toEqual(['bob-laptop']);
     expect(result.explicitAcks).toEqual(['likedComment']);
   });
 
@@ -624,103 +583,6 @@ describe('deliverWebPush', () => {
       privateKey: fresh.pem.replaceAll('\n', '\\n')
     });
 
-    expect(sent.map(({ token }) => token)).toEqual(['alice-device']);
-  });
-});
-
-describe('deliverWebPush to push registrations', () => {
-  it('sends to each registration by its FID and to each device by its token', async () => {
-    const { sent } = mockGoogle();
-    const result = await deliver(['toFrank']);
-
-    expect(sent.map(({ token, fid }) => ({ token, fid }))).toEqual(
-      expect.arrayContaining([
-        { token: 'frank-phone', fid: undefined },
-        { token: undefined, fid: frankFid },
-        { token: undefined, fid: frankGoneFid },
-        { token: undefined, fid: frankInvalidFid }
-      ])
-    );
-    expect(sent).toHaveLength(4);
-    expect(result.explicitAcks).toEqual(['toFrank']);
-  });
-
-  it('redelivers to the failed registrations and devices by their own ids', async () => {
-    mockGoogle((target) =>
-      target === frankGoneFid || target === 'frank-phone' ? 503 : 200
-    );
-    const result = await deliver(['toFrank']);
-    const [phone] = await db()
-      .select({ id: devices.id })
-      .from(devices)
-      .where(eq(devices.userId, frank));
-
-    expect(result.redelivered).toHaveBeenCalledWith([
-      {
-        body: {
-          notificationId: notificationIds.toFrank,
-          deviceIds: [phone?.id],
-          registrationIds: await registrationIdsOf([frankGoneFid])
-        },
-        delaySeconds: 60
-      }
-    ]);
-  });
-
-  it('sends a redelivery only to the registrations it names', async () => {
-    const { sent } = mockGoogle();
-
-    await deliver(['toFrank'], {
-      deviceIds: [],
-      registrationIds: await registrationIdsOf([frankFid])
-    });
-
-    expect(sent.map(targetOf)).toEqual([frankFid]);
-  });
-
-  it('sends a redelivery that names only devices to no registration', async () => {
-    const { sent } = mockGoogle();
-    const [phone] = await db()
-      .select({ id: devices.id })
-      .from(devices)
-      .where(eq(devices.userId, frank));
-
-    await deliver(['toFrank'], { deviceIds: [phone?.id ?? 0] });
-
-    expect(sent.map(targetOf)).toEqual(['frank-phone']);
-  });
-
-  it('removes the registrations FCM reports as unregistered or invalid', async () => {
-    mockGoogle(
-      (target) =>
-        ({
-          [frankGoneFid]: 404,
-          [frankInvalidFid]: Response.json(
-            {
-              error: {
-                code: 400,
-                status: 'INVALID_ARGUMENT',
-                details: [
-                  {
-                    '@type': 'type.googleapis.com/google.rpc.BadRequest',
-                    fieldViolations: [{ field: 'message.fid' }]
-                  }
-                ]
-              }
-            },
-            { status: 400 }
-          )
-        })[target] ?? 200
-    );
-    const result = await deliver(['toFrank']);
-
-    expect(await frankFids()).toEqual([frankFid]);
-    expect(
-      await db()
-        .select({ token: devices.registrationToken })
-        .from(devices)
-        .where(eq(devices.userId, frank))
-    ).toEqual([{ token: 'frank-phone' }]);
-    expect(result.explicitAcks).toEqual(['toFrank']);
+    expect(sent.map(({ fid }) => nameOf(fid))).toEqual(['alice-browser']);
   });
 });
