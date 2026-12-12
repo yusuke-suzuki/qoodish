@@ -9,7 +9,6 @@ import { z } from 'zod';
 import { currentTimestamp, type Database, inIds } from './db/client.ts';
 import {
   blocks,
-  devices,
   images,
   mutes,
   pushRegistrations,
@@ -135,36 +134,6 @@ export async function updateWebPush(
   return snapshot;
 }
 
-export async function registerDevice(
-  db: Database,
-  userId: number,
-  registrationToken: string
-): Promise<void> {
-  const now = currentTimestamp();
-
-  await db
-    .insert(devices)
-    .values({ userId, registrationToken, createdAt: now, updatedAt: now })
-    .onConflictDoNothing({
-      target: [devices.userId, devices.registrationToken]
-    });
-}
-
-export async function unregisterDevice(
-  db: Database,
-  userId: number,
-  registrationToken: string
-): Promise<void> {
-  await db
-    .delete(devices)
-    .where(
-      and(
-        eq(devices.userId, userId),
-        eq(devices.registrationToken, registrationToken)
-      )
-    );
-}
-
 export async function registerPushRegistration(
   db: Database,
   userId: number,
@@ -218,28 +187,6 @@ export async function removePushRegistrations(
   await db
     .delete(pushRegistrations)
     .where(inIds(pushRegistrations.id, registrationIds));
-}
-
-export function devicesQuery(db: Database, userIds: readonly number[]) {
-  return db
-    .select({
-      id: devices.id,
-      userId: devices.userId,
-      registrationToken: devices.registrationToken
-    })
-    .from(devices)
-    .where(inIds(devices.userId, userIds));
-}
-
-export async function removeDevices(
-  db: Database,
-  deviceIds: readonly number[]
-): Promise<void> {
-  if (deviceIds.length === 0) {
-    return;
-  }
-
-  await db.delete(devices).where(inIds(devices.id, deviceIds));
 }
 
 async function accountsPage(
@@ -305,10 +252,6 @@ export function mutedAccounts(
     },
     cursor
   );
-}
-
-export function devicesOfUserDeletion(db: Database, userId: number) {
-  return db.delete(devices).where(eq(devices.userId, userId));
 }
 
 export function pushRegistrationsOfUserDeletion(db: Database, userId: number) {

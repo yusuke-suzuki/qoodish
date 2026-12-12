@@ -2,11 +2,9 @@ import type { WebPushPreferences } from '@qoodish/api-contract';
 import { and, eq, notExists, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
-  devicesQuery,
   effectiveWebPush,
   latestPreferencesQuery,
   pushRegistrationsQuery,
-  removeDevices,
   removePushRegistrations
 } from './accounts.ts';
 import {
@@ -36,17 +34,15 @@ import { noBlockBetween } from './visibility.ts';
 
 export type WebPushMessage = {
   notificationId: number;
-  deviceIds?: number[];
   registrationIds?: number[];
 };
 
 type Outcome = 'sent' | 'stale' | 'retry' | 'dropped';
 
 type Recipient = {
-  kind: 'device' | 'registration';
   id: number;
   userId: number;
-  target: { token: string } | { fid: string };
+  fid: string;
 };
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -244,8 +240,7 @@ async function outcomeOf(response: Response): Promise<Outcome> {
 
     if (
       details.includes('SENDER_ID_MISMATCH') ||
-      (response.status === 400 &&
-        (details.includes('message.token') || details.includes('message.fid')))
+      (response.status === 400 && details.includes('message.fid'))
     ) {
       return 'stale';
     }
@@ -262,7 +257,7 @@ async function outcomeOf(response: Response): Promise<Outcome> {
 async function postToFcm(
   env: Env,
   accessToken: string,
-  message: Recipient['target'] & { data: Record<string, string> }
+  message: { fid: string; data: Record<string, string> }
 ): Promise<Outcome> {
   let response: Response;
 
@@ -308,26 +303,10 @@ export async function deliverWebPush(
   }
 
   const recipientIds = uniqueIds(rows.map((row) => row.recipientId));
-  const [recipientDevices, recipientRegistrations, preferences] =
-    await db.batch([
-      devicesQuery(db, recipientIds),
-      pushRegistrationsQuery(db, recipientIds),
-      latestPreferencesQuery(db, recipientIds)
-    ]);
-  const recipients: Recipient[] = [
-    ...recipientDevices.map(({ id, userId, registrationToken }) => ({
-      kind: 'device' as const,
-      id,
-      userId,
-      target: { token: registrationToken }
-    })),
-    ...recipientRegistrations.map(({ id, userId, fid }) => ({
-      kind: 'registration' as const,
-      id,
-      userId,
-      target: { fid }
-    }))
-  ];
+  const [recipients, preferences] = await db.batch([
+    pushRegistrationsQuery(db, recipientIds),
+    latestPreferencesQuery(db, recipientIds)
+  ]);
   const storedWebPush = new Map(
     preferences.map((preference) => [preference.userId, preference.webPush])
   );
@@ -344,21 +323,15 @@ export async function deliverWebPush(
   );
   const deliveries = batch.messages.flatMap((message) => {
     const row = allowedRows.get(message.body.notificationId);
-    const { deviceIds, registrationIds } = message.body;
+    const { registrationIds } = message.body;
     const targeted =
-      deviceIds === undefined && registrationIds === undefined
-        ? null
-        : {
-            device: new Set(deviceIds),
-            registration: new Set(registrationIds)
-          };
+      registrationIds === undefined ? null : new Set(registrationIds);
 
     return row === undefined
       ? []
       : (recipientsOf.get(row.recipientId) ?? [])
           .filter(
-            (recipient) =>
-              targeted === null || targeted[recipient.kind].has(recipient.id)
+            (recipient) => targeted === null || targeted.has(recipient.id)
           )
           .map((recipient) => ({ message, row, recipient }));
   });
@@ -391,7 +364,7 @@ export async function deliverWebPush(
           message,
           recipient,
           outcome: await postToFcm(env, accessToken, {
-            ...recipient.target,
+            fid: recipient.fid,
             data: pushData(row, env.WEB_ENDPOINT)
           })
         }))
@@ -399,24 +372,15 @@ export async function deliverWebPush(
     );
   }
 
-  const staleIds = (kind: Recipient['kind']) =>
-    uniqueIds(
-      outcomes
-        .filter(
-          ({ outcome, recipient }) =>
-            outcome === 'stale' && recipient.kind === kind
-        )
-        .map(({ recipient }) => recipient.id)
+  try {
+    await removePushRegistrations(
+      db,
+      uniqueIds(
+        outcomes
+          .filter(({ outcome }) => outcome === 'stale')
+          .map(({ recipient }) => recipient.id)
+      )
     );
-
-  try {
-    await removeDevices(db, staleIds('device'));
-  } catch (error) {
-    console.error('Failed to remove stale devices', error);
-  }
-
-  try {
-    await removePushRegistrations(db, staleIds('registration'));
   } catch (error) {
     console.error('Failed to remove stale push registrations', error);
   }
@@ -434,16 +398,10 @@ export async function deliverWebPush(
       retried.push(message);
     } else if (failed.length > 0) {
       redelivered.push(message);
-      const idsOf = (kind: Recipient['kind']) =>
-        failed
-          .filter(({ recipient }) => recipient.kind === kind)
-          .map(({ recipient }) => recipient.id);
-
       redeliveries.push({
         body: {
           notificationId: message.body.notificationId,
-          deviceIds: idsOf('device'),
-          registrationIds: idsOf('registration')
+          registrationIds: failed.map(({ recipient }) => recipient.id)
         },
         delaySeconds: REDELIVERY_DELAY_SECONDS
       });

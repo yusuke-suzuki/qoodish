@@ -6,7 +6,6 @@ import {
 import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
-  devicesOfUserDeletion,
   preferencesOfUserDeletion,
   pushRegistrationsOfUserDeletion
 } from './accounts.ts';
@@ -167,7 +166,6 @@ function accountDeletion(
     .where(eq(images.userId, userId));
 
   return [
-    devicesOfUserDeletion(db, userId),
     pushRegistrationsOfUserDeletion(db, userId),
     commentRevisionsDeletion(db, removedComments),
     votesOnDeletion(db, 'Comment', removedComments),
