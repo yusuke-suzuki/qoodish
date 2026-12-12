@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: September 29, 2026
+Last updated: December 12, 2026
 
 The operator of "Qoodish" (the "Service") ("we," "us," or "our") establishes this Privacy Policy (this "Policy") regarding the handling of users' personal information in the Service.
 
@@ -35,7 +35,7 @@ In providing the Service, we collect the following personal information.
   - The category of the report, the description written by the reporter, and any reference URL
   - The contact email address given by a reporter who reports by email without signing in
 - Information relating to the device and notifications
-  - The device registration token used to deliver push notifications (we use Firebase Cloud Messaging).
+  - An identifier issued for each browser as the destination of push notifications (we use Firebase Cloud Messaging).
 - Information relating to use of the Service
   - The status of use of the Service, pages viewed, and information about the device and browser. We may obtain such information through the external transmission and access analysis described in Article 9.
   - Cookies and other identifiers used to maintain the authentication state
