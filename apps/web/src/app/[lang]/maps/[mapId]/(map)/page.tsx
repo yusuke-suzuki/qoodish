@@ -3,6 +3,7 @@ import { getMap } from '../../../../../lib/maps.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
 import { mapTitle } from '../../../../../utils/mapTitle.ts';
+import { metaDescription } from '../../../../../utils/metaDescription.ts';
 import {
   buildAlternates,
   defaultOgImage,
@@ -20,7 +21,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const map = await getMap(mapId, lang);
 
   const title = map ? mapTitle(map) : 'Qoodish';
-  const description = map ? map.description : dict['meta description'];
+  const description = metaDescription(
+    map?.description,
+    dict['meta description']
+  );
   const keywords = `${
     map ? `${map.name}, ` : ''
   }Qoodish, qoodish, 食べ物, グルメ, 食事, マップ, 地図, 友だち, グループ, 旅行, 観光, 観光スポット, maps, travel, food, group, trip`;
