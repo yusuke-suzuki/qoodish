@@ -385,6 +385,7 @@
   "start journey checkin": "Come close to a pin on this map and you are checked in automatically. Walk to the pins you set as milestones.",
   "start journey journal": "You can add images and notes to each check-in. Write out what you discovered however you like.",
   "checked in": "Checked in at {name}!",
+  "checkin failed": "Couldn't check in at {name}.",
   "end journey location": "Location monitoring stops.",
   "end journey journal": "You can add a new page to your journal. Write out what you discovered however you like.",
   "publish": "Publish",

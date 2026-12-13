@@ -149,8 +149,8 @@ export async function addCheckin(
   pinId: number,
   checkedInAt?: string,
   imageIds: number[] = []
-): Promise<ActionResult<JourneyCheckin>> {
-  const { data, error } = await apiFetch<JourneyCheckin>(
+): Promise<ActionResult<JourneyCheckin> & { unconfirmed?: boolean }> {
+  const { data, error, status } = await apiFetch<JourneyCheckin>(
     `/me/journeys/${journeyId}/checkins`,
     {
       method: 'POST',
@@ -163,7 +163,9 @@ export async function addCheckin(
   );
 
   if (error) {
-    return { success: false, error };
+    return status === 0
+      ? { success: false, error, unconfirmed: true }
+      : { success: false, error };
   }
 
   return { success: true, data };

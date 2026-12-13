@@ -76,6 +76,12 @@ export default function MapDetailView({
     });
   };
 
+  const handleCheckinFailed = (pin: Pin) => {
+    enqueueSnackbar(dictionary['checkin failed'].replace('{name}', pin.name), {
+      variant: 'error'
+    });
+  };
+
   const handleLocationError = () => {
     enqueueSnackbar(dictionary['location unavailable'], { variant: 'error' });
   };
@@ -118,6 +124,7 @@ export default function MapDetailView({
     initialJourney: currentJourney,
     canRecord,
     onCheckin: handleCheckin,
+    onCheckinFailed: handleCheckinFailed,
     onPosition: setJourneyPosition,
     onLocationError: handleLocationError,
     onPaused: handlePaused,

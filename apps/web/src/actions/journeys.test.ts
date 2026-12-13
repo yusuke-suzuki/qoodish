@@ -263,6 +263,17 @@ describe('addCheckin', () => {
       error: 'Too far away'
     });
   });
+
+  it('flags a request that never got an answer as unconfirmed', async () => {
+    const { addCheckin } = await actions();
+    failWith('Network error', 0);
+
+    assert.deepEqual(await addCheckin(11, 3), {
+      success: false,
+      error: 'Network error',
+      unconfirmed: true
+    });
+  });
 });
 
 describe('updateCheckin', () => {
