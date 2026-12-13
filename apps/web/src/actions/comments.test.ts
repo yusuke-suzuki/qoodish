@@ -60,6 +60,51 @@ describe('createComment', () => {
   });
 });
 
+describe('updateComment', () => {
+  it('revises a note comment and refreshes its pin', async () => {
+    const { updateComment } = await actions();
+
+    const result = await updateComment(
+      { type: 'note', id: 12, pinId: 3 },
+      40,
+      'Same here, again'
+    );
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/pins/3/notes/12/comments/40',
+        method: 'PATCH',
+        body: { comment: 'Same here, again' }
+      }
+    ]);
+    assert.deepEqual(expiredTags(), ['pin:3']);
+  });
+
+  it('revises a chapter comment through the chapter endpoint', async () => {
+    const { updateComment } = await actions();
+
+    await updateComment({ type: 'chapter', id: 8 }, 41, 'Lovely read!');
+
+    assert.equal(apiRequests()[0].path, '/chapters/8/comments/41');
+    assert.deepEqual(expiredTags(), ['chapter:8']);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { updateComment } = await actions();
+    failWith('Comment is too long', 422);
+
+    const result = await updateComment(
+      { type: 'note', id: 12, pinId: 3 },
+      40,
+      'x'
+    );
+
+    assert.deepEqual(result, { success: false, error: 'Comment is too long' });
+    assert.deepEqual(expiredTags(), []);
+  });
+});
+
 describe('comments on a note', () => {
   it('comments under the note and refreshes its pin', async () => {
     const { createComment, deleteComment } = await actions();

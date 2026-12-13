@@ -17,6 +17,7 @@ import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import AuthorAvatar from './AuthorAvatar.tsx';
+import CommentEditForm from './CommentEditForm.tsx';
 import CommentMenuButton from './CommentMenuButton.tsx';
 import LikeCommentButton from './LikeCommentButton.tsx';
 import Link from './Link.tsx';
@@ -40,6 +41,12 @@ const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
     null
   );
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const handleEdited = (commentId: number) => {
+    setEditingId((current) => (current === commentId ? null : current));
+    onChanged();
+  };
 
   const handleDeleteClick = async (comment: CommentItem) => {
     const result = await deleteComment(subject, comment.id).catch(() => null);
@@ -51,6 +58,7 @@ const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
       return;
     }
 
+    setEditingId((current) => (current === comment.id ? null : current));
     onChanged();
     showUndo(
       dictionary['delete comment success'],
@@ -92,16 +100,31 @@ const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
                     {comment.author.name}
                   </MuiLink>
 
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ flexShrink: 0 }}
+                  >
                     {formatRelativeTime(comment.created_at)}
+                    {comment.updated_at !== comment.created_at &&
+                      ` · ${dictionary.edited}`}
                   </Typography>
                 </Box>
               }
               secondary={
                 <>
-                  <Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>
-                    {comment.body}
-                  </Box>
+                  {editingId === comment.id ? (
+                    <CommentEditForm
+                      subject={subject}
+                      comment={comment}
+                      onCancel={() => setEditingId(null)}
+                      onSaved={() => handleEdited(comment.id)}
+                    />
+                  ) : (
+                    <Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>
+                      {comment.body}
+                    </Box>
+                  )}
                   <Box sx={{ display: 'flex', alignItems: 'center' }}>
                     <LikeCommentButton
                       subject={subject}
@@ -121,6 +144,11 @@ const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
                     comment={comment}
                     onReportClick={handleReportClick}
                     onDeleteClick={handleDeleteClick}
+                    onEditClick={
+                      editingId === null
+                        ? (target) => setEditingId(target.id)
+                        : undefined
+                    }
                     currentProfile={profile}
                   />
                 )}
