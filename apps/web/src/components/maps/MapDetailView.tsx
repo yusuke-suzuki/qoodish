@@ -369,6 +369,14 @@ export default function MapDetailView({
     router.refresh();
   };
 
+  const handlePinCreated = (pin: Pin | null) => {
+    if (pin) {
+      handleMarkerClick(pin);
+    }
+
+    router.refresh();
+  };
+
   const [pinDetailsAlign, setPinDetailsAlign] = useState<PopupAlign>('fit');
   const [pinDetailsKey, setPinDetailsKey] = useState(0);
 
@@ -512,7 +520,7 @@ export default function MapDetailView({
             pinDetailsAlign={pinDetailsAlign}
             pinDetailsKey={pinDetailsKey}
             pinDetails={pinDetails}
-            onPinSaved={handlePinSaved}
+            onPinCreated={handlePinCreated}
             onPinClick={handleMarkerClick}
             onPinDetailsClose={() => closePin()}
           />

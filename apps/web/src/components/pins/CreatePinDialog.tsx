@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useId, useState, useTransition } from 'react';
-import type { AppMap, PinProperty } from '../../../types/index.ts';
+import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { createPin } from '../../actions/pins.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import usePhotoUploads from '../../hooks/usePhotoUploads.ts';
@@ -18,7 +18,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   onExited?: () => void;
-  onSaved: () => void;
+  onSaved: (pin: Pin | null) => void;
   map: AppMap | null;
   pinProperties: PinProperty[];
   defaultPosition: google.maps.LatLngLiteral | null;
@@ -76,7 +76,7 @@ export default function CreatePinDialog({
           });
 
           onClose();
-          onSaved();
+          onSaved(result.data ?? null);
           return;
         }
 
