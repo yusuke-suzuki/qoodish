@@ -8,7 +8,7 @@ import {
   moderationDecisions,
   reports
 } from '../db/schema.ts';
-import { send } from '../test/client.ts';
+import { get, send } from '../test/client.ts';
 import { pinNoteOf, pinRevisionsOf } from '../test/records.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
 
@@ -359,6 +359,7 @@ describe('POST /reports', () => {
         category: 'spam'
       });
 
+    expect(created.body.reportable).toBe(false);
     expect((await report('alice')).status).toBe(422);
 
     await send('PATCH', `/pins/${pinId}`, 'carol', {
@@ -372,6 +373,8 @@ describe('POST /reports', () => {
     const fromAlice = await report('alice');
     const revisions = await pinRevisionsOf(pinId);
 
+    expect((await get(`/pins/${pinId}`, 'carol')).body.reportable).toBe(false);
+    expect((await get(`/pins/${pinId}`, 'alice')).body.reportable).toBe(true);
     expect(fromCarol.status).toBe(422);
     expect(fromAlice.status).toBe(201);
     expect(await filed(fromAlice.body.id)).toMatchObject({
