@@ -12,3 +12,15 @@ export function noteTitle(
     (_, key: keyof typeof values) => values[key]
   );
 }
+
+type TitledNote = {
+  author: { name: string };
+  pin: { name: string; map: { name: string } };
+};
+
+export function notePageTitle(
+  dictionary: Dictionary,
+  note: TitledNote
+): string {
+  return `${noteTitle(dictionary, note.pin.name, note.author.name)} - ${note.pin.map.name} | Qoodish`;
+}

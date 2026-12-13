@@ -13,6 +13,7 @@ import {
 } from '../../../../../../lib/chapters.ts';
 import { getMap } from '../../../../../../lib/maps.ts';
 import { getUserJournal } from '../../../../../../lib/users.ts';
+import { chapterTitle } from '../../../../../../utils/chapterTitle.ts';
 import { getDictionary } from '../../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../../utils/locales.ts';
 import {
@@ -31,9 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const dict = getDictionary(lang);
   const chapter = await getChapter(chapterId, lang);
 
-  const title = chapter
-    ? `${chapter.title || dict['untitled chapter']} | Qoodish`
-    : 'Qoodish';
+  const title = chapter ? chapterTitle(dict, chapter) : 'Qoodish';
   const description = dict['meta description'];
   const keywords = `${
     chapter?.title ? `${chapter.title}, ` : ''

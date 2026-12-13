@@ -15,7 +15,7 @@ import type { ContentRef, NoteItem } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
-import { noteTitle } from '../../utils/noteTitle.ts';
+import { notePageTitle } from '../../utils/noteTitle.ts';
 import LikeNoteButton from '../notes/LikeNoteButton.tsx';
 import NoteMenuButton from '../notes/NoteMenuButton.tsx';
 import CommentForm, { COMMENT_FORM_ID } from './CommentForm.tsx';
@@ -61,10 +61,7 @@ export default function NoteCard({
   const likeAndShare = (
     <>
       <LikeNoteButton note={note} liked={liked} onLikedChange={setLiked} />
-      <ShareButton
-        title={noteTitle(dictionary, pin.name, note.author.name)}
-        path={notePath}
-      />
+      <ShareButton title={notePageTitle(dictionary, note)} path={notePath} />
     </>
   );
 
@@ -128,7 +125,7 @@ export default function NoteCard({
           </IconButton>
 
           <ShareButton
-            title={noteTitle(dictionary, pin.name, note.author.name)}
+            title={notePageTitle(dictionary, note)}
             path={notePath}
           />
         </CardActions>
