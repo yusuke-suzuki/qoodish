@@ -4,12 +4,14 @@ import {
   CardContent,
   CardHeader,
   Divider,
-  IconButton
+  IconButton,
+  Link as MuiLink
 } from '@mui/material';
 import { type KeyboardEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import useLocalePath from '../../hooks/useLocalePath.ts';
 import ActionButton from '../common/ActionButton.tsx';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
@@ -86,6 +88,7 @@ export default function PinDetails({
   onDeleted
 }: Props) {
   const dictionary = useDictionary();
+  const localePath = useLocalePath();
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -144,7 +147,19 @@ export default function PinDetails({
         >
           <CardHeader
             sx={layout === 'sheet' ? { pt: 0 } : undefined}
-            title={pin?.name}
+            title={
+              pin && (
+                // A plain link, as a client navigation to the pin's URL
+                // is intercepted and keeps this popup on the map.
+                <MuiLink
+                  underline="hover"
+                  color="inherit"
+                  href={localePath(`/maps/${pin.map.id}/pins/${pin.id}`)}
+                >
+                  {pin.name}
+                </MuiLink>
+              )
+            }
             slotProps={{ title: { variant: 'h6', component: 'h2' } }}
             action={
               <Box sx={{ display: 'flex' }}>

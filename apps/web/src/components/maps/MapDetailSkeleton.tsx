@@ -7,7 +7,7 @@ import {
   Divider,
   Skeleton
 } from '@mui/material';
-import { drawerBleeding } from '../../../components/maps/constants.ts';
+import { drawerBleeding } from './constants.ts';
 
 const summaryCardWidth = 360;
 
@@ -15,7 +15,7 @@ const pinSkeletonKeys = ['a', 'b', 'c'];
 
 const tabSkeletonKeys = ['pins', 'chapters'];
 
-export default function Loading() {
+export default function MapDetailSkeleton() {
   return (
     <Box sx={{ display: { xs: 'block', md: 'flex' } }}>
       <Box

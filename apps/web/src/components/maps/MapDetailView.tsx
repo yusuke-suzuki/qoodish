@@ -19,6 +19,7 @@ import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
+import { pinTitle } from '../../utils/pinTitle.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
 import ReportDialog from '../common/ReportDialog.tsx';
 import EndJourneyDialog from '../journeys/EndJourneyDialog.tsx';
@@ -127,7 +128,7 @@ export default function MapDetailView({
   const [endDialogOpen, setEndDialogOpen] = useState(false);
   const [mapDrawerOpen, setMapDrawerOpen] = useState(false);
 
-  const routedPinId = pinId ?? null;
+  const routedPinId = pinId ?? searchParams.get('pin');
 
   const [requestedPin, setRequestedPin] = useState<{
     id: string | null;
@@ -195,6 +196,25 @@ export default function MapDetailView({
   );
   const pinDetails = hydrated ? pinDetailsContainer : null;
 
+  const pinPageTitle = selectedPin ? pinTitle(selectedPin) : null;
+  const mapPageTitle = `${map.name} | Qoodish`;
+
+  // Restoring the map's title in a cleanup would also run when the map is left
+  // for another page, after that page has set its own title.
+  const [titledByPin, setTitledByPin] = useState(false);
+
+  if (pinPageTitle && !titledByPin) {
+    setTitledByPin(true);
+  }
+
+  useEffect(() => {
+    if (!titledByPin) {
+      return;
+    }
+
+    document.title = pinPageTitle ?? mapPageTitle;
+  }, [titledByPin, pinPageTitle, mapPageTitle]);
+
   if (selectedPin && selectedPin !== lastPin) {
     setLastPin(selectedPin);
   }
@@ -212,10 +232,10 @@ export default function MapDetailView({
 
   const mapPath = `/${lang}/maps/${map.id}`;
 
-  const withoutCamera = (path: string) => {
+  const withoutFocus = (path: string) => {
     const query = new URLSearchParams(searchParams);
 
-    for (const key of ['lat', 'lng', 'zoom']) {
+    for (const key of ['lat', 'lng', 'zoom', 'pin']) {
       query.delete(key);
     }
 
@@ -231,13 +251,13 @@ export default function MapDetailView({
     router.push(
       moveMap
         ? `${path}?lat=${pin.latitude}&lng=${pin.longitude}&zoom=17`
-        : withoutCamera(path),
+        : withoutFocus(path),
       { scroll: false }
     );
   };
 
   const closePin = ({ replace = false } = {}) => {
-    const path = withoutCamera(mapPath);
+    const path = withoutFocus(mapPath);
 
     setRequestedPin(routedPinId === null ? null : { id: null });
 
