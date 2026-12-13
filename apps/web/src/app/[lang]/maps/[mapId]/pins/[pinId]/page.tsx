@@ -1,18 +1,22 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import JsonLd from '../../../../../../../components/common/JsonLd.tsx';
-import { getServerAuthState } from '../../../../../../../lib/auth.ts';
-import { getPin } from '../../../../../../../lib/pins.ts';
-import { getDictionary } from '../../../../../../../utils/getDictionary.ts';
-import { localePath } from '../../../../../../../utils/locales.ts';
+import JsonLd from '../../../../../../components/common/JsonLd.tsx';
+import ContainedShell from '../../../../../../components/layouts/ContainedShell.tsx';
+import PinDetailPage from '../../../../../../components/pins/PinDetailPage.tsx';
+import { getServerAuthState } from '../../../../../../lib/auth.ts';
+import { getMap, getMapPinProperties } from '../../../../../../lib/maps.ts';
+import { getPin } from '../../../../../../lib/pins.ts';
+import { getDictionary } from '../../../../../../utils/getDictionary.ts';
+import { localePath } from '../../../../../../utils/locales.ts';
 import {
   buildAlternates,
   defaultOgImage,
   ogImages
-} from '../../../../../../../utils/metadata.ts';
-import { pinDescription } from '../../../../../../../utils/pinDescription.ts';
-import { pinPhotos } from '../../../../../../../utils/pinPhotos.ts';
-import { pinStructuredData } from '../../../../../../../utils/structuredData.ts';
+} from '../../../../../../utils/metadata.ts';
+import { pinDescription } from '../../../../../../utils/pinDescription.ts';
+import { pinPhotos } from '../../../../../../utils/pinPhotos.ts';
+import { pinTitle } from '../../../../../../utils/pinTitle.ts';
+import { pinStructuredData } from '../../../../../../utils/structuredData.ts';
 
 type Props = {
   params: Promise<{ lang: string; mapId: string; pinId: string }>;
@@ -24,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await getPin(pinId, lang);
   const pin = found && String(found.map.id) === mapId ? found : null;
 
-  const title = pin ? `${pin.name} - ${pin.map.name} | Qoodish` : 'Qoodish';
+  const title = pin ? pinTitle(pin) : 'Qoodish';
   const description = pin
     ? pinDescription(pin, lang)
     : dict['meta description'];
@@ -38,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     keywords,
-    robots: !pin || pin.map.private ? 'noindex' : undefined,
+    robots:
+      !pin || pin.map.private || pin.notes.length === 0 ? 'noindex' : undefined,
     alternates: buildAlternates(lang, path),
     openGraph: {
       type: 'article',
@@ -66,5 +71,18 @@ export default async function MapPinPage({ params }: Props) {
     notFound();
   }
 
-  return <JsonLd data={pinStructuredData(pin, lang)} />;
+  const [map, pinProperties] = await Promise.all([
+    getMap(mapId, lang, token),
+    getMapPinProperties(mapId, lang, token)
+  ]);
+
+  return (
+    <>
+      <JsonLd data={pinStructuredData(pin, lang)} />
+
+      <ContainedShell>
+        <PinDetailPage pin={pin} map={map} pinProperties={pinProperties} />
+      </ContainedShell>
+    </>
+  );
 }

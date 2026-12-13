@@ -290,7 +290,6 @@
   "map unavailable": "現在、地図を表示できません。",
   "new version available": "Qoodish の新しいバージョンがあります。",
   "reload": "再読み込み",
-  "back to map": "地図に戻る",
   "user not found": "ユーザーが見つかりません",
   "places": "場所",
   "or": "または",
@@ -548,5 +547,6 @@
   "no notes yet": "まだノートがありません。",
   "notes will see here": "ノートを書くとここに表示されます。",
   "create note success": "ノートを書きました",
-  "note title": "{place} - {name}さんのノート"
+  "note title": "{place} - {name}さんのノート",
+  "view on map": "地図で見る"
 }
