@@ -18,12 +18,17 @@ import {
   blocks,
   bookmarks,
   chapters,
-  coauthorships,
   maps,
   moderationDecisions,
   notes,
   pins
 } from './db/schema.ts';
+
+import {
+  coauthoredBy,
+  type MapPermission,
+  publishedMapPermitting
+} from './map-roles.ts';
 
 export type ContentType = 'Map' | 'Pin' | 'Note' | 'Chapter' | 'Comment';
 
@@ -173,13 +178,6 @@ export function publicChapter(): SQL | undefined {
   );
 }
 
-function coauthoredBy(userId: number) {
-  return qb
-    .select({ id: coauthorships.mapId })
-    .from(coauthorships)
-    .where(eq(coauthorships.userId, userId));
-}
-
 export function bookmarkedBy(viewer: Viewer) {
   return qb
     .select({ id: bookmarks.mapId })
@@ -205,9 +203,15 @@ export function editableMap(viewer: Viewer): SQL | undefined {
 }
 
 export function editableMapBy(userId: number): SQL | undefined {
+  return mapPermittedTo(userId, 'edit_map');
+}
+
+export function mapPermittedTo(
+  userId: number,
+  permission: MapPermission
+): SQL | undefined {
   return and(
-    or(eq(maps.userId, userId), inArray(maps.id, coauthoredBy(userId))),
-    eq(maps.status, 'published'),
+    publishedMapPermitting(userId, permission),
     visible(maps.id, 'Map')
   );
 }

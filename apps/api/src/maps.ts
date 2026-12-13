@@ -45,6 +45,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { primaryImage, sameIds, unownedImageErrors } from './images.ts';
+import { mapRoleOf, mapRolePermits } from './map-roles.ts';
 import { propertyShape } from './pin-properties.ts';
 import { first } from './routing.ts';
 import { truncate, withoutCarriageReturns } from './text.ts';
@@ -357,10 +358,12 @@ export function reviseMap(
         description: changes.description ?? current.description,
         latitude: changes.latitude ?? current.latitude,
         longitude: changes.longitude ?? current.longitude,
-        private:
-          map.userId === editorId
-            ? (changes.private ?? current.private)
-            : current.private
+        private: mapRolePermits(
+          mapRoleOf(map, editorId, true),
+          'change_visibility'
+        )
+          ? (changes.private ?? current.private)
+          : current.private
       },
       imageIds: changes.imageIds
     });
@@ -637,7 +640,10 @@ export async function viewerMaps(
       return [];
     }
 
-    const editable = row.userId === viewer.id || coauthoredIds.has(row.id);
+    const editable = mapRolePermits(
+      mapRoleOf(row, viewer.id, coauthoredIds.has(row.id)),
+      'edit_map'
+    );
     const isPrivate = row.private as boolean;
 
     return [

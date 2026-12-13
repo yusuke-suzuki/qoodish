@@ -27,6 +27,11 @@ import { encryptionSecrets } from '../encryption.ts';
 import { ApiError } from '../errors.ts';
 import { createJourney, journeyDetail } from '../journeys.ts';
 import {
+  type MapPermission,
+  mapsPermitting,
+  publishedMapPermitting
+} from '../map-roles.ts';
+import {
   createMap,
   discardMap,
   findMap,
@@ -72,6 +77,7 @@ import { findUser } from '../users.ts';
 import { id, jsonBody, optionalId, pathParams } from '../validation.ts';
 import {
   editableMap,
+  mapPermittedTo,
   referenceableChapter,
   referenceableMap,
   referenceablePin,
@@ -85,17 +91,26 @@ const mapItemParams = pathParams(z.object({ mapId: id, id }));
 const optionsParams = pathParams(z.object({ mapId: id, propertyId: id }));
 const optionParams = pathParams(z.object({ mapId: id, propertyId: id, id }));
 
-async function editableMapRow(
+async function permittedMapRow(
   db: Database,
   viewer: Viewer,
-  mapId: number
+  mapId: number,
+  permission: MapPermission
 ): Promise<MapRow> {
   return first(
     await db
       .select()
       .from(maps)
-      .where(and(editableMap(viewer), eq(maps.id, mapId)))
+      .where(and(mapPermittedTo(viewer.id, permission), eq(maps.id, mapId)))
   );
+}
+
+function editableMapRow(
+  db: Database,
+  viewer: Viewer,
+  mapId: number
+): Promise<MapRow> {
+  return permittedMapRow(db, viewer, mapId, 'edit_map');
 }
 
 function editableMapId(db: Database, viewer: Viewer, mapId: number): SQL {
@@ -274,8 +289,7 @@ app.delete('/:id', idParams, async (c) => {
           .where(
             and(
               eq(maps.id, mapId),
-              eq(maps.userId, viewer.id),
-              eq(maps.status, 'published')
+              publishedMapPermitting(viewer.id, 'delete_map')
             )
           )
       ),
@@ -292,7 +306,10 @@ app.delete('/:mapId/coauthors/:userId', coauthorParams, async (c) => {
   const leaving = userId === viewer.id;
   const map = await findMap(
     db,
-    and(eq(maps.id, mapId), leaving ? undefined : eq(maps.userId, viewer.id))
+    and(
+      eq(maps.id, mapId),
+      leaving ? undefined : mapsPermitting(viewer.id, 'remove_coauthors')
+    )
   );
 
   await removeCoauthor(db, { mapId: map.id, userId });
@@ -314,7 +331,12 @@ app.post(
   async (c) => {
     const db = c.get('db');
     const viewer = c.get('viewer');
-    const map = await editableMapRow(db, viewer, c.req.valid('param').mapId);
+    const map = await permittedMapRow(
+      db,
+      viewer,
+      c.req.valid('param').mapId,
+      'invite_coauthors'
+    );
     const { user_id: inviteeId } = c.req.valid('json');
 
     if (inviteeId === undefined) {

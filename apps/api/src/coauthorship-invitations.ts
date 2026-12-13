@@ -42,7 +42,7 @@ import { recordNotification } from './notifications.ts';
 import { first } from './routing.ts';
 import { userSummary, usersQuery } from './users.ts';
 import {
-  editableMap,
+  mapPermittedTo,
   noBlockBetween,
   referenceableMap,
   type Viewer
@@ -256,7 +256,12 @@ export async function inviteCoauthor(
             db
               .select({ id: maps.id })
               .from(maps)
-              .where(and(eq(maps.id, map.id), editableMap(viewer)))
+              .where(
+                and(
+                  eq(maps.id, map.id),
+                  mapPermittedTo(viewer.id, 'invite_coauthors')
+                )
+              )
           )
         )
       )
