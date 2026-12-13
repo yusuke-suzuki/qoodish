@@ -15,6 +15,7 @@ import type {
   Pin,
   Profile
 } from '../../../types/index.ts';
+import { mapPermits } from '../../utils/mapPermits.ts';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -121,7 +122,7 @@ function MobileMapDrawer({
           pins={pins}
           draggable
           onAddThumbnail={
-            map && currentProfile?.id === map.author.id
+            currentProfile && mapPermits(map, 'edit_map')
               ? onEditClick
               : undefined
           }

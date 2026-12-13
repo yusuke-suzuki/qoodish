@@ -32,6 +32,7 @@ type Props = {
   save: (params: MapParams) => Promise<SaveResult>;
   successMessage: string;
   onSaved: (map: AppMap | null) => void;
+  visibilityEditable?: boolean;
 };
 
 export default function MapFormDialog({
@@ -41,7 +42,8 @@ export default function MapFormDialog({
   map,
   save,
   successMessage,
-  onSaved
+  onSaved,
+  visibilityEditable = true
 }: Props) {
   const dictionary = useDictionary();
 
@@ -132,7 +134,7 @@ export default function MapFormDialog({
           description,
           latitude: position.lat,
           longitude: position.lng,
-          private: isPrivate,
+          private: visibilityEditable ? isPrivate : undefined,
           image_ids:
             uploadedImages.length > 0
               ? uploadedImages.map((image) => image.id)
@@ -196,9 +198,11 @@ export default function MapFormDialog({
 
       <PositionForm onChange={setPosition} defaultValue={defaultCenter} />
 
-      <Box>
-        <MapOptions isPrivate={isPrivate} onChange={setIsPrivate} />
-      </Box>
+      {visibilityEditable && (
+        <Box>
+          <MapOptions isPrivate={isPrivate} onChange={setIsPrivate} />
+        </Box>
+      )}
     </AppDialog>
   );
 }

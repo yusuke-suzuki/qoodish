@@ -17,7 +17,7 @@ export type MapParams = {
   description: string;
   latitude: number;
   longitude: number;
-  private: boolean;
+  private?: boolean;
   image_ids?: number[];
 };
 

@@ -17,6 +17,7 @@ import type {
   Profile
 } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { mapPermits } from '../../utils/mapPermits.ts';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
@@ -81,7 +82,7 @@ export default function MapSummaryCard({
             height: 180
           }}
         />
-      ) : map && currentProfile?.id === map.author.id ? (
+      ) : currentProfile && mapPermits(map, 'edit_map') ? (
         <ButtonBase
           focusRipple
           onClick={onEditClick}

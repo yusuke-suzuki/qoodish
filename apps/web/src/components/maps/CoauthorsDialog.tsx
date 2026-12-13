@@ -22,6 +22,7 @@ import type { AppMap, Coauthor, Profile } from '../../../types/index.ts';
 import { removeCoauthor } from '../../actions/coauthors.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
+import { mapPermits } from '../../utils/mapPermits.ts';
 import AppDialog from '../common/AppDialog.tsx';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import Link from '../common/Link.tsx';
@@ -63,24 +64,19 @@ function CoauthorsDialog({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 
-  const isAuthor = Boolean(
-    map && currentProfile && currentProfile.id === map.author.id
-  );
+  const canRemove =
+    currentProfile !== null && mapPermits(map, 'remove_coauthors');
 
   const removalOf = (coauthor: Coauthor): Removal | null => {
     if (coauthor.author) {
       return null;
     }
 
-    if (isAuthor) {
-      return { coauthor, leaving: false };
-    }
-
     if (coauthor.id === currentProfile?.id) {
       return { coauthor, leaving: true };
     }
 
-    return null;
+    return canRemove ? { coauthor, leaving: false } : null;
   };
 
   const keyword = query.trim().toLocaleLowerCase();
@@ -157,7 +153,7 @@ function CoauthorsDialog({
           </Box>
         )}
         <List>
-          {isAuthor && (
+          {currentProfile && mapPermits(map, 'invite_coauthors') && (
             <ListItemButton onClick={handleInviteClick}>
               <ListItemAvatar>
                 <Avatar>
