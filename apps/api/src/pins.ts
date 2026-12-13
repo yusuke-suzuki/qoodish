@@ -443,7 +443,10 @@ export async function viewerPins(
           body: note.body,
           images: note.images,
           comments: note.comments.map((comment) => ({
-            ...viewerComment(comment),
+            ...viewerComment(comment, {
+              viewerId: viewer.id,
+              commentableAuthorId: note.author.id
+            }),
             pin_id: row.id
           })),
           editable: note.author.id === viewer.id,

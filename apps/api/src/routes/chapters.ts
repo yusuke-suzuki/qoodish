@@ -15,6 +15,7 @@ import {
   interactableComment,
   ownComment,
   recordComment,
+  removableComment,
   reviseComment,
   viewerComment
 } from '../comments.ts';
@@ -81,13 +82,13 @@ async function chapterOf(
 async function chapterComments(
   db: Database,
   viewer: Viewer,
-  chapterId: number,
+  chapter: { id: number; userId: number },
   condition: SQL | undefined,
   includeDeleted = false
 ): Promise<ChapterComment[]> {
   const rows = await commentsQuery(
     db,
-    commentsOn('Chapter', idList([chapterId])),
+    commentsOn('Chapter', idList([chapter.id])),
     {
       condition,
       viewerId: viewer.id,
@@ -96,7 +97,10 @@ async function chapterComments(
   );
 
   return rows.map((row) => ({
-    ...viewerComment(row),
+    ...viewerComment(row, {
+      viewerId: viewer.id,
+      commentableAuthorId: chapter.userId
+    }),
     editable: row.userId === viewer.id
   }));
 }
@@ -104,16 +108,13 @@ async function chapterComments(
 async function writtenComment(
   db: Database,
   viewer: Viewer,
-  { chapterId, commentId }: { chapterId: number; commentId: number }
+  {
+    chapter,
+    commentId
+  }: { chapter: { id: number; userId: number }; commentId: number }
 ): Promise<ChapterComment> {
   return first(
-    await chapterComments(
-      db,
-      viewer,
-      chapterId,
-      eq(comments.id, commentId),
-      true
-    )
+    await chapterComments(db, viewer, chapter, eq(comments.id, commentId), true)
   );
 }
 
@@ -129,11 +130,18 @@ async function ownChapterComment(
   );
 
   return {
-    chapterId: chapter.id,
+    chapter,
     read: () =>
       ownComment(db, viewer.id, {
         type: 'Chapter',
         commentableId: chapter.id,
+        commentId: params.id
+      }),
+    readRemovable: () =>
+      removableComment(db, viewer.id, {
+        type: 'Chapter',
+        commentableId: chapter.id,
+        commentableAuthorId: chapter.userId,
         commentId: params.id
       })
   };
@@ -214,12 +222,7 @@ app.get('/:chapterId/comments', chapterParams, async (c) => {
   );
 
   return c.json<ChapterComment[]>(
-    await chapterComments(
-      db,
-      viewer,
-      chapter.id,
-      shownTo(viewer, comments.userId)
-    )
+    await chapterComments(db, viewer, chapter, shownTo(viewer, comments.userId))
   );
 });
 
@@ -242,7 +245,7 @@ app.post(
     });
 
     return c.json<ChapterComment>(
-      await writtenComment(db, viewer, { chapterId: chapter.id, commentId })
+      await writtenComment(db, viewer, { chapter, commentId })
     );
   }
 );
@@ -256,7 +259,7 @@ app.on(
     const db = c.get('db');
     const viewer = c.get('viewer');
     const params = c.req.valid('param');
-    const { chapterId, read } = await ownChapterComment(db, viewer, params);
+    const { chapter, read } = await ownChapterComment(db, viewer, params);
 
     await reviseComment(db, read, {
       editorId: viewer.id,
@@ -264,7 +267,7 @@ app.on(
     });
 
     return c.json<ChapterComment>(
-      await writtenComment(db, viewer, { chapterId, commentId: params.id })
+      await writtenComment(db, viewer, { chapter, commentId: params.id })
     );
   }
 );
@@ -273,12 +276,16 @@ app.delete('/:chapterId/comments/:id', ownCommentParams, async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
   const params = c.req.valid('param');
-  const { chapterId, read } = await ownChapterComment(db, viewer, params);
+  const { chapter, readRemovable } = await ownChapterComment(
+    db,
+    viewer,
+    params
+  );
 
-  await discardComment(db, read, viewer.id);
+  await discardComment(db, readRemovable, viewer.id);
 
   return c.json<ChapterComment>(
-    await writtenComment(db, viewer, { chapterId, commentId: params.id })
+    await writtenComment(db, viewer, { chapter, commentId: params.id })
   );
 });
 
@@ -331,7 +338,7 @@ app.post('/:chapterId/comments/:commentId/like', commentParams, async (c) => {
 
   return c.json<ChapterComment>(
     first(
-      await chapterComments(db, viewer, chapter.id, eq(comments.id, comment.id))
+      await chapterComments(db, viewer, chapter, eq(comments.id, comment.id))
     )
   );
 });
@@ -349,7 +356,7 @@ app.delete('/:chapterId/comments/:commentId/like', commentParams, async (c) => {
 
   return c.json<ChapterComment>(
     first(
-      await chapterComments(db, viewer, chapter.id, eq(comments.id, comment.id))
+      await chapterComments(db, viewer, chapter, eq(comments.id, comment.id))
     )
   );
 });
