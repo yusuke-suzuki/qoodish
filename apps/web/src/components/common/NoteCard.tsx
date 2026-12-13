@@ -18,7 +18,7 @@ import useSyncedState from '../../hooks/useSyncedState.ts';
 import { noteTitle } from '../../utils/noteTitle.ts';
 import LikeNoteButton from '../notes/LikeNoteButton.tsx';
 import NoteMenuButton from '../notes/NoteMenuButton.tsx';
-import CommentForm from './CommentForm.tsx';
+import CommentForm, { COMMENT_FORM_ID } from './CommentForm.tsx';
 import CommentList from './CommentList.tsx';
 import ContentCardHeader from './ContentCardHeader.tsx';
 import ExpandableText from './ExpandableText.tsx';
@@ -120,7 +120,7 @@ export default function NoteCard({
 
           <IconButton
             LinkComponent={Link}
-            href={localePath(notePath)}
+            href={localePath(`${notePath}#${COMMENT_FORM_ID}`)}
             title={dictionary.comment}
             aria-label={dictionary.comment}
           >

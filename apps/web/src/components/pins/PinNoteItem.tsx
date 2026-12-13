@@ -18,6 +18,7 @@ import useSyncedState from '../../hooks/useSyncedState.ts';
 import { noteTitle } from '../../utils/noteTitle.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';
+import { COMMENT_FORM_ID } from '../common/CommentForm.tsx';
 import ExpandableText from '../common/ExpandableText.tsx';
 import Link from '../common/Link.tsx';
 import NoteDialogs, { type NoteDialog } from '../common/NoteDialogs.tsx';
@@ -130,7 +131,7 @@ export default function PinNoteItem({ note, onChanged }: Props) {
         <LikeNoteButton note={note} liked={liked} onLikedChange={setLiked} />
         <IconButton
           LinkComponent={Link}
-          href={localePath(notePath)}
+          href={localePath(`${notePath}#${COMMENT_FORM_ID}`)}
           title={dictionary.comment}
           aria-label={dictionary.comment}
         >
