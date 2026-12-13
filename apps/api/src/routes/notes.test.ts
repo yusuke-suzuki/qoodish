@@ -187,23 +187,25 @@ describe('GET /notes/:id', () => {
   });
 
   it('answers 404 for a note the viewer may not see', async () => {
-    const [deleted, removed, secret, blocked, muted] = await Promise.all(
+    const [deleted, removed, secret, blocked] = await Promise.all(
       [
         [await noteOn(ids.deletedPin), 'alice'],
         [await noteOn(ids.removedPin), 'alice'],
         [await noteOn(ids.secretPin), 'bob'],
-        [await noteOn(dave.pin), 'alice'],
-        [await noteOn(ids.latte), 'alice']
+        [await noteOn(dave.pin), 'alice']
       ].map(([noteId, user]) =>
         get(`/notes/${noteId}`, user as 'alice' | 'bob')
       )
     );
 
     expect(
-      [deleted, removed, secret, blocked, muted].map(({ status }) => status)
-    ).toEqual([404, 404, 404, 404, 404]);
+      [deleted, removed, secret, blocked].map(({ status }) => status)
+    ).toEqual([404, 404, 404, 404]);
+  });
+
+  it('opens a note of a muted user for the muter', async () => {
     expect(
-      (await get(`/notes/${await noteOn(ids.latte)}`, 'carol')).status
+      (await get(`/notes/${await noteOn(ids.latte)}`, 'alice')).status
     ).toBe(200);
   });
 });

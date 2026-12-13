@@ -14,8 +14,9 @@ import { feedPage, first } from '../routing.ts';
 import { feedCursorQuery, id, pathParams } from '../validation.ts';
 import {
   feedNote,
+  notBlockedBy,
+  notBlocking,
   referenceablePin,
-  shownTo,
   visibleNote
 } from '../visibility.ts';
 
@@ -52,7 +53,8 @@ app.get('/:id', pathParams(z.object({ id })), async (c) => {
     and(
       eq(notes.id, c.req.valid('param').id),
       visibleNote(),
-      shownTo(viewer, notes.userId),
+      notBlocking(viewer, notes.userId),
+      notBlockedBy(viewer, notes.userId),
       referenceablePin(viewer)
     )
   );
