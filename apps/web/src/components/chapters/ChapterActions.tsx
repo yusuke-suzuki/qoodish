@@ -37,11 +37,7 @@ function ChapterActions({ chapter }: Props) {
           ? await likeChapter(chapter.id)
           : await unlikeChapter(chapter.id);
 
-        if (result.success) {
-          enqueueSnackbar(dictionary[next ? 'liked!' : 'unliked'], {
-            variant: 'info'
-          });
-        } else {
+        if (!result.success) {
           setLiked(!next);
           enqueueSnackbar(result.error, { variant: 'error' });
         }
