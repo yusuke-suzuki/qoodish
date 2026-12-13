@@ -95,7 +95,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pinEntries = new Map<number, Entry>();
 
   for (const pin of [...popularPins, ...pins]) {
-    if (pin.map.private) {
+    if (pin.map.private || pin.notes.length === 0) {
       continue;
     }
 

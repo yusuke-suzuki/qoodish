@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
 import JsonLd from '../../../../../components/common/JsonLd.tsx';
+import MapDetailSkeleton from '../../../../../components/maps/MapDetailSkeleton.tsx';
 import MapDetailView from '../../../../../components/maps/MapDetailView.tsx';
 import PublicMapDetailView from '../../../../../components/maps/PublicMapDetailView.tsx';
 import { getServerAuthState } from '../../../../../lib/auth.ts';
@@ -19,10 +20,31 @@ import { mapStructuredData } from '../../../../../utils/structuredData.ts';
 type Props = {
   params: Promise<{ lang: string; mapId: string }>;
   children: ReactNode;
+  pin: ReactNode;
 };
 
-export default async function MapLayout({ params, children }: Props) {
+// The skeleton is a Suspense fallback here rather than a loading.tsx, so that
+// it covers this layout's own fetches without also covering the pin page.
+export default async function MapLayout({ params, children, pin }: Props) {
   const { lang, mapId } = await params;
+
+  return (
+    <Suspense key={mapId} fallback={<MapDetailSkeleton />}>
+      <MapLayoutContent lang={lang} mapId={mapId} pin={pin}>
+        {children}
+      </MapLayoutContent>
+    </Suspense>
+  );
+}
+
+type ContentProps = {
+  lang: string;
+  mapId: string;
+  children: ReactNode;
+  pin: ReactNode;
+};
+
+async function MapLayoutContent({ lang, mapId, children, pin }: ContentProps) {
   const { token } = await getServerAuthState();
 
   if (!token) {
@@ -34,6 +56,7 @@ export default async function MapLayout({ params, children }: Props) {
       <Suspense>
         <PublicMapDetailView mapId={mapId} lang={lang} />
         {children}
+        {pin}
       </Suspense>
     );
   }
@@ -73,6 +96,7 @@ export default async function MapLayout({ params, children }: Props) {
         currentJourney={currentJourney}
       />
       {children}
+      {pin}
     </Suspense>
   );
 }
