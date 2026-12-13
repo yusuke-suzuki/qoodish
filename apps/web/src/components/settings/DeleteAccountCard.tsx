@@ -39,7 +39,7 @@ function DeleteAccountCard() {
             {dictionary['delete account']}
           </Typography>
           <Typography component="p" color="text.secondary">
-            {dictionary['delete account detail']}
+            {dictionary['delete account summary']}
           </Typography>
         </CardContent>
         <CardActions>

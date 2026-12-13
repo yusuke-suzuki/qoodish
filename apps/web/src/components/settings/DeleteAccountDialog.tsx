@@ -49,6 +49,13 @@ function DeleteAccountDialogContent({
       open={open}
       title={dictionary['sure to delete account']}
       description={dictionary['delete account detail']}
+      items={[
+        dictionary.maps,
+        dictionary['journey log'],
+        dictionary.notes,
+        dictionary.chapters,
+        dictionary.comments
+      ]}
       onClose={onClose}
       onConfirm={handleConfirm}
     />
