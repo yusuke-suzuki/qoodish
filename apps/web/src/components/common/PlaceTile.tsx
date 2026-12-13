@@ -41,7 +41,15 @@ export default function PlaceTile({
         borderRadius: 1
       }}
     >
-      <Box sx={{ position: 'relative' }}>
+      <Box
+        sx={{
+          position: 'relative',
+          aspectRatio: '1 / 1',
+          overflow: 'hidden',
+          borderRadius: 1,
+          bgcolor: 'action.hover'
+        }}
+      >
         {image ? (
           <Box
             component="img"
@@ -51,15 +59,14 @@ export default function PlaceTile({
             sx={{
               display: 'block',
               width: '100%',
-              aspectRatio: '1 / 1',
-              objectFit: 'cover',
-              borderRadius: 1
+              height: '100%',
+              objectFit: 'cover'
             }}
           />
         ) : (
           <MediaPlaceholder
             icon={placeholderIcon}
-            sx={{ aspectRatio: '1 / 1', borderRadius: 1 }}
+            sx={{ aspectRatio: 'auto', height: '100%', bgcolor: 'transparent' }}
           />
         )}
 
