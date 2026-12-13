@@ -104,7 +104,7 @@ export default function CommentMenuButton({
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
-        {onDeleteClick && isAuthor && (
+        {onDeleteClick && comment.deletable && (
           <DeleteMenuItem onClick={handleDeleteClick} />
         )}
       </Menu>
