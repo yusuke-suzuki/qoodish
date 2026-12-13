@@ -19,7 +19,8 @@ import { localePath } from '../../../../../../utils/locales.ts';
 import {
   buildAlternates,
   defaultOgImage,
-  ogImages
+  ogImages,
+  pageRobots
 } from '../../../../../../utils/metadata.ts';
 import { chapterStructuredData } from '../../../../../../utils/structuredData.ts';
 
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     keywords,
-    robots: chapter?.status === 'published' ? undefined : 'noindex',
+    robots: pageRobots(chapter?.status === 'published'),
     alternates: buildAlternates(lang, path),
     openGraph: {
       type: 'article',

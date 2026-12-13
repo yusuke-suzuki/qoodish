@@ -6,7 +6,8 @@ import { mapTitle } from '../../../../../utils/mapTitle.ts';
 import {
   buildAlternates,
   defaultOgImage,
-  ogImages
+  ogImages,
+  pageRobots
 } from '../../../../../utils/metadata.ts';
 
 type Props = {
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     keywords,
-    robots: map ? undefined : 'noindex',
+    robots: pageRobots(Boolean(map)),
     alternates: buildAlternates(lang, path),
     openGraph: {
       type: 'website',
