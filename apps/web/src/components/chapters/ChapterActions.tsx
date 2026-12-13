@@ -8,6 +8,7 @@ import type { Chapter } from '../../../types/index.ts';
 import { likeChapter, unlikeChapter } from '../../actions/chapterLikes.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { chapterTitle } from '../../utils/chapterTitle.ts';
 import ShareButton from '../common/ShareButton.tsx';
 
 type Props = {
@@ -74,7 +75,10 @@ function ChapterActions({ chapter }: Props) {
         />
       </Tooltip>
 
-      <ShareButton title={chapter.title} path={`/chapters/${chapter.id}`} />
+      <ShareButton
+        title={chapterTitle(dictionary, chapter)}
+        path={`/chapters/${chapter.id}`}
+      />
     </Box>
   );
 }

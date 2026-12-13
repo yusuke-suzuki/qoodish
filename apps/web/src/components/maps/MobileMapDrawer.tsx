@@ -15,6 +15,7 @@ import type {
   Pin,
   Profile
 } from '../../../types/index.ts';
+import { mapTitle } from '../../utils/mapTitle.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import BookmarkButton from './BookmarkButton.tsx';
@@ -171,7 +172,11 @@ function MobileMapDrawer({
               <BookmarkButton map={map} onSaved={onSaved} />
             )}
             {map && (
-              <ShareButton title={map.name} path={`/maps/${map.id}`} labeled />
+              <ShareButton
+                title={mapTitle(map)}
+                path={`/maps/${map.id}`}
+                labeled
+              />
             )}
           </ActionButtonGroup>
         </CardActions>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getMap } from '../../../../../lib/maps.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
+import { mapTitle } from '../../../../../utils/mapTitle.ts';
 import {
   buildAlternates,
   defaultOgImage,
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const dict = getDictionary(lang);
   const map = await getMap(mapId, lang);
 
-  const title = map ? `${map.name} | Qoodish` : 'Qoodish';
+  const title = map ? mapTitle(map) : 'Qoodish';
   const description = map ? map.description : dict['meta description'];
   const keywords = `${
     map ? `${map.name}, ` : ''

@@ -17,6 +17,7 @@ import type {
   Profile
 } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { mapTitle } from '../../utils/mapTitle.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
@@ -160,7 +161,11 @@ export default function MapSummaryCard({
             <BookmarkButton map={map} onSaved={onSaved} />
           )}
           {map && (
-            <ShareButton title={map.name} path={`/maps/${map.id}`} labeled />
+            <ShareButton
+              title={mapTitle(map)}
+              path={`/maps/${map.id}`}
+              labeled
+            />
           )}
         </ActionButtonGroup>
       </CardActions>

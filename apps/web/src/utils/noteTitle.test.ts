@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import en from '../dictionaries/en.json' with { type: 'json' };
 import ja from '../dictionaries/ja.json' with { type: 'json' };
-import { noteTitle } from './noteTitle.ts';
+import { notePageTitle, noteTitle } from './noteTitle.ts';
 
 describe('noteTitle', () => {
   it('names the place and the writer in English', () => {
@@ -28,5 +28,17 @@ describe('noteTitle', () => {
 
   it('falls back to the place alone on a missing key', () => {
     assert.equal(noteTitle({}, 'Soba Nakamura', 'suzukyu'), 'Soba Nakamura');
+  });
+});
+
+describe('notePageTitle', () => {
+  it('adds the map and the site to the note title', () => {
+    assert.equal(
+      notePageTitle(en, {
+        author: { name: 'suzukyu' },
+        pin: { name: 'Soba Nakamura', map: { name: 'Kyoto' } }
+      }),
+      "Soba Nakamura - suzukyu's note - Kyoto | Qoodish"
+    );
   });
 });

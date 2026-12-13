@@ -17,6 +17,7 @@ import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
+import { mapTitle } from '../../utils/mapTitle.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
@@ -197,7 +198,7 @@ export default function MapDetailView({
   const pinDetails = hydrated ? pinDetailsContainer : null;
 
   const pinPageTitle = selectedPin ? pinTitle(selectedPin) : null;
-  const mapPageTitle = `${map.name} | Qoodish`;
+  const mapPageTitle = mapTitle(map);
 
   // Restoring the map's title in a cleanup would also run when the map is left
   // for another page, after that page has set its own title.
