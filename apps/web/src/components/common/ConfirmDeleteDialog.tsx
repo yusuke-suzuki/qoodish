@@ -9,6 +9,7 @@ type Props = {
   open: boolean;
   title: string;
   description?: string;
+  items?: string[];
   confirmLabel?: string;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
@@ -18,6 +19,7 @@ function ConfirmDeleteDialog({
   open,
   title,
   description,
+  items,
   confirmLabel,
   onClose,
   onConfirm
@@ -60,6 +62,13 @@ function ConfirmDeleteDialog({
       <DialogContentText gutterBottom>
         {description ?? dictionary['this cannot be undone']}
       </DialogContentText>
+      {items && (
+        <DialogContentText component="ul">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </DialogContentText>
+      )}
 
       <FormControlLabel
         control={
