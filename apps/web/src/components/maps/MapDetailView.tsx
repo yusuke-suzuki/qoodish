@@ -541,7 +541,7 @@ export default function MapDetailView({
         open={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         map={map}
-        onDeleted={router.refresh}
+        onDeleted={() => router.replace(`/${lang}/users/${map.author.id}`)}
       />
 
       {map.editable && (
