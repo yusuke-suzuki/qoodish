@@ -47,7 +47,6 @@ const COMMENT_LIMIT = 500;
 type CommentableType = 'Note' | 'Chapter';
 
 export type CommentsOptions = {
-  visibleOnly: boolean;
   condition?: SQL;
   viewerId?: number;
   includeDeleted?: boolean;
@@ -66,7 +65,7 @@ export function commentsOn(
 export function commentsQuery(
   db: Database,
   commentables: SQL | undefined,
-  { visibleOnly, condition, viewerId, includeDeleted = false }: CommentsOptions
+  { condition, viewerId, includeDeleted = false }: CommentsOptions = {}
 ) {
   return db
     .select({
@@ -112,7 +111,7 @@ export function commentsQuery(
       and(
         commentables,
         includeDeleted ? undefined : ne(comments.status, 'deleted'),
-        visibleOnly ? visible(comments.id, 'Comment') : undefined,
+        visible(comments.id, 'Comment'),
         condition
       )
     )
