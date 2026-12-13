@@ -1,6 +1,6 @@
 'use client';
 
-import { Delete, Edit, MoreVert, ReportProblem } from '@mui/icons-material';
+import { Edit, MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   Box,
   Divider,
@@ -35,6 +35,7 @@ import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import CommentForm from '../common/CommentForm.tsx';
 import CommentList from '../common/CommentList.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
@@ -258,12 +259,7 @@ export default function ChapterReadView({
                 </ListItemIcon>
                 <ListItemText primary={dictionary.edit} />
               </MenuItem>,
-              <MenuItem key="delete" onClick={handleDeleteClick}>
-                <ListItemIcon>
-                  <Delete fontSize="small" />
-                </ListItemIcon>
-                <ListItemText primary={dictionary.delete} />
-              </MenuItem>
+              <DeleteMenuItem key="delete" onClick={handleDeleteClick} />
             ]
           : [
               authenticated && (
