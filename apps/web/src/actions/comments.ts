@@ -33,6 +33,25 @@ export async function createComment(
   return { success: true };
 }
 
+export async function updateComment(
+  subject: ContentRef,
+  commentId: number,
+  comment: string
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`${commentsPath(subject)}/${commentId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ comment })
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  expireTags([cacheTagFor(subject)]);
+
+  return { success: true };
+}
+
 export async function deleteComment(
   subject: ContentRef,
   commentId: number

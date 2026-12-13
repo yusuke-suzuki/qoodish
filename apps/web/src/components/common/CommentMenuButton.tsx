@@ -1,4 +1,4 @@
-import { MoreVert, ReportProblem } from '@mui/icons-material';
+import { Edit, MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   IconButton,
   ListItemIcon,
@@ -21,13 +21,15 @@ type Props = {
   onReportClick: (comment: CommentItem) => void;
   currentProfile?: Profile | null;
   onDeleteClick?: (comment: CommentItem) => void;
+  onEditClick?: (comment: CommentItem) => void;
 };
 
 export default function CommentMenuButton({
   comment,
   onReportClick,
   currentProfile,
-  onDeleteClick
+  onDeleteClick,
+  onEditClick
 }: Props) {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -44,6 +46,12 @@ export default function CommentMenuButton({
     setAnchorEl(null);
 
     onReportClick(comment);
+  };
+
+  const handleEditClick = () => {
+    setAnchorEl(null);
+
+    onEditClick?.(comment);
   };
 
   const handleDeleteClick = () => {
@@ -102,6 +110,14 @@ export default function CommentMenuButton({
               <ReportProblem fontSize="small" />
             </ListItemIcon>
             <ListItemText primary={dictionary['report content']} />
+          </MenuItem>
+        )}
+        {onEditClick && isAuthor && (
+          <MenuItem onClick={handleEditClick}>
+            <ListItemIcon>
+              <Edit fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary={dictionary.edit} />
           </MenuItem>
         )}
         {onDeleteClick && comment.deletable && (
