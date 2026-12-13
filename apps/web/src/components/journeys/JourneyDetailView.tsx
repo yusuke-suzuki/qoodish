@@ -395,7 +395,7 @@ export default function JourneyDetailView({
       variant: 'success'
     });
     setDeleteOpen(false);
-    router.push(`/${lang}/journeys`);
+    router.replace(`/${lang}/journeys`);
   };
 
   const formatDay = (value: string) => formatLocal(value, DAY_OPTIONS);
