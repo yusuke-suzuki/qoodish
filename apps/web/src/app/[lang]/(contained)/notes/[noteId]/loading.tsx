@@ -1,5 +1,5 @@
-import PinDetailSkeleton from '../../../../../components/pins/PinDetailSkeleton.tsx';
+import NoteDetailSkeleton from '../../../../../components/notes/NoteDetailSkeleton.tsx';
 
 export default function Loading() {
-  return <PinDetailSkeleton />;
+  return <NoteDetailSkeleton />;
 }
