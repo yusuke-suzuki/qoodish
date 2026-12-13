@@ -13,9 +13,11 @@ import {
 } from '../../../../../../lib/chapters.ts';
 import { getMap } from '../../../../../../lib/maps.ts';
 import { getUserJournal } from '../../../../../../lib/users.ts';
+import { chapterText } from '../../../../../../utils/chapterContent.ts';
 import { chapterTitle } from '../../../../../../utils/chapterTitle.ts';
 import { getDictionary } from '../../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../../utils/locales.ts';
+import { metaDescription } from '../../../../../../utils/metaDescription.ts';
 import {
   buildAlternates,
   defaultOgImage,
@@ -34,7 +36,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const chapter = await getChapter(chapterId, lang);
 
   const title = chapter ? chapterTitle(dict, chapter) : 'Qoodish';
-  const description = dict['meta description'];
+  const description = metaDescription(
+    chapter && chapterText(chapter.content),
+    dict['meta description']
+  );
   const keywords = `${
     chapter?.title ? `${chapter.title}, ` : ''
   }Qoodish, qoodish, 食べ物, グルメ, 食事, マップ, 地図, 友だち, グループ, 旅行, 観光, 観光スポット, maps, travel, food, group, trip`;
