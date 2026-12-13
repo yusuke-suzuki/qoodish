@@ -3,6 +3,7 @@ import {
   Avatar,
   Box,
   List,
+  ListItem,
   ListItemAvatar,
   ListItemButton,
   ListItemText
@@ -43,42 +44,49 @@ function MapChapterList({ chapters }: Props) {
   return (
     <List disablePadding>
       {chapters.map((chapter) => (
-        <ListItemButton
+        <ListItem
           key={chapter.id}
           divider
+          disablePadding
           disableGutters
-          href={`/${lang}/chapters/${chapter.id}`}
-          LinkComponent={Link}
+          secondaryAction={
+            <AuthorAvatar
+              author={chapter.author}
+              sx={{
+                width: 24,
+                height: 24
+              }}
+            />
+          }
         >
-          <ListItemAvatar>
-            <Avatar
-              alt={chapter.title}
-              variant="rounded"
-              src={chapter.image?.avatar}
-            >
-              <HistoryEdu />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText
-            primary={chapter.title || dictionary['untitled chapter']}
-            secondary={formatDateTime(chapter.created_at, DATE_OPTIONS)}
-            slotProps={{
-              primary: {
-                noWrap: true
-              },
-              secondary: {
-                noWrap: true
-              }
-            }}
-          />
-          <AuthorAvatar
-            author={chapter.author}
-            sx={{
-              width: 24,
-              height: 24
-            }}
-          />
-        </ListItemButton>
+          <ListItemButton
+            disableGutters
+            href={`/${lang}/chapters/${chapter.id}`}
+            LinkComponent={Link}
+          >
+            <ListItemAvatar>
+              <Avatar
+                alt={chapter.title}
+                variant="rounded"
+                src={chapter.image?.avatar}
+              >
+                <HistoryEdu />
+              </Avatar>
+            </ListItemAvatar>
+            <ListItemText
+              primary={chapter.title || dictionary['untitled chapter']}
+              secondary={formatDateTime(chapter.created_at, DATE_OPTIONS)}
+              slotProps={{
+                primary: {
+                  noWrap: true
+                },
+                secondary: {
+                  noWrap: true
+                }
+              }}
+            />
+          </ListItemButton>
+        </ListItem>
       ))}
     </List>
   );
