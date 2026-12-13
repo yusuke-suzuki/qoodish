@@ -1,7 +1,9 @@
 'use client';
 
 import { type ButtonProps, DialogContentText } from '@mui/material';
+import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
+import useDictionary from '../../hooks/useDictionary.ts';
 import AppDialog from './AppDialog.tsx';
 
 type Props = {
@@ -25,6 +27,7 @@ function ConfirmDialog({
   onClose,
   onConfirm
 }: Props) {
+  const dictionary = useDictionary();
   const [loading, setLoading] = useState(false);
 
   const handleConfirm = async () => {
@@ -32,6 +35,8 @@ function ConfirmDialog({
 
     try {
       await onConfirm();
+    } catch {
+      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
     } finally {
       setLoading(false);
     }

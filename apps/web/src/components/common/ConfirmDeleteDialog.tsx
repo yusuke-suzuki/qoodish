@@ -1,6 +1,7 @@
 'use client';
 
 import { Checkbox, DialogContentText, FormControlLabel } from '@mui/material';
+import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import AppDialog from './AppDialog.tsx';
@@ -34,6 +35,8 @@ function ConfirmDeleteDialog({
 
     try {
       await onConfirm();
+    } catch {
+      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
     } finally {
       setLoading(false);
     }
