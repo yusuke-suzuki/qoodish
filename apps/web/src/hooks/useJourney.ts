@@ -95,6 +95,7 @@ type Args = {
   initialJourney: Journey | null;
   canRecord: boolean;
   onCheckin: (pin: Pin) => void;
+  onCheckinFailed: (pin: Pin) => void;
   onPosition: (position: GeolocationPosition) => void;
   onLocationError: () => void;
   onPaused: (reason: PauseReason) => void;
@@ -112,6 +113,7 @@ export default function useJourney({
   initialJourney,
   canRecord,
   onCheckin,
+  onCheckinFailed,
   onPosition,
   onLocationError,
   onPaused,
@@ -137,6 +139,7 @@ export default function useJourney({
   const lastPositionAtRef = useRef<number | null>(null);
 
   const pendingCheckinsRef = useRef(new Set<number>());
+  const failedCheckinsRef = useRef(new Set<number>());
 
   // resume and start hand a fix to processPosition after awaiting the device,
   // which can take the best part of a minute; a router refresh landing in that
@@ -157,6 +160,11 @@ export default function useJourney({
   const trailDirtyRef = useRef(false);
 
   const commitJourney = (next: Journey | null) => {
+    if (next?.id !== journeyRef.current?.id) {
+      pendingCheckinsRef.current.clear();
+      failedCheckinsRef.current.clear();
+    }
+
     journeyRef.current = next;
     setJourney(next);
   };
@@ -338,19 +346,34 @@ export default function useJourney({
     pendingCheckinsRef.current.add(pin.id);
     departuresRef.current = withoutDeparture(departuresRef.current, pin.id);
 
-    const { success, data } = await addCheckin(current.id, pin.id);
-
-    pendingCheckinsRef.current.delete(pin.id);
-
-    if (!success || !data) {
-      return;
-    }
+    const result = await addCheckin(current.id, pin.id).catch(() => ({
+      success: false,
+      data: null,
+      unconfirmed: true
+    }));
 
     const latest = journeyRef.current;
 
     if (!latest || latest.id !== current.id) {
       return;
     }
+
+    if (!result.unconfirmed) {
+      pendingCheckinsRef.current.delete(pin.id);
+    }
+
+    const data = result.success ? result.data : null;
+
+    if (!data) {
+      if (!failedCheckinsRef.current.has(pin.id)) {
+        failedCheckinsRef.current.add(pin.id);
+        onCheckinFailed(pin);
+      }
+
+      return;
+    }
+
+    failedCheckinsRef.current.delete(pin.id);
 
     commitJourney({ ...latest, checkins: [...latest.checkins, data] });
 

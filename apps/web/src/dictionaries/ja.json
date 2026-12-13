@@ -375,6 +375,7 @@
   "start journey checkin": "この地図上のピンに近づくと、自動でチェックインします。マイルストーンに設定したピンまで歩いてみましょう。",
   "start journey journal": "チェックインごとに画像やメモを追加できます。発見やひらめきを自由に書き出してみましょう。",
   "checked in": "{name} にチェックインしました！",
+  "checkin failed": "{name} にチェックインできませんでした。",
   "end journey location": "位置情報の取得を終了します。",
   "end journey journal": "あなたの手帳に旅の 1 ページを追加できます。発見やひらめきを自由に書き出してみましょう。",
   "publish": "公開",
