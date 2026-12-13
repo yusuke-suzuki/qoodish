@@ -1,6 +1,6 @@
 'use client';
 
-import { HistoryEdu, MoreVert } from '@mui/icons-material';
+import { Edit, HistoryEdu, MoreVert } from '@mui/icons-material';
 import {
   Box,
   CardActionArea,
@@ -208,6 +208,18 @@ function UserChapters({ chapters: initialChapters }: { chapters: Chapter[] }) {
         open={Boolean(menuAnchor)}
         onClose={closeMenu}
       >
+        {menuChapter && (
+          <MenuItem
+            component={Link}
+            href={`/${lang}/chapters/${menuChapter.id}/edit`}
+            onClick={closeMenu}
+          >
+            <ListItemIcon>
+              <Edit fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary={dictionary.edit} />
+          </MenuItem>
+        )}
         <DeleteMenuItem onClick={handleDeleteClick} />
       </Menu>
 
