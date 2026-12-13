@@ -19,7 +19,7 @@ import { chapters, comments } from '../../db/schema.ts';
 import { first } from '../../routing.ts';
 import { SEARCH_LIMIT, searchCondition } from '../../search.ts';
 import { id, pathParams, queryParams, searchInput } from '../../validation.ts';
-import { publicChapter } from '../../visibility.ts';
+import { publicChapter, visible } from '../../visibility.ts';
 
 const app = new Hono<AppEnv>();
 
@@ -76,7 +76,8 @@ app.get('/:id', pathParams(z.object({ id })), async (c) => {
             and(
               eq(comments.commentableType, 'Chapter'),
               eq(comments.commentableId, chapters.id),
-              ne(comments.status, 'deleted')
+              ne(comments.status, 'deleted'),
+              visible(comments.id, 'Comment')
             )
           )
           .as('comments_count')
@@ -108,7 +109,7 @@ app.get(
       db,
       commentsOn('Chapter', idList([chapter.id])),
       {
-        visibleOnly: false
+        visibleOnly: true
       }
     );
 

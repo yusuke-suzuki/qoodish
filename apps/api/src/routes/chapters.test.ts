@@ -48,24 +48,24 @@ describe('chapters', () => {
         editable: false,
         liked: true,
         likes_count: 1,
-        comments_count: 2
+        comments_count: 1
       }
     });
     expect(
       (await get(`/chapters/${ids.noodleStory}`, 'alice')).body
-    ).toMatchObject({ comments_count: 1 });
+    ).toMatchObject({ comments_count: 0 });
   });
 
-  it('lists the comments of a chapter with their editable flag', async () => {
+  it('lists the comments of a chapter that are not removed', async () => {
     expect(
       await idsOf(`/chapters/${ids.noodleStory}/comments`, 'carol')
-    ).toEqual([ids.chapterComment, ids.removedChapterComment]);
+    ).toEqual([ids.chapterComment]);
     expect(
-      (await get(`/chapters/${ids.noodleStory}/comments`, 'carol')).body
-    ).toMatchObject([{ editable: false }, { editable: true }]);
+      (await get(`/chapters/${ids.noodleStory}/comments`, 'bob')).body
+    ).toMatchObject([{ editable: true }]);
     expect(
       await idsOf(`/chapters/${ids.noodleStory}/comments`, 'alice')
-    ).toEqual([ids.removedChapterComment]);
+    ).toEqual([]);
   });
 
   it('pages the feed by next_timestamp', async () => {
@@ -146,15 +146,16 @@ describe('POST/DELETE /chapters/:chapterId/like', () => {
 });
 
 describe('POST/DELETE /chapters/:chapterId/comments/:commentId/like', () => {
-  it('answers 404 on a deleted comment or one on another chapter', async () => {
+  it('answers 404 on a deleted, removed or misplaced comment', async () => {
     const statuses = await Promise.all(
       [
         `/chapters/${ids.noodleStory}/comments/${ids.deletedChapterComment}/like`,
+        `/chapters/${ids.noodleStory}/comments/${ids.removedChapterComment}/like`,
         `/chapters/${ids.cafeStory}/comments/${ids.chapterComment}/like`
-      ].map(async (path) => (await send('POST', path, 'alice')).status)
+      ].map(async (path) => (await send('POST', path, 'bob')).status)
     );
 
-    expect(statuses).toEqual([404, 404]);
+    expect(statuses).toEqual([404, 404, 404]);
   });
 
   it('likes a comment on a chapter and answers with the comment', async () => {
@@ -235,6 +236,18 @@ describe('comments on a chapter', () => {
     expect(await commentRevisionsOf(created.body.id)).toEqual([
       { body: 'Mine', status: 'published', userId: ids.bob }
     ]);
+  });
+
+  it('answers 404 on a comment removed by moderation and leaves it as it was', async () => {
+    const path = `/chapters/${ids.noodleStory}/comments/${ids.removedChapterComment}`;
+    const before = await commentRevisionsOf(ids.removedChapterComment);
+    const statuses = [
+      await send('PATCH', path, 'carol', { comment: 'Reworded' }),
+      await send('DELETE', path, 'carol')
+    ];
+
+    expect(statuses.map(({ status }) => status)).toEqual([404, 404]);
+    expect(await commentRevisionsOf(ids.removedChapterComment)).toEqual(before);
   });
 
   it('answers 404 on a chapter the user cannot read', async () => {

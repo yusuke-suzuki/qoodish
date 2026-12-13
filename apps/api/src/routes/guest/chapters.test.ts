@@ -40,12 +40,12 @@ const noodleStory = {
 };
 
 describe('GET /guest/chapters', () => {
-  it('serializes a public chapter with its comment count', async () => {
+  it('serializes a public chapter with the count of its listed comments', async () => {
     const { status, body } = await get(`/guest/chapters/${ids.noodleStory}`);
 
     expect(status).toBe(200);
     expect(JSON.stringify(body)).toBe(
-      JSON.stringify({ ...noodleStory, comments_count: 2 })
+      JSON.stringify({ ...noodleStory, comments_count: 1 })
     );
   });
 
@@ -81,10 +81,9 @@ describe('GET /guest/chapters', () => {
     expect(body).toMatchObject({ journal: null, image: null, image_url: '' });
   });
 
-  it('lists the comments that are not deleted, removed ones included', async () => {
+  it('lists the comments that are neither deleted nor removed', async () => {
     expect(await idsOf(`/guest/chapters/${ids.noodleStory}/comments`)).toEqual([
-      ids.chapterComment,
-      ids.removedChapterComment
+      ids.chapterComment
     ]);
   });
 });

@@ -247,6 +247,7 @@ export async function ownComment(
         and(
           eq(comments.userId, userId),
           ne(comments.status, 'deleted'),
+          visible(comments.id, 'Comment'),
           eq(comments.commentableType, type),
           eq(comments.commentableId, commentableId),
           eq(comments.id, commentId)
@@ -341,7 +342,7 @@ export async function interactableComment(
           eq(comments.commentableId, commentableId),
           eq(comments.id, commentId),
           ne(comments.status, 'deleted'),
-          type === 'Note' ? visible(comments.id, 'Comment') : undefined,
+          visible(comments.id, 'Comment'),
           notBlocking(viewer, comments.userId),
           notBlockedBy(viewer, comments.userId)
         )
