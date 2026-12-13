@@ -27,5 +27,5 @@ export default function UserMaps({ maps, isOwnProfile }: Props) {
     );
   }
 
-  return <MapGridList maps={maps} />;
+  return <MapGridList maps={maps} hideAuthor />;
 }
