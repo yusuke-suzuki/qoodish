@@ -45,7 +45,8 @@ import {
   mapPermittedTo,
   noBlockBetween,
   referenceableMap,
-  type Viewer
+  type Viewer,
+  visible
 } from './visibility.ts';
 import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
@@ -318,7 +319,16 @@ export async function answerInvitation(
   const pending = and(
     eq(coauthorshipInvitations.id, id),
     eq(coauthorshipInvitations.inviteeId, inviteeId),
-    eq(coauthorshipInvitations.status, PENDING)
+    eq(coauthorshipInvitations.status, PENDING),
+    answer === 'accepted'
+      ? inArray(
+          coauthorshipInvitations.mapId,
+          db
+            .select({ id: maps.id })
+            .from(maps)
+            .where(and(eq(maps.status, 'published'), visible(maps.id, 'Map')))
+        )
+      : undefined
   );
   const { mapId } = first(
     await db

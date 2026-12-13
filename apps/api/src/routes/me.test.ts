@@ -894,6 +894,58 @@ describe('POST /me/coauthorship_invitations/:id/accept and /decline', () => {
   });
 });
 
+describe('answering an invitation to a map that is gone', () => {
+  async function invite(name: string) {
+    const map = await send('POST', '/maps', 'alice', {
+      name,
+      description: 'Soon gone'
+    });
+    const invited = await send(
+      'POST',
+      `/maps/${map.body.id}/coauthorship_invitations`,
+      'alice',
+      { user_id: ids.carol }
+    );
+
+    return { mapId: map.body.id as number, id: invited.body.id as number };
+  }
+
+  it('refuses to accept one to a map removed by moderation', async () => {
+    const { mapId, id } = await invite('Taken down');
+
+    await db()
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Map',
+        moderatableId: mapId,
+        outcome: 'removed',
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: at(40)
+      });
+
+    expect(
+      (await send('POST', `/me/coauthorship_invitations/${id}/accept`, 'carol'))
+        .status
+    ).toBe(404);
+    expect(await coauthorsOf(mapId)).toEqual([]);
+  });
+
+  it('refuses to accept one to a deleted map but lets the invitee decline it', async () => {
+    const { mapId, id } = await invite('Short-lived');
+
+    await send('DELETE', `/maps/${mapId}`, 'alice');
+
+    const path = `/me/coauthorship_invitations/${id}`;
+
+    expect((await send('POST', `${path}/accept`, 'carol')).status).toBe(404);
+    expect(await coauthorsOf(mapId)).toEqual([]);
+    expect((await send('POST', `${path}/decline`, 'carol')).body).toMatchObject(
+      { status: 'declined' }
+    );
+  });
+});
+
 describe('answering an unknown invitation', () => {
   it('answers 404 for an unknown invitation or answer', async () => {
     expect(
