@@ -46,7 +46,12 @@ app.post(
   jsonBody(grantInput),
   async (c) =>
     c.json<StaffMember>(
-      await grantRole(c.get('db'), c.req.valid('json').email, c.get('roleId')),
+      await grantRole(
+        c.get('db'),
+        c.get('staffMember'),
+        c.req.valid('json').email,
+        c.get('roleId')
+      ),
       201
     )
 );
