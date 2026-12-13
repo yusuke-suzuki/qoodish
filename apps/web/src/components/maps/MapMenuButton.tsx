@@ -1,5 +1,4 @@
 import {
-  Delete,
   Edit,
   MoreVert,
   PersonAdd,
@@ -21,6 +20,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';
 import CoauthorInviteDialog from './CoauthorInviteDialog.tsx';
 
@@ -193,21 +193,7 @@ export default function MapMenuButton({
           </MenuItem>
         )}
 
-        {isAuthor && (
-          <MenuItem onClick={handleDeleteClick}>
-            <ListItemIcon>
-              <Delete color="error" fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={dictionary.delete}
-              slotProps={{
-                primary: {
-                  color: 'error'
-                }
-              }}
-            />
-          </MenuItem>
-        )}
+        {isAuthor && <DeleteMenuItem onClick={handleDeleteClick} />}
       </Menu>
 
       <CoauthorInviteDialog
