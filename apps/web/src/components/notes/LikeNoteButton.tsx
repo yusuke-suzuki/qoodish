@@ -39,8 +39,6 @@ export default function LikeNoteButton({
           : await unlikeNote(note.pin.id, note.id);
 
         if (result.success) {
-          const message = next ? 'liked!' : 'unliked';
-          enqueueSnackbar(dictionary[message], { variant: 'info' });
           return;
         }
 

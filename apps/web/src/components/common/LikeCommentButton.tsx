@@ -40,9 +40,6 @@ export default function LikeCommentButton({
           : await unlikeComment(subject, comment.id);
 
         if (result.success) {
-          const message = next ? 'liked!' : 'unliked';
-          enqueueSnackbar(dictionary[message], { variant: 'info' });
-
           if (onSaved) {
             onSaved();
           }
