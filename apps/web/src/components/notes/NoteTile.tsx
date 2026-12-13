@@ -14,10 +14,17 @@ type Props = {
   href: string;
   images: ImageVariants[];
   name: string;
+  authorName?: string;
   mapName: string;
 };
 
-export default function NoteTile({ href, images, name, mapName }: Props) {
+export default function NoteTile({
+  href,
+  images,
+  name,
+  authorName,
+  mapName
+}: Props) {
   const [image] = images;
 
   return (
@@ -65,6 +72,17 @@ export default function NoteTile({ href, images, name, mapName }: Props) {
       <Typography variant="subtitle2" component="h3" noWrap sx={{ mt: 1 }}>
         {name}
       </Typography>
+
+      {authorName && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          noWrap
+          sx={{ display: 'block' }}
+        >
+          {authorName}
+        </Typography>
+      )}
 
       <Typography
         variant="caption"

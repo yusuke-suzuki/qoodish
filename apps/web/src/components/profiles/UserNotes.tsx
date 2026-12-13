@@ -63,7 +63,7 @@ export default function UserNotes({
 
       <LoadingStatus loading={isPending} />
 
-      <NoteGridList notes={notes} loading={isPending} />
+      <NoteGridList notes={notes} loading={isPending} hideAuthor />
 
       <Stack alignItems="center" sx={{ mt: 2 }}>
         {canLoadMore && (
