@@ -149,7 +149,7 @@ export default function PinMenuButton({
             onClick={handleBlockClick}
           />
         )}
-        {!isAuthor && (
+        {pin && pin.reportable !== false && (
           <MenuItem onClick={handleReportClick}>
             <ListItemIcon>
               <ReportProblem fontSize="small" />
