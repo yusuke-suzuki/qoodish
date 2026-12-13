@@ -15,6 +15,7 @@ import {
 } from '../../../../../lib/users.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
+import { metaDescription } from '../../../../../utils/metaDescription.ts';
 import {
   buildAlternates,
   defaultOgImage,
@@ -34,7 +35,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const profile = await getProfile(userId, lang);
 
   const title = profile ? `${profile.name} | Qoodish` : 'Qoodish';
-  const description = profile?.biography || dict['meta description'];
+  const description = metaDescription(
+    profile?.biography,
+    dict['meta description']
+  );
   const thumbnailUrl = profile?.image?.ogp ?? defaultOgImage(lang);
   const path = `/users/${userId}`;
 

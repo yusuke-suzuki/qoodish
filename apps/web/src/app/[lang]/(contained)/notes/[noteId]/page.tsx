@@ -6,6 +6,7 @@ import { getServerAuthState } from '../../../../../lib/auth.ts';
 import { getNote } from '../../../../../lib/notes.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
+import { metaDescription } from '../../../../../utils/metaDescription.ts';
 import {
   buildAlternates,
   defaultOgImage,
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pin = note?.pin;
 
   const title = note ? notePageTitle(dict, note) : 'Qoodish';
-  const description = note ? note.body : dict['meta description'];
+  const description = metaDescription(note?.body, dict['meta description']);
   const keywords = `${
     pin ? `${pin.map.name}, ${pin.name}, ` : ''
   }Qoodish, qoodish, 食べ物, グルメ, 食事, マップ, 地図, 友だち, グループ, 旅行, 観光, 観光スポット, maps, travel, food, group, trip`;
