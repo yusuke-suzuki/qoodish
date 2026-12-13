@@ -1,11 +1,26 @@
 import { Box, Button, Stack, TextField } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
-import { type ReactNode, useContext, useState, useTransition } from 'react';
+import {
+  type ReactNode,
+  useContext,
+  useState,
+  useSyncExternalStore,
+  useTransition
+} from 'react';
 import type { ContentRef } from '../../../types/index.ts';
 import { createComment } from '../../actions/comments.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import PosterAvatar from './PosterAvatar.tsx';
+
+export const COMMENT_FORM_ID = 'comment';
+
+const subscribeToHash = (onChange: () => void) => {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+};
+
+const linkedToForm = () => window.location.hash === `#${COMMENT_FORM_ID}`;
 
 type Props = {
   subject: ContentRef;
@@ -16,7 +31,13 @@ type Props = {
 const CommentForm = ({ subject, onCommentAdded, collapsedAction }: Props) => {
   const { authenticated, setSignInRequired } = useContext(AuthContext);
 
-  const [active, setActive] = useState(false);
+  const linked = useSyncExternalStore(
+    subscribeToHash,
+    linkedToForm,
+    () => false
+  );
+  const [toggled, setActive] = useState<boolean | null>(null);
+  const active = toggled ?? linked;
   const [comment, setComment] = useState('');
   const [isPending, startTransition] = useTransition();
 
@@ -48,7 +69,7 @@ const CommentForm = ({ subject, onCommentAdded, collapsedAction }: Props) => {
   };
 
   return (
-    <Stack width="100%" spacing={1}>
+    <Stack id={COMMENT_FORM_ID} width="100%" spacing={1}>
       <Box
         display="flex"
         alignItems="center"
