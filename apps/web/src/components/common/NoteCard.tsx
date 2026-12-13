@@ -74,6 +74,7 @@ export default function NoteCard({
         author={note.author}
         map={pin.map}
         createdAt={note.created_at}
+        href={detail ? undefined : localePath(notePath)}
         action={
           <NoteMenuButton
             note={note}
@@ -82,7 +83,6 @@ export default function NoteCard({
             onReportClick={() => setDialog('report')}
             onMuted={onMuted}
             onBlocked={onBlocked}
-            hideDetail={detail}
           />
         }
       />
