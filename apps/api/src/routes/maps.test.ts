@@ -645,8 +645,8 @@ describe('POST /maps/:mapId/coauthorship_invitations', () => {
   });
 
   it('answers 422 for a pending invitation, the author or a coauthor', async () => {
-    const pending = await invite(ids.ramen, 'carol', ids.bob);
-    const author = await invite(ids.ramen, 'carol', ids.alice);
+    const pending = await invite(ids.ramen, 'alice', ids.bob);
+    const author = await invite(ids.ramen, 'alice', ids.alice);
     const coauthor = await invite(ids.ramen, 'alice', ids.carol);
 
     expect(pending).toMatchObject({
@@ -659,9 +659,10 @@ describe('POST /maps/:mapId/coauthorship_invitations', () => {
     expect(coauthor.body.detail).toBe('The user is already a coauthor.');
   });
 
-  it('answers 404 for an unknown user or a map the user cannot edit', async () => {
+  it('answers 404 for an unknown user or a map the user does not own', async () => {
     expect((await invite(ids.ramen, 'alice', 999)).status).toBe(404);
     expect((await invite(ids.cafe, 'carol', ids.alice)).status).toBe(404);
+    expect((await invite(ids.ramen, 'carol', ids.bob)).status).toBe(404);
   });
 
   it('answers 404 without a user id and 400 for one of the wrong type', async () => {
@@ -692,25 +693,12 @@ describe('invitations across a block', () => {
     });
   });
 
-  it('answers 422 when the map author blocks the invitee a coauthor invites', async () => {
-    await db()
-      .insert(coauthorships)
-      .values({
-        mapId: ids.cafe,
-        userId: ids.carol,
-        createdAt: at(30),
-        updatedAt: at(30)
-      });
-
-    expect((await invite(ids.cafe, 'carol', ids.alice)).status).toBe(422);
-  });
-
   it('answers 422 when the invitee blocks the inviter', async () => {
     await db()
       .insert(blocks)
-      .values({ blockerId: ids.bob, blockedId: ids.carol, createdAt: at(31) });
+      .values({ blockerId: ids.carol, blockedId: ids.bob, createdAt: at(31) });
 
-    expect(await invite(ids.ramen, 'carol', ids.bob)).toMatchObject({
+    expect(await invite(ids.cafe, 'bob', ids.carol)).toMatchObject({
       status: 422
     });
   });
@@ -720,7 +708,7 @@ describe('PUT /maps/:id', () => {
   it('lets a coauthor revise everything but the privacy, carrying the images', async () => {
     const { status, body } = await send('PUT', `/maps/${ids.ramen}`, 'carol', {
       name: 'Tokyo Noodles',
-      private: true
+      private: false
     });
     const revisions = await mapRevisionsOf(ids.ramen);
 
@@ -737,6 +725,24 @@ describe('PUT /maps/:id', () => {
       private: false,
       imageIds: [ids.ramenImage]
     });
+  });
+
+  it('answers 403 when a coauthor changes the privacy and writes nothing', async () => {
+    const before = await mapRevisionsOf(ids.ramen);
+
+    expect(
+      await send(
+        'PATCH',
+        `/maps/${ids.ramen}`,
+        'carol',
+        { name: 'Hidden Noodles', private: true },
+        'ja'
+      )
+    ).toEqual({
+      status: 403,
+      body: { title: 'Forbidden', detail: '許可されていない操作です。' }
+    });
+    expect(await mapRevisionsOf(ids.ramen)).toHaveLength(before.length);
   });
 
   it('appends nothing when the map stays the same', async () => {

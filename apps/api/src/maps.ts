@@ -350,6 +350,14 @@ export function reviseMap(
     const map = await read();
     const current = currentMapContent(map);
 
+    if (
+      changes.private !== undefined &&
+      changes.private !== current.private &&
+      !mapRolePermits(mapRoleOf(map, editorId, true), 'change_visibility')
+    ) {
+      throw new ApiError('Forbidden');
+    }
+
     await writeMapRevision(db, map, {
       editorId,
       content: {
@@ -358,12 +366,7 @@ export function reviseMap(
         description: changes.description ?? current.description,
         latitude: changes.latitude ?? current.latitude,
         longitude: changes.longitude ?? current.longitude,
-        private: mapRolePermits(
-          mapRoleOf(map, editorId, true),
-          'change_visibility'
-        )
-          ? (changes.private ?? current.private)
-          : current.private
+        private: changes.private ?? current.private
       },
       imageIds: changes.imageIds
     });
