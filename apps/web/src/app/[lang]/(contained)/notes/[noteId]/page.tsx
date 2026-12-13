@@ -9,7 +9,8 @@ import { localePath } from '../../../../../utils/locales.ts';
 import {
   buildAlternates,
   defaultOgImage,
-  ogImages
+  ogImages,
+  pageRobots
 } from '../../../../../utils/metadata.ts';
 import { notePageTitle } from '../../../../../utils/noteTitle.ts';
 import { noteStructuredData } from '../../../../../utils/structuredData.ts';
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     keywords,
-    robots: !pin || pin.map.private ? 'noindex' : undefined,
+    robots: pageRobots(Boolean(pin) && !pin?.map.private),
     alternates: buildAlternates(lang, path),
     openGraph: {
       type: 'article',

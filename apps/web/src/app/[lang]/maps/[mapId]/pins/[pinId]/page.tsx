@@ -15,7 +15,8 @@ import { localePath } from '../../../../../../utils/locales.ts';
 import {
   buildAlternates,
   defaultOgImage,
-  ogImages
+  ogImages,
+  pageRobots
 } from '../../../../../../utils/metadata.ts';
 import { pinDescription } from '../../../../../../utils/pinDescription.ts';
 import { pinPhotos } from '../../../../../../utils/pinPhotos.ts';
@@ -46,8 +47,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     keywords,
-    robots:
-      !pin || pin.map.private || pin.notes.length === 0 ? 'noindex' : undefined,
+    robots: pageRobots(
+      Boolean(pin) && !pin?.map.private && (pin?.notes.length ?? 0) > 0
+    ),
     alternates: buildAlternates(lang, path),
     openGraph: {
       type: 'article',

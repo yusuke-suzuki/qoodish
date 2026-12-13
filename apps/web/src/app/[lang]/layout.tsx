@@ -9,7 +9,12 @@ import ShellProvider from '../../components/layouts/ShellProvider.tsx';
 import { THEME_COLOR } from '../../utils/brand.ts';
 import { getDictionary } from '../../utils/getDictionary.ts';
 import { isLocale, LOCALES } from '../../utils/locales.ts';
-import { defaultOgImage, ogImages, SITE_ORIGIN } from '../../utils/metadata.ts';
+import {
+  defaultOgImage,
+  ogImages,
+  pageRobots,
+  SITE_ORIGIN
+} from '../../utils/metadata.ts';
 import { siteStructuredData } from '../../utils/structuredData.ts';
 import { fontVariables } from '../fonts.ts';
 import Providers from './Providers.tsx';
@@ -43,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     metadataBase: new URL(SITE_ORIGIN),
     title: 'Qoodish',
     description: dict['meta description'],
-    robots: process.env.APP_ENV !== 'production' ? 'noindex' : undefined,
+    robots: pageRobots(true),
     icons: {
       icon: [
         { url: '/icons/icon_x32.png', sizes: '32x32', type: 'image/png' },
