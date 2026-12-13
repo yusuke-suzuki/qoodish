@@ -382,10 +382,12 @@ export default function JourneyDetailView({
   };
 
   const handleDeleteConfirm = async () => {
-    const { success } = await deleteJourney(journey.id);
+    const result = await deleteJourney(journey.id).catch(() => null);
 
-    if (!success) {
-      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete journey failed'], {
+        variant: 'error'
+      });
       return;
     }
 

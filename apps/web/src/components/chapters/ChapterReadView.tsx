@@ -133,14 +133,16 @@ export default function ChapterReadView({
   };
 
   const handleDeleteConfirm = async () => {
-    const { success } = await deleteChapter(
+    const result = await deleteChapter(
       chapter.id,
       chapter.map_id,
       chapter.author.id
-    );
+    ).catch(() => null);
 
-    if (!success) {
-      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete chapter failed'], {
+        variant: 'error'
+      });
       return;
     }
 

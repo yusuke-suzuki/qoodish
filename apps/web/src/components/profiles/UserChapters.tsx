@@ -64,14 +64,16 @@ function UserChapters({ chapters: initialChapters }: { chapters: Chapter[] }) {
     }
 
     const target = deleteTarget;
-    const { success } = await deleteChapter(
+    const result = await deleteChapter(
       target.id,
       target.map_id,
       target.author.id
-    );
+    ).catch(() => null);
 
-    if (!success) {
-      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete chapter failed'], {
+        variant: 'error'
+      });
       return;
     }
 

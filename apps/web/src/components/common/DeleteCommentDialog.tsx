@@ -40,11 +40,13 @@ const DeleteCommentDialog = ({
         return;
       }
 
-      enqueueSnackbar(result.error ?? dictionary['an error occurred'], {
+      enqueueSnackbar(result.error ?? dictionary['delete comment failed'], {
         variant: 'error'
       });
     } catch (_error) {
-      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+      enqueueSnackbar(dictionary['delete comment failed'], {
+        variant: 'error'
+      });
     }
   };
 
