@@ -3,36 +3,24 @@
 import { Edit, HistoryEdu, MoreVert } from '@mui/icons-material';
 import {
   Box,
-  CardActionArea,
-  CardMedia,
-  Chip,
   Divider,
   IconButton,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
-  Paper,
-  Typography
+  Paper
 } from '@mui/material';
 import { useParams, useRouter } from 'next/navigation';
 import { type MouseEvent, useState } from 'react';
 import type { Chapter } from '../../../types/index.ts';
 import useDeleteChapter from '../../hooks/useDeleteChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
+import ChapterCard from '../chapters/ChapterCard.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
-
-const THUMBNAIL_SIZE = { xs: 80, sm: 100 };
-
-const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric'
-};
 
 function UserChapters({
   chapters: initialChapters,
@@ -43,7 +31,6 @@ function UserChapters({
 }) {
   const dictionary = useDictionary();
   const { lang } = useParams<{ lang: string }>();
-  const formatDateTime = useLocalDateTime();
   const router = useRouter();
   const deleteChapter = useDeleteChapter();
 
@@ -94,88 +81,7 @@ function UserChapters({
       <Paper variant="outlined">
         {chapters.map((chapter, index) => (
           <Box key={chapter.id}>
-            <CardActionArea
-              component={Link}
-              href={`/${lang}/chapters/${chapter.id}`}
-              sx={{ p: 2, display: 'flex', gap: 2, alignItems: 'flex-start' }}
-            >
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
-                  variant="h6"
-                  component="h3"
-                  sx={{
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden'
-                  }}
-                >
-                  {chapter.title || dictionary['untitled chapter']}
-                </Typography>
-
-                {chapter.map?.name && (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{
-                      mt: 0.5,
-                      display: '-webkit-box',
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden'
-                    }}
-                  >
-                    {chapter.map.name}
-                  </Typography>
-                )}
-
-                <Box
-                  sx={{
-                    mt: 1.5,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1
-                  }}
-                >
-                  <Typography variant="caption" color="text.secondary">
-                    {formatDateTime(chapter.created_at, DATE_OPTIONS)}
-                  </Typography>
-                  {chapter.status === 'draft' && (
-                    <Chip label={dictionary.draft} size="small" />
-                  )}
-                </Box>
-              </Box>
-
-              {chapter.image ? (
-                <CardMedia
-                  component="img"
-                  image={chapter.image.card}
-                  alt=""
-                  sx={{
-                    width: THUMBNAIL_SIZE,
-                    height: THUMBNAIL_SIZE,
-                    flexShrink: 0,
-                    borderRadius: 1,
-                    objectFit: 'cover'
-                  }}
-                />
-              ) : (
-                <Box
-                  sx={{
-                    width: THUMBNAIL_SIZE,
-                    height: THUMBNAIL_SIZE,
-                    flexShrink: 0,
-                    borderRadius: 1,
-                    bgcolor: 'action.hover',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <HistoryEdu color="disabled" />
-                </Box>
-              )}
-            </CardActionArea>
+            <ChapterCard chapter={chapter} showAuthor={false} />
 
             {chapter.editable && (
               <Box
