@@ -9,11 +9,13 @@ import {
   toSearchResults
 } from '../utils/search.ts';
 import { useDebouncedSearch } from './useDebouncedSearch.ts';
+import useDictionary from './useDictionary.ts';
 import useLocalePath from './useLocalePath.ts';
 
 export function useSiteSearch(input: string | null | undefined) {
   const { authenticated } = useContext(AuthContext);
   const localePath = useLocalePath();
+  const dictionary = useDictionary();
 
   const trimmed = input?.trim() ?? '';
   const query = hasSearchableTerm(trimmed) ? trimmed : null;
@@ -33,7 +35,8 @@ export function useSiteSearch(input: string | null | undefined) {
         pins: pins.results,
         users: users.results
       },
-      localePath
+      localePath,
+      dictionary['untitled chapter']
     ),
     includesUsers: authenticated,
     active: query !== null,

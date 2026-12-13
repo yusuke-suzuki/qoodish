@@ -100,7 +100,8 @@ describe('toSearchResults', () => {
         pins: [shoyu],
         users: [{ id: 3, name: 'okayu', image: null } as UserSummary]
       },
-      localePath
+      localePath,
+      'Untitled'
     );
 
     assert.deepEqual(results, [
@@ -147,9 +148,32 @@ describe('toSearchResults', () => {
         pins: [{ ...shoyu, notes: [shoyu.notes[0]] }],
         users: []
       },
-      localePath
+      localePath,
+      'Untitled'
     );
 
     assert.equal(result.avatar, undefined);
+  });
+
+  it('names an untitled chapter by the placeholder', () => {
+    const [result] = toSearchResults(
+      {
+        maps: [],
+        chapters: [
+          {
+            id: 4,
+            title: '',
+            image: null,
+            map: { id: 1, name: 'Ramen' }
+          } as GuestChapter
+        ],
+        pins: [],
+        users: []
+      },
+      localePath,
+      'Untitled'
+    );
+
+    assert.equal(result.name, 'Untitled');
   });
 });

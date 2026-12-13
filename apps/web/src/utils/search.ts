@@ -34,7 +34,8 @@ type SearchHits = {
 
 export function toSearchResults(
   { maps, chapters, pins, users }: SearchHits,
-  localePath: (path: string) => string
+  localePath: (path: string) => string,
+  untitledChapter: string
 ): SearchResult[] {
   return [
     ...maps.map((map) => ({
@@ -48,7 +49,7 @@ export function toSearchResults(
     ...chapters.map((chapter) => ({
       type: 'chapter' as const,
       id: chapter.id,
-      name: chapter.title,
+      name: chapter.title || untitledChapter,
       detail: chapter.map.name,
       avatar: chapter.image?.avatar,
       href: localePath(`/chapters/${chapter.id}`)
