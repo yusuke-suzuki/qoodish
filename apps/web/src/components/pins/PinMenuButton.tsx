@@ -1,10 +1,4 @@
-import {
-  ArrowForward,
-  Delete,
-  Edit,
-  MoreVert,
-  ReportProblem
-} from '@mui/icons-material';
+import { Delete, Edit, MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   Divider,
   IconButton,
@@ -13,13 +7,11 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
-import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { Pin, Profile } from '../../../types/index.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
-import { localePath } from '../../utils/locales.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';
@@ -32,7 +24,6 @@ type Props = {
   onReportClick: (pin: Pin) => void;
   onMuted?: (authorId: number) => void;
   onBlocked?: (authorId: number) => void;
-  hideDetail?: boolean;
 };
 
 export default function PinMenuButton({
@@ -42,23 +33,18 @@ export default function PinMenuButton({
   onDeleteClick,
   onReportClick,
   onMuted,
-  onBlocked,
-  hideDetail
+  onBlocked
 }: Props) {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
 
-  const { push } = useRouter();
-  const { lang } = useParams<{ lang: string }>();
   const dictionary = useDictionary();
   const { pending: blockPending, block, unblock } = useBlock();
   const { pending: mutePending, mute, unmute } = useMute();
 
   const isAuthor = currentProfile?.id === pin?.author.id;
-
-  const pinPath = `/maps/${pin?.map.id}/pins/${pin?.id}`;
 
   const handleReportClick = () => {
     setAnchorEl(null);
@@ -82,12 +68,6 @@ export default function PinMenuButton({
     if (pin) {
       onDeleteClick?.(pin);
     }
-  };
-
-  const handleDetailClick = () => {
-    setAnchorEl(null);
-
-    push(localePath(lang, pinPath));
   };
 
   const handleMuteClick = async () => {
@@ -156,14 +136,6 @@ export default function PinMenuButton({
         open={Boolean(anchorEl)}
         onClose={() => setAnchorEl(null)}
       >
-        {hideDetail ? null : (
-          <MenuItem onClick={handleDetailClick}>
-            <ListItemIcon>
-              <ArrowForward fontSize="small" />
-            </ListItemIcon>
-            <ListItemText primary={dictionary.detail} />
-          </MenuItem>
-        )}
         {currentProfile && pin && !isAuthor && (
           <MuteMenuItem
             muting={Boolean(pin.author.muting)}
