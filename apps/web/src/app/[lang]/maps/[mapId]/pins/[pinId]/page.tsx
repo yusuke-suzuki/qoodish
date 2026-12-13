@@ -1,8 +1,12 @@
+import { Stack } from '@mui/material';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import JsonLd from '../../../../../../components/common/JsonLd.tsx';
 import ContainedShell from '../../../../../../components/layouts/ContainedShell.tsx';
 import PinDetailPage from '../../../../../../components/pins/PinDetailPage.tsx';
+import PinGridSkeleton from '../../../../../../components/pins/PinGridSkeleton.tsx';
+import RecommendedPins from '../../../../../../components/pins/RecommendedPins.tsx';
 import { getServerAuthState } from '../../../../../../lib/auth.ts';
 import { getMap, getMapPinProperties } from '../../../../../../lib/maps.ts';
 import { getPin } from '../../../../../../lib/pins.ts';
@@ -81,7 +85,20 @@ export default async function MapPinPage({ params }: Props) {
       <JsonLd data={pinStructuredData(pin, lang)} />
 
       <ContainedShell>
-        <PinDetailPage pin={pin} map={map} pinProperties={pinProperties} />
+        <Stack spacing={{ xs: 4, sm: 6 }}>
+          <PinDetailPage pin={pin} map={map} pinProperties={pinProperties} />
+
+          <Suspense
+            fallback={
+              <PinGridSkeleton
+                keyPrefix="skeleton-recommended-pins"
+                count={4}
+              />
+            }
+          >
+            <RecommendedPins pin={pin} lang={lang} token={token} />
+          </Suspense>
+        </Stack>
       </ContainedShell>
     </>
   );
