@@ -117,6 +117,31 @@ export function isContentEmpty(content: SerializedEditorState): boolean {
   );
 }
 
+const INLINE_NODE_TYPES = new Set(['text', 'linebreak', 'link', 'autolink']);
+
+function nodeText(node: SerializedLexicalNode): string {
+  const { text, children } = node as SerializedNodeWithChildren;
+
+  if (text !== undefined) {
+    return text;
+  }
+
+  if (node.type === 'linebreak') {
+    return '\n';
+  }
+
+  const nodes = children ?? [];
+  const separator = nodes.every((child) => INLINE_NODE_TYPES.has(child.type))
+    ? ''
+    : '\n';
+
+  return nodes.map(nodeText).join(separator);
+}
+
+export function chapterText(content: SerializedEditorState): string {
+  return rootChildren(content).map(nodeText).join('\n');
+}
+
 type ChapterSection = {
   name: string;
   images: Image[];
