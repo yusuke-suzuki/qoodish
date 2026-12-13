@@ -91,8 +91,10 @@ export default async function DiscoverPage({ params }: Props) {
             <SectionHeading
               icon={<FiberNew color="secondary" />}
               title={dict['recent notes']}
-              href={localePath(lang, '/notes')}
-              linkLabel={dict['see all']}
+              link={{
+                href: localePath(lang, '/notes'),
+                label: dict['see all']
+              }}
             />
 
             <NoteGridList notes={recentNotes} />
@@ -104,8 +106,10 @@ export default async function DiscoverPage({ params }: Props) {
             <SectionHeading
               icon={<HistoryEdu color="secondary" />}
               title={dict['recent chapters']}
-              href={localePath(lang, '/chapters')}
-              linkLabel={dict['see all']}
+              link={{
+                href: localePath(lang, '/chapters'),
+                label: dict['see all']
+              }}
             />
 
             <ChapterList chapters={recentChapters} />
