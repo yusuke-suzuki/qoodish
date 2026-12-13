@@ -3,7 +3,8 @@ import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createChapter, reviseChapter } from './chapters.ts';
 import { database } from './db/client.ts';
-import { blocks, chapters, notifications } from './db/schema.ts';
+import { blocks, chapters, maps, notifications, users } from './db/schema.ts';
+import { loadViewer } from './middleware/authenticate-user.ts';
 import { first } from './routing.ts';
 import { publishedNotifications } from './test/records.ts';
 import {
@@ -33,19 +34,34 @@ function draft(userId: number, mapId: number) {
   });
 }
 
-function revise(
+async function editor(userId: number) {
+  const [user] = await db()
+    .select({ uid: users.uid })
+    .from(users)
+    .where(eq(users.id, userId));
+  const viewer = await loadViewer(db(), user.uid);
+
+  if (!viewer) {
+    throw new Error(`No viewer for user ${userId}`);
+  }
+
+  return viewer;
+}
+
+async function revise(
   chapterId: number,
   editorId: number,
-  changes: { status?: 'draft' | 'published'; title?: string }
+  changes: { status?: 'draft' | 'published'; title?: string },
+  connection = db()
 ) {
   return reviseChapter(
-    db(),
+    connection,
     env.WEB_PUSH_QUEUE,
     async () =>
       first(
         await db().select().from(chapters).where(eq(chapters.id, chapterId))
       ),
-    { editorId, changes }
+    { editor: await editor(editorId), changes }
   );
 }
 
@@ -115,7 +131,9 @@ describe('reviseChapter', () => {
 
     await revise(edited, ids.bob, { title: 'Renamed walk' });
     await revise(own, ids.alice, { status: 'published' });
-    await revise(mapless.id, ids.bob, { status: 'published' });
+    await expect(
+      revise(mapless.id, ids.bob, { status: 'published' })
+    ).rejects.toMatchObject({ status: 422 });
 
     expect(await publishedNotifications(edited)).toEqual([]);
     expect(await publishedNotifications(own)).toEqual([]);
@@ -123,17 +141,94 @@ describe('reviseChapter', () => {
     expect(sendBatch).not.toHaveBeenCalled();
   });
 
-  it('notifies the map author across a block, which only withholds the web push', async () => {
+  it('refuses to publish on the map of an author who blocks the editor', async () => {
     const chapterId = await draft(ids.carol, ids.ramen);
-
-    await db()
+    const [block] = await db()
       .insert(blocks)
-      .values({ blockerId: ids.alice, blockedId: ids.carol, createdAt: at(2) });
-    await revise(chapterId, ids.carol, { status: 'published' });
+      .values({ blockerId: ids.alice, blockedId: ids.carol, createdAt: at(2) })
+      .returning({ id: blocks.id });
+    const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
-    expect(await publishedNotifications(chapterId)).toEqual([
-      { notifierId: ids.carol, recipientId: ids.alice }
-    ]);
+    await expect(
+      revise(chapterId, ids.carol, { status: 'published' })
+    ).rejects.toMatchObject({ status: 422 });
+    await db().delete(blocks).where(eq(blocks.id, block.id));
+
+    expect(await publishedNotifications(chapterId)).toEqual([]);
+    expect(sendBatch).not.toHaveBeenCalled();
+  });
+
+  it('refuses to publish on the map of an author who blocks the editor before the write commits', async () => {
+    const chapterId = await draft(ids.carol, ids.ramen);
+    const connection = db();
+    const batch = connection.batch.bind(connection);
+
+    vi.spyOn(connection, 'batch').mockImplementationOnce(async (queries) => {
+      await db()
+        .insert(blocks)
+        .values({
+          blockerId: ids.alice,
+          blockedId: ids.carol,
+          createdAt: at(2)
+        });
+
+      return batch(queries);
+    });
+
+    await expect(
+      revise(chapterId, ids.carol, { status: 'published' }, connection)
+    ).rejects.toMatchObject({ status: 422 });
+    await db()
+      .delete(blocks)
+      .where(
+        and(eq(blocks.blockerId, ids.alice), eq(blocks.blockedId, ids.carol))
+      );
+
+    const [stored] = await db()
+      .select({ status: chapters.status })
+      .from(chapters)
+      .where(eq(chapters.id, chapterId));
+
+    expect(stored.status).toBe('draft');
+    expect(await publishedNotifications(chapterId)).toEqual([]);
+  });
+
+  it('refuses to publish on a map that turns private before the write commits', async () => {
+    const [map] = await db()
+      .insert(maps)
+      .values({
+        userId: ids.alice,
+        name: 'Closing Soon',
+        description: 'About Closing Soon',
+        latitude: 35.681382,
+        longitude: 139.766084,
+        private: false,
+        status: 'published',
+        createdAt: at(1),
+        updatedAt: at(1)
+      })
+      .returning({ id: maps.id });
+    const chapterId = await draft(ids.bob, map.id);
+    const connection = db();
+    const batch = connection.batch.bind(connection);
+
+    vi.spyOn(connection, 'batch').mockImplementationOnce(async (queries) => {
+      await db().update(maps).set({ private: true }).where(eq(maps.id, map.id));
+
+      return batch(queries);
+    });
+
+    await expect(
+      revise(chapterId, ids.bob, { status: 'published' }, connection)
+    ).rejects.toMatchObject({ status: 422 });
+
+    const [stored] = await db()
+      .select({ status: chapters.status })
+      .from(chapters)
+      .where(eq(chapters.id, chapterId));
+
+    expect(stored.status).toBe('draft');
+    expect(await publishedNotifications(chapterId)).toEqual([]);
   });
 
   it('rebuilds the search entry only when the title or content changes', async () => {

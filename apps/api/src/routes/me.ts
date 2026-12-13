@@ -277,7 +277,7 @@ app.on(
       db,
       c.env.WEB_PUSH_QUEUE,
       () => ownChapter(db, viewer, chapterId),
-      { editorId: viewer.id, changes: c.req.valid('json') }
+      { editor: viewer, changes: c.req.valid('json') }
     );
 
     return c.json<ChapterDetail>(

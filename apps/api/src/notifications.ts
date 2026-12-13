@@ -308,8 +308,7 @@ export function recordNotification(
     notifierId,
     recipientId,
     now,
-    condition,
-    acrossBlocks = false
+    condition
   }: {
     key: NotificationKey;
     notifiable: { type: ContentType; id: number };
@@ -317,7 +316,6 @@ export function recordNotification(
     recipientId: number;
     now: string;
     condition?: SQL;
-    acrossBlocks?: boolean;
   }
 ) {
   return db
@@ -342,7 +340,7 @@ export function recordNotification(
           and(
             eq(users.id, recipientId),
             ne(users.id, notifierId),
-            acrossBlocks ? undefined : noBlockBetween(db, users.id, notifierId),
+            noBlockBetween(db, users.id, notifierId),
             condition
           )
         )
