@@ -45,7 +45,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { primaryImage, sameIds, unownedImageErrors } from './images.ts';
-import { mapRoleOf, mapRolePermits } from './map-roles.ts';
+import { mapPermissionsOf, mapRoleOf, mapRolePermits } from './map-roles.ts';
 import { propertyShape } from './pin-properties.ts';
 import { first } from './routing.ts';
 import { truncate, withoutCarriageReturns } from './text.ts';
@@ -587,6 +587,7 @@ export async function guestMaps(
         bookmarking: false,
         editable: false,
         bookmarkable: false,
+        permissions: [],
         private: row.private as boolean,
         ...primaryImage(
           row.currentRevisionId === null
@@ -643,10 +644,8 @@ export async function viewerMaps(
       return [];
     }
 
-    const editable = mapRolePermits(
-      mapRoleOf(row, viewer.id, coauthoredIds.has(row.id)),
-      'edit_map'
-    );
+    const role = mapRoleOf(row, viewer.id, coauthoredIds.has(row.id));
+    const editable = mapRolePermits(role, 'edit_map');
     const isPrivate = row.private as boolean;
 
     return [
@@ -660,6 +659,7 @@ export async function viewerMaps(
         bookmarking: bookmarkedIds.has(row.id),
         editable,
         bookmarkable: !isPrivate && !editable,
+        permissions: mapPermissionsOf(role),
         private: isPrivate,
         ...primaryImage(
           row.currentRevisionId === null

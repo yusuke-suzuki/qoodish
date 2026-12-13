@@ -1,3 +1,4 @@
+import type { MapPermission } from '@qoodish/api-contract';
 import {
   and,
   eq,
@@ -24,11 +25,7 @@ import {
   pins
 } from './db/schema.ts';
 
-import {
-  coauthoredBy,
-  type MapPermission,
-  publishedMapPermitting
-} from './map-roles.ts';
+import { coauthoredBy, publishedMapPermitting } from './map-roles.ts';
 
 export type ContentType = 'Map' | 'Pin' | 'Note' | 'Chapter' | 'Comment';
 

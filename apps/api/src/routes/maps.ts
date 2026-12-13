@@ -5,6 +5,7 @@ import type {
   Coauthor,
   CoauthorshipInvitation,
   Journey,
+  MapPermission,
   Pin,
   PinProperty,
   PinPropertyOption
@@ -26,11 +27,7 @@ import { chapters, journeys, maps, pins } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import { ApiError } from '../errors.ts';
 import { createJourney, journeyDetail } from '../journeys.ts';
-import {
-  type MapPermission,
-  mapsPermitting,
-  publishedMapPermitting
-} from '../map-roles.ts';
+import { mapsPermitting, publishedMapPermitting } from '../map-roles.ts';
 import {
   createMap,
   discardMap,

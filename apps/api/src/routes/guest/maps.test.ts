@@ -23,6 +23,7 @@ const ramenMap = {
   bookmarking: false,
   editable: false,
   bookmarkable: false,
+  permissions: [],
   private: false,
   image: variants('ramen'),
   image_url: `${IMAGE_BASE}/ramen/public`,

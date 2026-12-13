@@ -77,6 +77,7 @@ describe('GET /maps/:id', () => {
         bookmarking: true,
         editable: false,
         bookmarkable: true,
+        permissions: [],
         private: false,
         image: variants('ramen'),
         image_url: `${IMAGE_BASE}/ramen/public`,
@@ -89,7 +90,23 @@ describe('GET /maps/:id', () => {
   it('lets coauthors edit and not bookmark', async () => {
     const { body } = await get(`/maps/${ids.ramen}`, 'carol');
 
-    expect(body).toMatchObject({ editable: true, bookmarkable: false });
+    expect(body).toMatchObject({
+      editable: true,
+      bookmarkable: false,
+      permissions: ['edit_map']
+    });
+  });
+
+  it("lists the author's permissions to the author", async () => {
+    expect((await get(`/maps/${ids.ramen}`, 'alice')).body.permissions).toEqual(
+      [
+        'edit_map',
+        'change_visibility',
+        'delete_map',
+        'invite_coauthors',
+        'remove_coauthors'
+      ]
+    );
   });
 
   it('shows a private map to its author only', async () => {
