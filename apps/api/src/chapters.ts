@@ -60,7 +60,7 @@ import {
   usersQuery
 } from './users.ts';
 import { imageIds, optionalId, text } from './validation.ts';
-import { shownTo, type Viewer } from './visibility.ts';
+import { shownTo, type Viewer, visible } from './visibility.ts';
 import { type Likes, likesByVotable, likesQuery } from './votes.ts';
 import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
@@ -273,6 +273,7 @@ export async function viewerChapterDetails(
             eq(comments.commentableType, 'Chapter'),
             eq(comments.commentableId, chapters.id),
             ne(comments.status, 'deleted'),
+            visible(comments.id, 'Comment'),
             shownTo(viewer, comments.userId)
           )
         )

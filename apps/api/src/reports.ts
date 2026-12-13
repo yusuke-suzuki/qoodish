@@ -11,6 +11,7 @@ import {
   inArray,
   ne,
   notExists,
+  or,
   type SQL,
   sql
 } from 'drizzle-orm';
@@ -162,10 +163,18 @@ function reportableComment(db: Database, viewer: Viewer) {
     .from(pins)
     .where(referenceablePin(viewer));
 
+  const referenceableChapters = db
+    .select({ id: chapters.id })
+    .from(chapters)
+    .where(referenceableChapter(viewer));
+
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
-    commentsOn('Note', noteIdsOn(db, notesOn(referenceablePins)))
+    or(
+      commentsOn('Note', noteIdsOn(db, notesOn(referenceablePins))),
+      commentsOn('Chapter', referenceableChapters)
+    )
   );
 }
 

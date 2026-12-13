@@ -80,6 +80,7 @@ describe('POST /reports', () => {
         ].join('\n')
       ],
       ['Comment', ids.pinComment, 'alice', 'Comment 1'],
+      ['Comment', ids.chapterComment, 'carol', `Comment ${ids.chapterComment}`],
       [
         'Map',
         ids.ramen,
