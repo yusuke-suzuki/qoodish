@@ -56,10 +56,12 @@ function UserJourneys({
     }
 
     const target = deleteTarget;
-    const { success } = await deleteJourney(target.id);
+    const result = await deleteJourney(target.id).catch(() => null);
 
-    if (!success) {
-      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete journey failed'], {
+        variant: 'error'
+      });
       return;
     }
 

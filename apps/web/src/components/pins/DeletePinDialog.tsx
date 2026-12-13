@@ -44,7 +44,6 @@ export default function DeletePinDialog({
       enqueueSnackbar(result.error ?? dictionary['delete pin failed'], {
         variant: 'error'
       });
-      onClose();
     } catch (_error) {
       enqueueSnackbar(dictionary['delete pin failed'], { variant: 'error' });
     }
