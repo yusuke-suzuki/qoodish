@@ -52,6 +52,7 @@ const pin = {
   map: appMap,
   editable: false,
   deletable: false,
+  reportable: true,
   notes: [],
   created_at: '2026-03-01T00:00:00Z',
   updated_at: '2026-03-02T00:00:00Z'

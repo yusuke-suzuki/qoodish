@@ -111,10 +111,12 @@ export async function referenceablePinOf(
   return first(await referenceablePinQuery(db, viewer, pinId));
 }
 
+function answerableEditor(): SQL<number> {
+  return sql<number>`coalesce(${pinRevisions.userId}, ${pins.userId})`;
+}
+
 export function answerablePinEditor(): SQL.Aliased<number> {
-  return sql<number>`coalesce(${pinRevisions.userId}, ${pins.userId})`.as(
-    'answerable_editor_id'
-  );
+  return answerableEditor().as('answerable_editor_id');
 }
 
 export function editablePin(viewer: Viewer): SQL | undefined {
@@ -231,6 +233,7 @@ export type PinParts = {
   notes: NoteParts[];
   editable: boolean;
   deletable: boolean;
+  reportable: boolean;
 };
 
 export async function loadPins(
@@ -239,6 +242,7 @@ export async function loadPins(
   options: CommentsOptions & {
     editable?: SQL;
     deletable?: SQL;
+    reportable?: SQL;
     noteIds?: readonly number[];
   }
 ): Promise<PinParts[]> {
@@ -262,7 +266,8 @@ export async function loadPins(
     likes,
     comments,
     editablePins,
-    deletablePins
+    deletablePins,
+    reportablePins
   ] = await db.batch([
     db
       .select(userColumns)
@@ -297,7 +302,12 @@ export async function loadPins(
     db
       .select({ id: pins.id })
       .from(pins)
-      .where(and(inArray(pins.id, pinIds), options.deletable ?? sql`false`))
+      .where(and(inArray(pins.id, pinIds), options.deletable ?? sql`false`)),
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .leftJoin(pinRevisions, eq(pinRevisions.id, pins.currentRevisionId))
+      .where(and(inArray(pins.id, pinIds), options.reportable ?? sql`false`))
   ]);
 
   const authorsById = new Map<number, UserRow>(
@@ -313,6 +323,7 @@ export async function loadPins(
   const commentsByNote = Map.groupBy(comments, (row) => row.commentableId);
   const editableIds = new Set(editablePins.map((pin) => pin.id));
   const deletableIds = new Set(deletablePins.map((pin) => pin.id));
+  const reportableIds = new Set(reportablePins.map((pin) => pin.id));
   const notesByPin = Map.groupBy(
     noteRows.flatMap((note): (NoteParts & { pinId: number })[] => {
       const noteAuthor = authorsById.get(note.authorId);
@@ -361,7 +372,8 @@ export async function loadPins(
         ).map((option) => option.optionId),
         notes: notesByPin.get(row.id) ?? [],
         editable: editableIds.has(row.id),
-        deletable: deletableIds.has(row.id)
+        deletable: deletableIds.has(row.id),
+        reportable: reportableIds.has(row.id)
       }
     ];
   });
@@ -413,6 +425,7 @@ export async function viewerPins(
     viewerId: viewer.id,
     editable: editablePin(viewer),
     deletable: discardablePin(db, viewer),
+    reportable: ne(answerableEditor(), viewer.id),
     noteIds
   });
 
@@ -426,6 +439,7 @@ export async function viewerPins(
     map,
     editable: pin.editable,
     deletable: pin.deletable,
+    reportable: pin.reportable,
     notes: pin.notes
       .filter(
         (note) =>

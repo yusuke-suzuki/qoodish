@@ -49,6 +49,7 @@ export type Pin = PinAttributes & {
   author: PostAuthor;
   editable: boolean;
   deletable: boolean;
+  reportable: boolean;
   notes: Note[];
 };
 
