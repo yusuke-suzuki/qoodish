@@ -36,10 +36,7 @@ import {
   Divider,
   IconButton,
   LinearProgress,
-  ListItemIcon,
-  ListItemText,
   Menu,
-  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -78,6 +75,7 @@ import { visitedSpots } from '../../utils/mapFeatures.ts';
 import { decodePath, encodePath } from '../../utils/polyline.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
@@ -737,17 +735,12 @@ export default function JourneyDetailView({
         open={Boolean(menuAnchor)}
         onClose={() => setMenuAnchor(null)}
       >
-        <MenuItem
+        <DeleteMenuItem
           onClick={() => {
             setMenuAnchor(null);
             setDeleteOpen(true);
           }}
-        >
-          <ListItemIcon>
-            <Delete fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary={dictionary.delete} />
-        </MenuItem>
+        />
       </Menu>
 
       <EndJourneyDialog

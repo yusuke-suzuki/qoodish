@@ -1,4 +1,4 @@
-import { Delete, MoreVert, ReportProblem } from '@mui/icons-material';
+import { MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   IconButton,
   ListItemIcon,
@@ -13,6 +13,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
 import BlockMenuItem from './BlockMenuItem.tsx';
 import BlockUserDialog from './BlockUserDialog.tsx';
+import DeleteMenuItem from './DeleteMenuItem.tsx';
 import MuteMenuItem from './MuteMenuItem.tsx';
 
 type Props = {
@@ -98,25 +99,13 @@ export default function CommentMenuButton({
         {!isAuthor && (
           <MenuItem onClick={handleReportClick}>
             <ListItemIcon>
-              <ReportProblem />
+              <ReportProblem fontSize="small" />
             </ListItemIcon>
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
         {onDeleteClick && isAuthor && (
-          <MenuItem onClick={handleDeleteClick}>
-            <ListItemIcon>
-              <Delete color="error" />
-            </ListItemIcon>
-            <ListItemText
-              primary={dictionary.delete}
-              slotProps={{
-                primary: {
-                  color: 'error'
-                }
-              }}
-            />
-          </MenuItem>
+          <DeleteMenuItem onClick={handleDeleteClick} />
         )}
       </Menu>
 

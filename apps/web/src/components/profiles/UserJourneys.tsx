@@ -1,15 +1,7 @@
 'use client';
 
-import { Delete, DirectionsWalk, HistoryEdu } from '@mui/icons-material';
-import {
-  Button,
-  Fab,
-  Grid,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem
-} from '@mui/material';
+import { DirectionsWalk, HistoryEdu } from '@mui/icons-material';
+import { Button, Fab, Grid, Menu } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { type MouseEvent, useState } from 'react';
@@ -18,6 +10,7 @@ import { deleteJourney } from '../../actions/journeys.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import DiscoverButton from '../common/DiscoverButton.tsx';
 import NoContents from '../common/NoContents.tsx';
 import JourneyCard from '../journeys/JourneyCard.tsx';
@@ -140,12 +133,7 @@ function UserJourneys({
         open={Boolean(menuAnchor)}
         onClose={closeMenu}
       >
-        <MenuItem onClick={handleDeleteClick}>
-          <ListItemIcon>
-            <Delete fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary={dictionary.delete} />
-        </MenuItem>
+        <DeleteMenuItem onClick={handleDeleteClick} />
       </Menu>
 
       <RecordPastJourneyDialog

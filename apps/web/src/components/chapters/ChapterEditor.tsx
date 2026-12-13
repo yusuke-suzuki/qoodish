@@ -4,7 +4,6 @@ import {
   AddLocationAlt,
   Autorenew,
   CheckCircle,
-  Delete,
   DirectionsWalk,
   MoreVert,
   Place,
@@ -47,6 +46,7 @@ import {
 } from '../../utils/mapFeatures.ts';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import PinPickerDialog from '../journeys/PinPickerDialog.tsx';
 import ChapterAuthorCard from './ChapterAuthorCard.tsx';
@@ -420,12 +420,9 @@ export default function ChapterEditor({
           </MenuItem>
         )}
 
-        <MenuItem onClick={handleDeleteClick}>
-          <ListItemIcon>
-            <Delete fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary={dictionary.delete} />
-        </MenuItem>
+        {journey && <Divider />}
+
+        <DeleteMenuItem onClick={handleDeleteClick} />
       </Menu>
 
       <PinPickerDialog
