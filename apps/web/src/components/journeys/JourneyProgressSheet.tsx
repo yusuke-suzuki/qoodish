@@ -3,7 +3,6 @@
 import {
   Check,
   CheckCircle,
-  Delete,
   DirectionsWalk,
   MoreVert,
   Pause,
@@ -17,10 +16,7 @@ import {
   Button,
   IconButton,
   LinearProgress,
-  ListItemIcon,
-  ListItemText,
   Menu,
-  MenuItem,
   Stack,
   Typography
 } from '@mui/material';
@@ -37,6 +33,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';
 import BottomSheet from '../common/BottomSheet.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
 
@@ -176,17 +173,12 @@ function TimelineRow({
         open={Boolean(menuAnchor)}
         onClose={closeMenu}
       >
-        <MenuItem
+        <DeleteMenuItem
           onClick={() => {
             onRemove();
             closeMenu();
           }}
-        >
-          <ListItemIcon>
-            <Delete fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary={dictionary.delete} />
-        </MenuItem>
+        />
       </Menu>
     </Box>
   );
