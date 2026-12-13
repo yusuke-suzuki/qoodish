@@ -157,6 +157,8 @@ export default function PinDetails({
                       onReportClick={() => setReportDialogOpen(true)}
                       onEditClick={() => setEditDialogOpen(true)}
                       onDeleteClick={() => setDeleteDialogOpen(true)}
+                      onMuted={onSaved}
+                      onBlocked={onSaved}
                       hideDetail
                     />
                   )}
