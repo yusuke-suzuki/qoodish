@@ -21,11 +21,19 @@ type MapAttributes = {
   updated_at: IsoTimestamp;
 };
 
+export type MapPermission =
+  | 'edit_map'
+  | 'change_visibility'
+  | 'delete_map'
+  | 'invite_coauthors'
+  | 'remove_coauthors';
+
 export type AppMap = MapAttributes & {
   author: PostAuthor;
   bookmarking: boolean;
   editable: boolean;
   bookmarkable: boolean;
+  permissions: MapPermission[];
 };
 
 export type CountedMap = AppMap & {
@@ -37,4 +45,5 @@ export type GuestMap = MapAttributes & {
   bookmarking: false;
   editable: false;
   bookmarkable: false;
+  permissions: [];
 };

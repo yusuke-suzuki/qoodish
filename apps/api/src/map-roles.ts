@@ -1,15 +1,9 @@
+import type { MapPermission } from '@qoodish/api-contract';
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/sqlite-core';
 import { coauthorships, maps } from './db/schema.ts';
 
 export type MapRole = 'author' | 'coauthor';
-
-export type MapPermission =
-  | 'edit_map'
-  | 'change_visibility'
-  | 'delete_map'
-  | 'invite_coauthors'
-  | 'remove_coauthors';
 
 const MAP_ROLE_PERMISSIONS: Record<MapRole, readonly MapPermission[]> = {
   author: [
@@ -41,6 +35,10 @@ export function mapRoleOf(
   }
 
   return coauthoring ? 'coauthor' : undefined;
+}
+
+export function mapPermissionsOf(role: MapRole | undefined): MapPermission[] {
+  return role === undefined ? [] : [...MAP_ROLE_PERMISSIONS[role]];
 }
 
 export function mapRolePermits(
