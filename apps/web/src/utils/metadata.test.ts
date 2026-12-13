@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { describe, it } from 'node:test';
-import { buildAlternates, defaultOgImage, ogImages } from './metadata.ts';
+import { afterEach, describe, it } from 'node:test';
+import {
+  buildAlternates,
+  defaultOgImage,
+  ogImages,
+  pageRobots
+} from './metadata.ts';
 
 describe('ogImages', () => {
   it('states the size and a description of the image', () => {
@@ -75,5 +80,32 @@ describe('buildAlternates', () => {
         'x-default': '/en'
       }
     });
+  });
+});
+
+describe('pageRobots', () => {
+  const appEnv = process.env.APP_ENV;
+
+  afterEach(() => {
+    if (appEnv === undefined) {
+      delete process.env.APP_ENV;
+    } else {
+      process.env.APP_ENV = appEnv;
+    }
+  });
+
+  it('lets a page be indexed in production', () => {
+    process.env.APP_ENV = 'production';
+    assert.equal(pageRobots(true), undefined);
+  });
+
+  it('keeps a page that should not be indexed out in production', () => {
+    process.env.APP_ENV = 'production';
+    assert.equal(pageRobots(false), 'noindex');
+  });
+
+  it('keeps every page out outside production', () => {
+    process.env.APP_ENV = 'development';
+    assert.equal(pageRobots(true), 'noindex');
   });
 });

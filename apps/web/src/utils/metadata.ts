@@ -39,3 +39,9 @@ export function buildAlternates(
     }
   };
 }
+
+export function pageRobots(indexable: boolean): Metadata['robots'] {
+  return indexable && process.env.APP_ENV === 'production'
+    ? undefined
+    : 'noindex';
+}
