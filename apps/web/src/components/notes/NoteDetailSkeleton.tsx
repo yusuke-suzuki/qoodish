@@ -7,7 +7,7 @@ import {
   Skeleton
 } from '@mui/material';
 
-export default function PinDetailSkeleton() {
+export default function NoteDetailSkeleton() {
   return (
     <Card>
       <CardHeader
