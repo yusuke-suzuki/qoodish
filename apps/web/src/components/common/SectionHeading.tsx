@@ -7,25 +7,26 @@ import Link from './Link.tsx';
 type Props = {
   icon: ReactNode;
   title: string;
-  href: string;
-  linkLabel: string;
+  link?: { href: string; label: string };
 };
 
-export default function SectionHeading({
-  icon,
-  title,
-  href,
-  linkLabel
-}: Props) {
+export default function SectionHeading({ icon, title, link }: Props) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
       {icon}
       <Typography variant="subtitle1" sx={{ flex: 1, minWidth: 0 }}>
         {title}
       </Typography>
-      <Button component={Link} href={href} size="small" color="secondary">
-        {linkLabel}
-      </Button>
+      {link && (
+        <Button
+          component={Link}
+          href={link.href}
+          size="small"
+          color="secondary"
+        >
+          {link.label}
+        </Button>
+      )}
     </Box>
   );
 }
