@@ -455,6 +455,7 @@
   "delete journey success": "Journey deleted.",
   "delete journey failed": "Failed to delete the journey.",
   "sure to delete journey": "Delete this journey?",
+  "sure to delete checkin": "Delete this check-in?",
   "delete checkin success": "Check-in deleted.",
   "in progress": "In progress",
   "planned": "Planned",

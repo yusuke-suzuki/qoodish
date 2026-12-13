@@ -444,6 +444,7 @@
   "delete journey success": "旅の記録を削除しました",
   "delete journey failed": "旅の記録の削除に失敗しました",
   "sure to delete journey": "この旅の記録を削除しますか？",
+  "sure to delete checkin": "このチェックインを削除しますか？",
   "delete checkin success": "チェックインを削除しました",
   "in progress": "進行中",
   "planned": "準備中",
