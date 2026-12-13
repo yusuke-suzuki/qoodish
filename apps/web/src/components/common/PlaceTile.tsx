@@ -1,26 +1,29 @@
 'use client';
 
-import { PhotoLibrary, Reviews } from '@mui/icons-material';
-import { Box, ButtonBase, Typography } from '@mui/material';
+import { PhotoLibrary } from '@mui/icons-material';
+import { Box, ButtonBase, type SvgIconProps, Typography } from '@mui/material';
+import type { ComponentType } from 'react';
 import type { ImageVariants } from '../../../types/index.ts';
 import {
   responsiveImage,
   TILE_GRID_SIZES
 } from '../../utils/responsiveImage.ts';
-import Link from '../common/Link.tsx';
-import MediaPlaceholder from '../common/MediaPlaceholder.tsx';
+import Link from './Link.tsx';
+import MediaPlaceholder from './MediaPlaceholder.tsx';
 
 type Props = {
   href: string;
   images: ImageVariants[];
+  placeholderIcon: ComponentType<SvgIconProps>;
   name: string;
   authorName?: string;
   mapName: string;
 };
 
-export default function NoteTile({
+export default function PlaceTile({
   href,
   images,
+  placeholderIcon,
   name,
   authorName,
   mapName
@@ -55,7 +58,7 @@ export default function NoteTile({
           />
         ) : (
           <MediaPlaceholder
-            icon={Reviews}
+            icon={placeholderIcon}
             sx={{ aspectRatio: '1 / 1', borderRadius: 1 }}
           />
         )}
