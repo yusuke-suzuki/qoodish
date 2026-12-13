@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getServerAuthState } from '../../../../../lib/auth.ts';
 import { getMap } from '../../../../../lib/maps.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
@@ -18,7 +19,8 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, mapId } = await params;
   const dict = getDictionary(lang);
-  const map = await getMap(mapId, lang);
+  const { token } = await getServerAuthState();
+  const map = await getMap(mapId, lang, token);
 
   const title = map ? mapTitle(map) : 'Qoodish';
   const description = metaDescription(
@@ -35,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     keywords,
-    robots: pageRobots(Boolean(map)),
+    robots: pageRobots(Boolean(map) && !map?.private),
     alternates: buildAlternates(lang, path),
     openGraph: {
       type: 'website',

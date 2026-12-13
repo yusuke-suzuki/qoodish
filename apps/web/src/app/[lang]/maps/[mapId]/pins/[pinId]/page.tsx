@@ -30,7 +30,8 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, mapId, pinId } = await params;
   const dict = getDictionary(lang);
-  const found = await getPin(pinId, lang);
+  const { token } = await getServerAuthState();
+  const found = await getPin(pinId, lang, token);
   const pin = found && String(found.map.id) === mapId ? found : null;
 
   const title = pin ? pinTitle(pin) : 'Qoodish';

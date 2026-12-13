@@ -23,7 +23,8 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, noteId } = await params;
   const dict = getDictionary(lang);
-  const note = await getNote(noteId, lang);
+  const { token } = await getServerAuthState();
+  const note = await getNote(noteId, lang, token);
   const pin = note?.pin;
 
   const title = note ? notePageTitle(dict, note) : 'Qoodish';
