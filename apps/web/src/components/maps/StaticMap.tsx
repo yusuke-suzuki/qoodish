@@ -58,6 +58,46 @@ const imageSx = {
   height: '100%'
 } as const;
 
+type ImageProps = {
+  position: google.maps.LatLngLiteral;
+  width: number;
+  height: number;
+};
+
+export function StaticMapImage({ position, width, height }: ImageProps) {
+  return (
+    <>
+      {/* Both images are rendered and CSS shows the one for the current
+          scheme: a <picture> source can only follow the system setting,
+          not the reader's choice. A lazy image that is not displayed is
+          never fetched. */}
+      <CardMedia
+        component="img"
+        image={staticMapUrl(position, width, height)}
+        width={width}
+        height={height}
+        loading="lazy"
+        sx={(theme) => ({
+          ...imageSx,
+          ...theme.applyStyles('dark', { display: 'none' })
+        })}
+      />
+      <CardMedia
+        component="img"
+        image={staticMapUrl(position, width, height, NIGHT_MODE_STYLES)}
+        width={width}
+        height={height}
+        loading="lazy"
+        sx={(theme) => ({
+          ...imageSx,
+          display: 'none',
+          ...theme.applyStyles('dark', { display: 'block' })
+        })}
+      />
+    </>
+  );
+}
+
 function StaticMap({ position, width, height }: Props) {
   if (!position) {
     return <Skeleton variant="rectangular" width={width} height={height} />;
@@ -71,33 +111,7 @@ function StaticMap({ position, width, height }: Props) {
         target="_blank"
         rel="noreferrer"
       >
-        {/* Both images are rendered and CSS shows the one for the current
-            scheme: a <picture> source can only follow the system setting,
-            not the reader's choice. A lazy image that is not displayed is
-            never fetched. */}
-        <CardMedia
-          component="img"
-          image={staticMapUrl(position, width, height)}
-          width={width}
-          height={height}
-          loading="lazy"
-          sx={(theme) => ({
-            ...imageSx,
-            ...theme.applyStyles('dark', { display: 'none' })
-          })}
-        />
-        <CardMedia
-          component="img"
-          image={staticMapUrl(position, width, height, NIGHT_MODE_STYLES)}
-          width={width}
-          height={height}
-          loading="lazy"
-          sx={(theme) => ({
-            ...imageSx,
-            display: 'none',
-            ...theme.applyStyles('dark', { display: 'block' })
-          })}
-        />
+        <StaticMapImage position={position} width={width} height={height} />
       </ButtonBase>
     </Card>
   );
