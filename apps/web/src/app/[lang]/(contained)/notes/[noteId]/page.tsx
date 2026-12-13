@@ -11,7 +11,7 @@ import {
   defaultOgImage,
   ogImages
 } from '../../../../../utils/metadata.ts';
-import { noteTitle } from '../../../../../utils/noteTitle.ts';
+import { notePageTitle } from '../../../../../utils/noteTitle.ts';
 import { noteStructuredData } from '../../../../../utils/structuredData.ts';
 
 type Props = {
@@ -24,10 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const note = await getNote(noteId, lang);
   const pin = note?.pin;
 
-  const title =
-    note && pin
-      ? `${noteTitle(dict, pin.name, note.author.name)} - ${pin.map.name} | Qoodish`
-      : 'Qoodish';
+  const title = note ? notePageTitle(dict, note) : 'Qoodish';
   const description = note ? note.body : dict['meta description'];
   const keywords = `${
     pin ? `${pin.map.name}, ${pin.name}, ` : ''

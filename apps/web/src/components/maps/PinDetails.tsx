@@ -10,6 +10,7 @@ import { type KeyboardEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import { pinTitle } from '../../utils/pinTitle.ts';
 import ActionButton from '../common/ActionButton.tsx';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
@@ -190,7 +191,7 @@ export default function PinDetails({
                       onCreated={onSaved}
                     />
                     <ShareButton
-                      title={pin.name}
+                      title={pinTitle(pin)}
                       path={`/maps/${pin.map.id}/pins/${pin.id}`}
                       labeled
                     />
