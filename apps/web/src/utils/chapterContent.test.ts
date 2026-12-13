@@ -5,6 +5,7 @@ import type { Image } from '../../types/index.ts';
 import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import {
   chapterSections,
+  chapterText,
   createChapterContent,
   createSerializedImage,
   isContentEmpty
@@ -95,6 +96,53 @@ describe('isContentEmpty', () => {
     ]);
 
     assert.equal(isContentEmpty(content), false);
+  });
+});
+
+describe('chapterText', () => {
+  it('reads the text of every block, one block per line', () => {
+    const content = contentOf([
+      {
+        type: 'heading',
+        tag: 'h2',
+        children: [{ type: 'text', text: 'Kyoto' }]
+      },
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'A ' },
+          { type: 'text', text: 'quiet', format: 1 },
+          { type: 'text', text: ' morning.' },
+          { type: 'linebreak' },
+          {
+            type: 'link',
+            url: 'https://example.com',
+            children: [{ type: 'text', text: 'Shop' }]
+          }
+        ]
+      },
+      { type: 'image', image_id: 1, url: 'u', hero: 'h' },
+      {
+        type: 'list',
+        children: [
+          { type: 'listitem', children: [{ type: 'text', text: 'Tea' }] },
+          { type: 'listitem', children: [{ type: 'text', text: 'Cake' }] }
+        ]
+      }
+    ]);
+
+    assert.equal(
+      chapterText(content),
+      'Kyoto\nA quiet morning.\nShop\n\nTea\nCake'
+    );
+  });
+
+  it('reads nothing from a chapter of images only', () => {
+    const content = contentOf([
+      { type: 'image', image_id: 1, url: 'u', hero: 'h' }
+    ]);
+
+    assert.equal(chapterText(content).trim(), '');
   });
 });
 
