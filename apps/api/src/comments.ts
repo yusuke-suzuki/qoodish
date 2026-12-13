@@ -255,6 +255,40 @@ export async function ownComment(
   );
 }
 
+export async function removableComment(
+  db: Database,
+  userId: number,
+  {
+    type,
+    commentableId,
+    commentableAuthorId,
+    commentId
+  }: {
+    type: CommentableType;
+    commentableId: number;
+    commentableAuthorId: number;
+    commentId: number;
+  }
+): Promise<OwnComment> {
+  return first(
+    await db
+      .select()
+      .from(comments)
+      .where(
+        and(
+          commentableAuthorId === userId
+            ? undefined
+            : eq(comments.userId, userId),
+          ne(comments.status, 'deleted'),
+          visible(comments.id, 'Comment'),
+          eq(comments.commentableType, type),
+          eq(comments.commentableId, commentableId),
+          eq(comments.id, commentId)
+        )
+      )
+  );
+}
+
 async function writeCommentRevision(
   db: Database,
   comment: OwnComment,
@@ -365,12 +399,19 @@ export function guestComment(row: CommentRow): GuestComment {
   };
 }
 
-export function viewerComment(row: CommentRow): Comment {
+export function viewerComment(
+  row: CommentRow,
+  {
+    viewerId,
+    commentableAuthorId
+  }: { viewerId: number; commentableAuthorId: number }
+): Comment {
   const { likes_count, created_at, updated_at, ...comment } = guestComment(row);
 
   return {
     ...comment,
     liked: row.liked,
+    deletable: row.userId === viewerId || commentableAuthorId === viewerId,
     likes_count,
     created_at,
     updated_at

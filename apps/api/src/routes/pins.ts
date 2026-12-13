@@ -8,6 +8,7 @@ import {
   interactableComment,
   ownComment,
   recordComment,
+  removableComment,
   reviseComment
 } from '../comments.ts';
 import type { Database } from '../db/client.ts';
@@ -259,7 +260,13 @@ app.delete(
 
     await discardComment(
       db,
-      ownNoteComment(db, viewer.id, note, params.id),
+      () =>
+        removableComment(db, viewer.id, {
+          type: note.type,
+          commentableId: note.id,
+          commentableAuthorId: note.userId,
+          commentId: params.id
+        }),
       viewer.id
     );
 

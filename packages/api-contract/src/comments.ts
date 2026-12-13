@@ -12,6 +12,7 @@ type CommentAttributes = {
 
 export type Comment = CommentAttributes & {
   liked: boolean;
+  deletable: boolean;
 };
 
 export type GuestComment = CommentAttributes;

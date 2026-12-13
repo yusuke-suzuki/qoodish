@@ -456,6 +456,50 @@ describe('comments on a note', () => {
   });
 });
 
+describe('comments removed by the author of the note', () => {
+  it('lets the note author delete a comment of another user', async () => {
+    const path = `/pins/${ids.shoyu}/notes/${ids.shoyuNote}/comments`;
+    const created = await send('POST', path, 'carol', {
+      comment: 'Off topic'
+    });
+    const [comment] = await db()
+      .select({ id: comments.id })
+      .from(comments)
+      .where(eq(comments.body, 'Off topic'));
+    const listed = (body: typeof created.body) =>
+      body.notes
+        .find(({ id }: { id: number }) => id === ids.shoyuNote)
+        ?.comments.find(({ id }: { id: number }) => id === comment?.id);
+
+    expect(listed(created.body)).toMatchObject({ deletable: true });
+    expect(
+      listed((await get(`/pins/${ids.shoyu}`, 'alice')).body)
+    ).toMatchObject({ deletable: true });
+    expect(listed((await get(`/pins/${ids.shoyu}`, 'bob')).body)).toMatchObject(
+      { deletable: false }
+    );
+    expect((await send('DELETE', `${path}/${comment?.id}`, 'bob')).status).toBe(
+      404
+    );
+    expect(
+      (
+        await send('PUT', `${path}/${comment?.id}`, 'alice', {
+          comment: 'Mine'
+        })
+      ).status
+    ).toBe(404);
+
+    const removed = await send('DELETE', `${path}/${comment?.id}`, 'alice');
+
+    expect(removed.status).toBe(200);
+    expect(listed(removed.body)).toBeUndefined();
+    expect(await commentRevisionsOf(comment?.id ?? 0)).toEqual([
+      { body: 'Off topic', status: 'published', userId: ids.carol },
+      { body: 'Off topic', status: 'deleted', userId: ids.alice }
+    ]);
+  });
+});
+
 describe('comments across a block', () => {
   it('answers 422 when the user blocks the author', async () => {
     await db()

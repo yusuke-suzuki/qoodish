@@ -62,7 +62,10 @@ describe('chapters', () => {
     ).toEqual([ids.chapterComment]);
     expect(
       (await get(`/chapters/${ids.noodleStory}/comments`, 'bob')).body
-    ).toMatchObject([{ editable: true }]);
+    ).toMatchObject([{ editable: true, deletable: true }]);
+    expect(
+      (await get(`/chapters/${ids.noodleStory}/comments`, 'carol')).body
+    ).toMatchObject([{ editable: false, deletable: false }]);
     expect(
       await idsOf(`/chapters/${ids.noodleStory}/comments`, 'alice')
     ).toEqual([]);
@@ -243,10 +246,11 @@ describe('comments on a chapter', () => {
     const before = await commentRevisionsOf(ids.removedChapterComment);
     const statuses = [
       await send('PATCH', path, 'carol', { comment: 'Reworded' }),
-      await send('DELETE', path, 'carol')
+      await send('DELETE', path, 'carol'),
+      await send('DELETE', path, 'alice')
     ];
 
-    expect(statuses.map(({ status }) => status)).toEqual([404, 404]);
+    expect(statuses.map(({ status }) => status)).toEqual([404, 404, 404]);
     expect(await commentRevisionsOf(ids.removedChapterComment)).toEqual(before);
   });
 
@@ -285,5 +289,30 @@ describe('likes across a block', () => {
       }
     });
     expect(await chapterVotesBy(ids.carol)).toEqual([]);
+  });
+});
+
+describe('DELETE /chapters/:chapterId/comments/:id', () => {
+  it('lets the chapter author delete a comment of another user', async () => {
+    const path = `/chapters/${ids.noodleStory}/comments`;
+    const created = await send('POST', path, 'bob', { comment: 'Spam' });
+
+    expect(created).toMatchObject({
+      body: { editable: true, deletable: true }
+    });
+    expect(
+      (await send('DELETE', `${path}/${created.body.id}`, 'carol')).status
+    ).toBe(404);
+    expect(
+      (
+        await send('PUT', `${path}/${created.body.id}`, 'alice', {
+          comment: 'Mine'
+        })
+      ).status
+    ).toBe(404);
+    expect(
+      (await send('DELETE', `${path}/${created.body.id}`, 'alice')).status
+    ).toBe(200);
+    expect(await idsOf(path, 'bob')).not.toContain(created.body.id);
   });
 });
