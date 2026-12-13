@@ -152,11 +152,13 @@ export default function ChapterReadView({
     setDeleteDialogOpen(false);
 
     if (chapter.journey_id) {
-      router.push(`/${lang}/journeys/${chapter.journey_id}`);
+      router.replace(`/${lang}/journeys/${chapter.journey_id}`);
       return;
     }
 
-    router.push(map ? `/${lang}/maps/${map.id}` : `/${lang}`);
+    router.replace(
+      map ? `/${lang}/maps/${map.id}` : `/${lang}/users/${chapter.author.id}`
+    );
   };
 
   return (

@@ -231,12 +231,12 @@ export default function ChapterEditor({
       variant: 'success'
     });
     setDeleteDialogOpen(false);
-    router.push(
+    router.replace(
       journey
         ? `/${lang}/journeys/${journey.id}`
         : map
           ? `/${lang}/maps/${map.id}`
-          : `/${lang}`
+          : `/${lang}/users/${chapter.author.id}`
     );
   };
 
