@@ -32,7 +32,7 @@ import {
 } from '../pins.ts';
 import { first } from '../routing.ts';
 import { id, jsonBody, pathParams } from '../validation.ts';
-import { isShownTo, type Viewer, visibleNote } from '../visibility.ts';
+import { type Viewer, visibleNote } from '../visibility.ts';
 import { like, unlike } from '../votes.ts';
 
 const pinParams = pathParams(z.object({ pinId: id }));
@@ -57,7 +57,8 @@ async function reactableNote(
 
   if (
     !note ||
-    (note.userId !== pin.userId && !isShownTo(viewer, note.userId))
+    (note.userId !== pin.userId &&
+      (viewer.blockedBy.has(note.userId) || viewer.blocking.has(note.userId)))
   ) {
     throw new ApiError('NotFound');
   }

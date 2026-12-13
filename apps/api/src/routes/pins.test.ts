@@ -654,16 +654,16 @@ describe('notes on a pin', () => {
     ).toBe(0);
   });
 
-  it('hides the notes of others from reactions as from the pin', async () => {
+  it('lets the viewer react to a note by a user they mute', async () => {
     await db()
       .insert(mutes)
       .values({ muterId: dave.id, mutedId: ids.carol, createdAt: at(50) });
 
     try {
-      expect(
-        (await send('POST', `/pins/${pinId}/notes/${carolNote}/like`, 'dave'))
-          .status
-      ).toBe(404);
+      const path = `/pins/${pinId}/notes/${carolNote}`;
+
+      expect((await send('POST', `${path}/like`, 'dave')).status).toBe(200);
+      expect((await send('DELETE', `${path}/like`, 'dave')).status).toBe(200);
       expect(
         (await send('POST', `/pins/${pinId}/notes/999/like`, 'carol')).status
       ).toBe(404);
