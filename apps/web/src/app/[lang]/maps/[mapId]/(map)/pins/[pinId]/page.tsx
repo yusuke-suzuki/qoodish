@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import JsonLd from '../../../../../../components/common/JsonLd.tsx';
-import { getServerAuthState } from '../../../../../../lib/auth.ts';
-import { getPin } from '../../../../../../lib/pins.ts';
-import { getDictionary } from '../../../../../../utils/getDictionary.ts';
-import { localePath } from '../../../../../../utils/locales.ts';
+import JsonLd from '../../../../../../../components/common/JsonLd.tsx';
+import { getServerAuthState } from '../../../../../../../lib/auth.ts';
+import { getPin } from '../../../../../../../lib/pins.ts';
+import { getDictionary } from '../../../../../../../utils/getDictionary.ts';
+import { localePath } from '../../../../../../../utils/locales.ts';
 import {
   buildAlternates,
   defaultOgImage,
   ogImages
-} from '../../../../../../utils/metadata.ts';
-import { pinDescription } from '../../../../../../utils/pinDescription.ts';
-import { pinPhotos } from '../../../../../../utils/pinPhotos.ts';
-import { pinStructuredData } from '../../../../../../utils/structuredData.ts';
+} from '../../../../../../../utils/metadata.ts';
+import { pinDescription } from '../../../../../../../utils/pinDescription.ts';
+import { pinPhotos } from '../../../../../../../utils/pinPhotos.ts';
+import { pinStructuredData } from '../../../../../../../utils/structuredData.ts';
 
 type Props = {
   params: Promise<{ lang: string; mapId: string; pinId: string }>;

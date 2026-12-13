@@ -1,20 +1,20 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
-import JsonLd from '../../../../components/common/JsonLd.tsx';
-import MapDetailView from '../../../../components/maps/MapDetailView.tsx';
-import PublicMapDetailView from '../../../../components/maps/PublicMapDetailView.tsx';
-import { getServerAuthState } from '../../../../lib/auth.ts';
-import { getMyJourney, getMyJourneys } from '../../../../lib/journeys.ts';
+import JsonLd from '../../../../../components/common/JsonLd.tsx';
+import MapDetailView from '../../../../../components/maps/MapDetailView.tsx';
+import PublicMapDetailView from '../../../../../components/maps/PublicMapDetailView.tsx';
+import { getServerAuthState } from '../../../../../lib/auth.ts';
+import { getMyJourney, getMyJourneys } from '../../../../../lib/journeys.ts';
 import {
   getMap,
   getMapChapters,
   getMapCoauthors,
   getMapPinProperties,
   getMapPins
-} from '../../../../lib/maps.ts';
-import { getMyProfile } from '../../../../lib/users.ts';
-import { mapStructuredData } from '../../../../utils/structuredData.ts';
+} from '../../../../../lib/maps.ts';
+import { getMyProfile } from '../../../../../lib/users.ts';
+import { mapStructuredData } from '../../../../../utils/structuredData.ts';
 
 type Props = {
   params: Promise<{ lang: string; mapId: string }>;

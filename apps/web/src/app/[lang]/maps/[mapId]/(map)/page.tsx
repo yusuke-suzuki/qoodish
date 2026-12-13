@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { getMap } from '../../../../lib/maps.ts';
-import { getDictionary } from '../../../../utils/getDictionary.ts';
-import { localePath } from '../../../../utils/locales.ts';
+import { getMap } from '../../../../../lib/maps.ts';
+import { getDictionary } from '../../../../../utils/getDictionary.ts';
+import { localePath } from '../../../../../utils/locales.ts';
 import {
   buildAlternates,
   defaultOgImage,
   ogImages
-} from '../../../../utils/metadata.ts';
+} from '../../../../../utils/metadata.ts';
 
 type Props = {
   params: Promise<{ lang: string; mapId: string }>;
