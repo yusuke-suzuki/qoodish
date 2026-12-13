@@ -1,4 +1,4 @@
-import { Delete, Edit, MoreVert, ReportProblem } from '@mui/icons-material';
+import { Edit, MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   Divider,
   IconButton,
@@ -15,6 +15,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';
 
 type Props = {
@@ -130,21 +131,7 @@ export default function NoteMenuButton({
             <ListItemText primary={dictionary.edit} />
           </MenuItem>
         )}
-        {isAuthor && (
-          <MenuItem onClick={select(onDeleteClick)}>
-            <ListItemIcon>
-              <Delete color="error" fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={dictionary.delete}
-              slotProps={{
-                primary: {
-                  color: 'error'
-                }
-              }}
-            />
-          </MenuItem>
-        )}
+        {isAuthor && <DeleteMenuItem onClick={select(onDeleteClick)} />}
       </Menu>
 
       <BlockUserDialog

@@ -1,4 +1,4 @@
-import { Delete, Edit, MoreVert, ReportProblem } from '@mui/icons-material';
+import { Edit, MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   Divider,
   IconButton,
@@ -14,6 +14,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
+import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';
 
 type Props = {
@@ -167,15 +168,7 @@ export default function PinMenuButton({
           </MenuItem>
         )}
         {onDeleteClick && pin?.deletable && (
-          <MenuItem onClick={handleDeleteClick}>
-            <ListItemIcon>
-              <Delete color="error" fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={dictionary.delete}
-              slotProps={{ primary: { color: 'error' } }}
-            />
-          </MenuItem>
+          <DeleteMenuItem onClick={handleDeleteClick} />
         )}
       </Menu>
 
