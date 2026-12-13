@@ -159,7 +159,6 @@ export default function PinDetails({
                       onDeleteClick={() => setDeleteDialogOpen(true)}
                       onMuted={onSaved}
                       onBlocked={onSaved}
-                      hideDetail
                     />
                   )}
                 </ProfileBoundary>
