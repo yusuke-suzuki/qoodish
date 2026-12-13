@@ -13,9 +13,7 @@ import {
   useMediaQuery,
   useTheme
 } from '@mui/material';
-import { useRouter } from 'next/navigation';
-import { useDeferredValue, useRef, useState } from 'react';
-import type { SearchResult } from '../../../types/index.ts';
+import { type MouseEvent, useDeferredValue, useRef, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useSiteSearch } from '../../hooks/useSiteSearch.ts';
 import { SEARCH_RESULT_GROUPS } from '../../utils/search.ts';
@@ -23,6 +21,13 @@ import AutocompleteListItem from '../common/AutocompleteListItem.tsx';
 import NoContents from '../common/NoContents.tsx';
 import SlideUpTransition from '../common/SlideUpTransition.tsx';
 import SearchResultAvatar from './SearchResultAvatar.tsx';
+
+const opensInPlace = (event: MouseEvent) =>
+  event.button === 0 &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  !event.altKey;
 
 type Props = {
   open: boolean;
@@ -35,8 +40,6 @@ const SearchDialog = ({ open, onClose }: Props) => {
 
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
-  const { push } = useRouter();
-
   const [inputValue, setInputValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const deferredInputValue = useDeferredValue(inputValue);
@@ -48,11 +51,6 @@ const SearchDialog = ({ open, onClose }: Props) => {
     ...group,
     results: results.filter((result) => result.type === group.type)
   })).filter((group) => group.results.length > 0);
-
-  const handleResultClick = (result: SearchResult) => {
-    onClose();
-    push(result.href);
-  };
 
   const handleClear = () => {
     setInputValue('');
@@ -137,7 +135,12 @@ const SearchDialog = ({ open, onClose }: Props) => {
             {group.results.map((result) => (
               <AutocompleteListItem
                 key={result.id}
-                onClick={() => handleResultClick(result)}
+                href={result.href}
+                onClick={(event) => {
+                  if (opensInPlace(event)) {
+                    onClose();
+                  }
+                }}
                 option={{ value: String(result.id), label: result.name }}
                 inputValue={inputValue}
                 secondary={result.detail}

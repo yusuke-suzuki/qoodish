@@ -5,14 +5,16 @@ import {
   ListItemText,
   Typography
 } from '@mui/material';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { AutocompleteOption } from '../../../types/index.ts';
 import { highlightMatches } from '../../utils/highlightMatches.ts';
+import Link from './Link.tsx';
 
 type Props = {
   option: AutocompleteOption;
   inputValue: string;
-  onClick: () => void;
+  href: string;
+  onClick: (event: MouseEvent<HTMLElement>) => void;
   avatar: ReactNode;
   secondary?: string | null;
 };
@@ -20,6 +22,7 @@ type Props = {
 export default function AutocompleteListItem({
   option,
   inputValue,
+  href,
   onClick,
   avatar,
   secondary
@@ -28,7 +31,7 @@ export default function AutocompleteListItem({
 
   return (
     <ListItem key={option.value} disableGutters dense>
-      <ListItemButton onClick={onClick}>
+      <ListItemButton href={href} LinkComponent={Link} onClick={onClick}>
         <ListItemAvatar>{avatar}</ListItemAvatar>
         <ListItemText
           disableTypography
