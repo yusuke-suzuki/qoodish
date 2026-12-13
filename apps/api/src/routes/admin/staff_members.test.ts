@@ -177,6 +177,23 @@ describe('POST /admin/staff_members', () => {
     expect((await stored(STAFF.roleless.email))?.updatedAt).not.toBe(at(2));
   });
 
+  it('refuses to grant a role to the acting member', async () => {
+    const before = await counts();
+
+    expect(
+      await asAdministrator(
+        'POST',
+        '/admin/staff_members',
+        { email: STAFF.administrator.email, role_id: ROLES.reader },
+        'ja'
+      )
+    ).toEqual({
+      status: 403,
+      body: { title: 'Forbidden', detail: '許可されていない操作です。' }
+    });
+    expect(await counts()).toEqual(before);
+  });
+
   it('answers 404 for an unknown role and writes nothing', async () => {
     const before = await counts();
 

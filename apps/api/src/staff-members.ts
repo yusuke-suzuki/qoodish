@@ -119,9 +119,14 @@ function refuseSelfChange(actor: ActingStaffMember, memberId: number): void {
 
 export async function grantRole(
   db: Database,
+  actor: ActingStaffMember,
   email: string,
   roleId: number
 ): Promise<StaffMember> {
+  if (actor.email === email) {
+    throw new ApiError('Forbidden');
+  }
+
   const now = currentTimestamp();
 
   await db.batch([
