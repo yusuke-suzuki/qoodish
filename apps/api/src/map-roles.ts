@@ -19,7 +19,7 @@ const MAP_ROLE_PERMISSIONS: Record<MapRole, readonly MapPermission[]> = {
     'invite_coauthors',
     'remove_coauthors'
   ],
-  editor: ['edit_map', 'invite_coauthors']
+  coauthor: ['edit_map']
 };
 
 const qb = new QueryBuilder();
