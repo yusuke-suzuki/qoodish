@@ -372,7 +372,7 @@ export async function guestPins(
   rows: readonly PinRow[],
   noteIds?: readonly number[]
 ): Promise<GuestPin[]> {
-  const parts = await loadPins(db, rows, { visibleOnly: true, noteIds });
+  const parts = await loadPins(db, rows, { noteIds });
 
   return parts.map(({ row, author, map, ...pin }) => ({
     id: row.id,
@@ -409,7 +409,6 @@ export async function viewerPins(
   noteIds?: readonly number[]
 ): Promise<Pin[]> {
   const parts = await loadPins(db, rows, {
-    visibleOnly: true,
     condition: shownTo(viewer, comments.userId),
     viewerId: viewer.id,
     editable: editablePin(viewer),

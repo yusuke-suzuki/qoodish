@@ -89,7 +89,6 @@ async function chapterComments(
     db,
     commentsOn('Chapter', idList([chapterId])),
     {
-      visibleOnly: true,
       condition,
       viewerId: viewer.id,
       includeDeleted

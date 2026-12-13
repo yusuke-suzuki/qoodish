@@ -107,10 +107,7 @@ app.get(
     );
     const rows = await commentsQuery(
       db,
-      commentsOn('Chapter', idList([chapter.id])),
-      {
-        visibleOnly: true
-      }
+      commentsOn('Chapter', idList([chapter.id]))
     );
 
     return c.json<GuestComment[]>(rows.map(guestComment));
