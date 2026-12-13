@@ -80,7 +80,8 @@ export type GuestChapter = ApiGuestChapter<SerializedEditorState>;
 
 export type GuestChapterDetail = ApiGuestChapterDetail<SerializedEditorState>;
 
-export type CommentItem = GuestComment & Partial<Pick<Comment, 'liked'>>;
+export type CommentItem = GuestComment &
+  Partial<Pick<Comment, 'liked' | 'deletable'>>;
 
 export type NoteItem = GuestNoteWithPin &
   Partial<Pick<NoteWithPin, 'liked' | 'editable' | 'deletable'>> & {
