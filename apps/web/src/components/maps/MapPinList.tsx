@@ -20,10 +20,11 @@ const WRITER_SIZE = 24;
 
 type Props = {
   pins: Pin[];
+  editable: boolean;
   onPinClick: (pin: Pin) => void;
 };
 
-function MapPinList({ pins, onPinClick }: Props) {
+function MapPinList({ pins, editable, onPinClick }: Props) {
   const dictionary = useDictionary();
   const countLabel = useCountLabel();
 
@@ -32,7 +33,14 @@ function MapPinList({ pins, onPinClick }: Props) {
   if (pins.length < 1) {
     return (
       <Box sx={{ py: 4 }}>
-        <NoContents icon={Place} message={dictionary['pins will see here']} />
+        <NoContents
+          icon={Place}
+          message={
+            editable
+              ? dictionary['pins will see here']
+              : dictionary['no pins yet']
+          }
+        />
       </Box>
     );
   }

@@ -56,7 +56,11 @@ export default function UserNotes({
     <>
       {notes.length < 1 && !isPending && !cursor && (
         <NoContents
-          message={dictionary['notes will see here']}
+          message={
+            isOwnProfile
+              ? dictionary['notes will see here']
+              : dictionary['no notes yet']
+          }
           icon={Reviews}
         />
       )}
