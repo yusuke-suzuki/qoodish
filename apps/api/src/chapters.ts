@@ -13,6 +13,7 @@ import {
   and,
   asc,
   eq,
+  exists,
   getTableColumns,
   inArray,
   max,
@@ -60,7 +61,13 @@ import {
   usersQuery
 } from './users.ts';
 import { imageIds, optionalId, text } from './validation.ts';
-import { shownTo, type Viewer, visible } from './visibility.ts';
+import {
+  noBlockBetween,
+  referenceableMap,
+  shownTo,
+  type Viewer,
+  visible
+} from './visibility.ts';
 import { type Likes, likesByVotable, likesQuery } from './votes.ts';
 import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
@@ -595,11 +602,13 @@ async function writeChapterRevision(
   {
     editorId,
     revised,
-    submittedImageIds
+    submittedImageIds,
+    condition
   }: {
     editorId: number;
     revised: RevisionContent;
     submittedImageIds?: number[];
+    condition?: SQL;
   }
 ): Promise<{ id: number }[]> {
   const current = revisionContentOf(chapter);
@@ -663,7 +672,7 @@ async function writeChapterRevision(
       })
       .where(eq(chapters.id, chapter.id)),
     ...chapterRevisionStatements(db, {
-      chapterId: unrevisedRecord(db, chapters, chapter),
+      chapterId: unrevisedRecord(db, chapters, chapter, condition),
       editorId,
       content: revised,
       imageIds,
@@ -686,8 +695,7 @@ async function writeChapterRevision(
       notifierId: chapter.userId,
       recipientId,
       now,
-      condition: notNotifiedYet(db, { key: 'published', notifiable }),
-      acrossBlocks: true
+      condition: notNotifiedYet(db, { key: 'published', notifiable })
     }),
     ...statements
   ]);
@@ -695,30 +703,71 @@ async function writeChapterRevision(
   return notified;
 }
 
+function readableMapQuery(
+  db: Database,
+  viewer: Viewer,
+  mapId: SQLWrapper | number
+) {
+  return db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(
+      and(
+        eq(maps.id, mapId),
+        referenceableMap(viewer),
+        noBlockBetween(db, maps.userId, viewer.id)
+      )
+    );
+}
+
+async function mapReadableBy(
+  db: Database,
+  viewer: Viewer,
+  mapId: number | null
+): Promise<boolean> {
+  if (mapId === null) {
+    return false;
+  }
+
+  const readable = await readableMapQuery(db, viewer, mapId);
+
+  return readable.length > 0;
+}
+
 export async function reviseChapter(
   db: Database,
   webPush: Queue<WebPushMessage>,
   read: () => Promise<ChapterRow>,
   {
-    editorId,
+    editor,
     changes
-  }: { editorId: number; changes: z.output<typeof chapterInput> }
+  }: { editor: Viewer; changes: z.output<typeof chapterInput> }
 ): Promise<void> {
   const notified = await reviseUntilCurrent(
     chapterRevisions.chapterId,
     async () => {
       const chapter = await read();
       const current = revisionContentOf(chapter);
+      const status = changes.status ?? current.status;
+      const publishing =
+        status === 'published' && current.status !== 'published';
+
+      if (publishing && !(await mapReadableBy(db, editor, chapter.mapId))) {
+        throw ApiError.invalid(['chapter_map_not_specified']);
+      }
 
       return writeChapterRevision(db, chapter, {
-        editorId,
+        editorId: editor.id,
         revised: {
           title: changes.title ?? current.title,
           content: storedJson(current.content, changes.content),
           mapFeatures: storedJson(current.mapFeatures, changes.map_features),
-          status: changes.status ?? current.status
+          status
         },
-        submittedImageIds: changes.image_ids
+        submittedImageIds: changes.image_ids,
+        condition: publishing
+          ? exists(readableMapQuery(db, editor, chapters.mapId))
+          : undefined
       });
     }
   );

@@ -1098,6 +1098,44 @@ describe('PUT /me/chapters/:id', () => {
     ).toEqual(['published', 'draft']);
   });
 
+  it('refuses to publish a draft on a map the author can no longer read', async () => {
+    const map = await send('POST', '/maps', 'alice', {
+      name: 'Soon private',
+      description: 'Open for now',
+      private: false
+    });
+    const draft = await send('POST', `/maps/${map.body.id}/chapters`, 'bob', {
+      title: 'A walk',
+      content: CHAPTER_CONTENT,
+      journey_id: ''
+    });
+
+    await send('PATCH', `/maps/${map.body.id}`, 'alice', { private: true });
+
+    expect(
+      await send(
+        'PUT',
+        `/me/chapters/${draft.body.id}`,
+        'bob',
+        { status: 'published' },
+        'ja'
+      )
+    ).toEqual({
+      status: 422,
+      body: {
+        title: 'UnprocessableContent',
+        detail: 'チャプターの地図が指定されていません。'
+      }
+    });
+    expect(
+      (
+        await send('PUT', `/me/chapters/${draft.body.id}`, 'bob', {
+          title: 'Still a draft'
+        })
+      ).status
+    ).toBe(200);
+  });
+
   it('discards a chapter sent with the deleted status and answers it', async () => {
     const secretPath = `/me/chapters/${ids.secretStory}`;
 
