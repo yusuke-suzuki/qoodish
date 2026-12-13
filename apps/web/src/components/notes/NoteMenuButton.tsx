@@ -1,10 +1,4 @@
-import {
-  ArrowForward,
-  Delete,
-  Edit,
-  MoreVert,
-  ReportProblem
-} from '@mui/icons-material';
+import { Delete, Edit, MoreVert, ReportProblem } from '@mui/icons-material';
 import {
   Divider,
   IconButton,
@@ -13,13 +7,11 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
-import { useRouter } from 'next/navigation';
 import { useContext, useRef, useState } from 'react';
 import type { NoteItem } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import useLocalePath from '../../hooks/useLocalePath.ts';
 import useMute from '../../hooks/useMute.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
@@ -32,7 +24,6 @@ type Props = {
   onReportClick: () => void;
   onMuted?: (authorId: number) => void;
   onBlocked?: (authorId: number) => void;
-  hideDetail?: boolean;
 };
 
 export default function NoteMenuButton({
@@ -41,16 +32,13 @@ export default function NoteMenuButton({
   onDeleteClick,
   onReportClick,
   onMuted,
-  onBlocked,
-  hideDetail
+  onBlocked
 }: Props) {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
 
-  const { push } = useRouter();
-  const localePath = useLocalePath();
   const dictionary = useDictionary();
   const { authenticated } = useContext(AuthContext);
   const { pending: blockPending, block, unblock } = useBlock();
@@ -113,16 +101,6 @@ export default function NoteMenuButton({
         open={Boolean(anchorEl)}
         onClose={() => setAnchorEl(null)}
       >
-        {hideDetail ? null : (
-          <MenuItem
-            onClick={select(() => push(localePath(`/notes/${note.id}`)))}
-          >
-            <ListItemIcon>
-              <ArrowForward fontSize="small" />
-            </ListItemIcon>
-            <ListItemText primary={dictionary.detail} />
-          </MenuItem>
-        )}
         {isOtherUser && (
           <MuteMenuItem
             muting={Boolean(author.muting)}

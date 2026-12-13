@@ -16,11 +16,19 @@ type Props = {
   author: UserSummary | undefined;
   map: MapRef | undefined;
   createdAt: string | undefined;
+  href?: string;
   action: ReactNode;
   sx?: SxProps;
 };
 
-function ContentCardHeader({ author, map, createdAt, action, sx }: Props) {
+function ContentCardHeader({
+  author,
+  map,
+  createdAt,
+  href,
+  action,
+  sx
+}: Props) {
   const localePath = useLocalePath();
   const formatRelativeTime = useRelativeTime();
 
@@ -48,9 +56,26 @@ function ContentCardHeader({ author, map, createdAt, action, sx }: Props) {
             {author?.name}
           </MuiLink>
 
-          <Typography variant="body2" color="text.secondary">
-            {createdAt && formatRelativeTime(createdAt)}
-          </Typography>
+          {createdAt && (
+            <Typography variant="body2" color="text.secondary">
+              {href ? (
+                <MuiLink
+                  underline="hover"
+                  color="inherit"
+                  component={Link}
+                  href={href}
+                >
+                  <time dateTime={createdAt}>
+                    {formatRelativeTime(createdAt)}
+                  </time>
+                </MuiLink>
+              ) : (
+                <time dateTime={createdAt}>
+                  {formatRelativeTime(createdAt)}
+                </time>
+              )}
+            </Typography>
+          )}
         </Box>
       }
       subheader={

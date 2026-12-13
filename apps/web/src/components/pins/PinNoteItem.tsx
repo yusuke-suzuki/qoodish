@@ -59,9 +59,16 @@ export default function PinNoteItem({ note, onChanged }: Props) {
           </MuiLink>
         }
         subheader={
-          <time dateTime={note.created_at}>
-            {formatRelativeTime(note.created_at)}
-          </time>
+          <MuiLink
+            component={Link}
+            href={localePath(notePath)}
+            color="inherit"
+            underline="hover"
+          >
+            <time dateTime={note.created_at}>
+              {formatRelativeTime(note.created_at)}
+            </time>
+          </MuiLink>
         }
         action={
           <NoteMenuButton
