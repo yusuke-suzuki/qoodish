@@ -33,7 +33,7 @@ type Props = {
   pinDetailsAlign: PopupAlign;
   pinDetailsKey: number;
   pinDetails: HTMLElement | null;
-  onPinSaved: () => void;
+  onPinCreated: (pin: Pin | null) => void;
   onPinClick: (pin: Pin) => void;
   onPinDetailsClose: () => void;
 };
@@ -50,7 +50,7 @@ function CustomOverlays({
   pinDetailsAlign,
   pinDetailsKey,
   pinDetails,
-  onPinSaved,
+  onPinCreated,
   onPinClick,
   onPinDetailsClose
 }: Props) {
@@ -359,7 +359,7 @@ function CustomOverlays({
         pinProperties={pinProperties}
         defaultPosition={createPinDefaults?.position ?? null}
         defaultName={createPinDefaults?.name ?? null}
-        onSaved={onPinSaved}
+        onSaved={onPinCreated}
       />
     </>
   );
