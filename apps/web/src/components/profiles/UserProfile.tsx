@@ -266,7 +266,7 @@ function UserProfile({
               <UserMaps maps={maps} isOwnProfile={isOwnProfile} />
             </TabPanel>
             <TabPanel value="3" sx={{ px: 0 }}>
-              <UserChapters chapters={chapters} />
+              <UserChapters chapters={chapters} isOwnProfile={isOwnProfile} />
             </TabPanel>
           </>
         )}

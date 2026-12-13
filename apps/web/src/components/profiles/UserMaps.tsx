@@ -19,7 +19,7 @@ export default function UserMaps({ maps, isOwnProfile }: Props) {
         icon={MapIcon}
         message={
           isOwnProfile
-            ? dictionary['maps will see here']
+            ? dictionary['created maps will see here']
             : dictionary['no maps yet']
         }
         action={isOwnProfile && <CreateMapButton />}

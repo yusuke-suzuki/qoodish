@@ -179,7 +179,12 @@ export default function MapSummaryCard({
         />
       </CardContent>
       <Divider />
-      <MapDetailTabs pins={pins} chapters={chapters} onPinClick={onPinClick} />
+      <MapDetailTabs
+        pins={pins}
+        editable={Boolean(map?.editable)}
+        chapters={chapters}
+        onPinClick={onPinClick}
+      />
     </Card>
   );
 }

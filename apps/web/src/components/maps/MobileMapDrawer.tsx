@@ -192,6 +192,7 @@ function MobileMapDrawer({
         <Divider />
         <MapDetailTabs
           pins={pins}
+          editable={Boolean(map?.editable)}
           chapters={chapters}
           onPinClick={handlePinClick}
         />

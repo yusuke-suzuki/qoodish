@@ -9,11 +9,12 @@ import MapPinList from './MapPinList.tsx';
 
 type Props = {
   pins: Pin[];
+  editable: boolean;
   chapters: Chapter[];
   onPinClick: (pin: Pin) => void;
 };
 
-function MapDetailTabs({ pins, chapters, onPinClick }: Props) {
+function MapDetailTabs({ pins, editable, chapters, onPinClick }: Props) {
   const dictionary = useDictionary();
 
   const [tabValue, setTabValue] = useState('pins');
@@ -45,7 +46,7 @@ function MapDetailTabs({ pins, chapters, onPinClick }: Props) {
       </Box>
 
       <TabPanel value="pins" sx={{ px: 2, py: 0 }}>
-        <MapPinList pins={pins} onPinClick={onPinClick} />
+        <MapPinList pins={pins} editable={editable} onPinClick={onPinClick} />
       </TabPanel>
       <TabPanel value="chapters" sx={{ px: 2, py: 0 }}>
         <MapChapterList chapters={chapters} />

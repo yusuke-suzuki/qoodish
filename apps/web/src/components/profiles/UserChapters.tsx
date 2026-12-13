@@ -35,7 +35,13 @@ const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   day: 'numeric'
 };
 
-function UserChapters({ chapters: initialChapters }: { chapters: Chapter[] }) {
+function UserChapters({
+  chapters: initialChapters,
+  isOwnProfile
+}: {
+  chapters: Chapter[];
+  isOwnProfile: boolean;
+}) {
   const dictionary = useDictionary();
   const { lang } = useParams<{ lang: string }>();
   const formatDateTime = useLocalDateTime();
@@ -90,7 +96,14 @@ function UserChapters({ chapters: initialChapters }: { chapters: Chapter[] }) {
 
   if (chapters.length < 1) {
     return (
-      <NoContents icon={HistoryEdu} message={dictionary['no chapters yet']} />
+      <NoContents
+        icon={HistoryEdu}
+        message={
+          isOwnProfile
+            ? dictionary['chapters will see here']
+            : dictionary['no chapters yet']
+        }
+      />
     );
   }
 
