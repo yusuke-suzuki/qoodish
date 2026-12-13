@@ -554,5 +554,6 @@
   "notes will see here": "ノートを書くとここに表示されます。",
   "create note success": "ノートを書きました",
   "note title": "{place} - {name}さんのノート",
-  "view on map": "地図で見る"
+  "view on map": "地図で見る",
+  "view pin": "ピンを見る"
 }
