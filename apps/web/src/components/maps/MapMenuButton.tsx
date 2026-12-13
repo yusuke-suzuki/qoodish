@@ -18,6 +18,7 @@ import type { AppMap, Profile } from '../../../types/index.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
+import { mapPermits } from '../../utils/mapPermits.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
@@ -51,7 +52,8 @@ export default function MapMenuButton({
   const { pending: blockPending, block, unblock } = useBlock();
   const { pending: mutePending, mute, unmute } = useMute();
 
-  const isAuthor = currentProfile?.id === map?.author.id;
+  const isAuthor =
+    Boolean(currentProfile) && currentProfile?.id === map?.author.id;
 
   const handleReportClick = () => {
     setAnchorEl(null);
@@ -155,7 +157,7 @@ export default function MapMenuButton({
           />
         )}
 
-        {!isAuthor && (
+        {map && !isAuthor && (
           <MenuItem onClick={handleReportClick}>
             <ListItemIcon>
               <ReportProblem fontSize="small" />
@@ -175,7 +177,7 @@ export default function MapMenuButton({
           </MenuItem>
         )}
 
-        {isAuthor && (
+        {currentProfile && mapPermits(map, 'invite_coauthors') && (
           <MenuItem onClick={handleInviteClick}>
             <ListItemIcon>
               <PersonAdd fontSize="small" />
@@ -184,7 +186,7 @@ export default function MapMenuButton({
           </MenuItem>
         )}
 
-        {isAuthor && (
+        {currentProfile && mapPermits(map, 'edit_map') && (
           <MenuItem onClick={handleEditClick}>
             <ListItemIcon>
               <Edit fontSize="small" />
@@ -193,7 +195,9 @@ export default function MapMenuButton({
           </MenuItem>
         )}
 
-        {isAuthor && <DeleteMenuItem onClick={handleDeleteClick} />}
+        {currentProfile && mapPermits(map, 'delete_map') && (
+          <DeleteMenuItem onClick={handleDeleteClick} />
+        )}
       </Menu>
 
       <CoauthorInviteDialog
