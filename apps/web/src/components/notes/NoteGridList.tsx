@@ -8,9 +8,10 @@ import NoteTile from './NoteTile.tsx';
 type Props = {
   notes: GuestNoteWithPin[];
   loading?: boolean;
+  hideAuthor?: boolean;
 };
 
-export default function NoteGridList({ notes, loading }: Props) {
+export default function NoteGridList({ notes, loading, hideAuthor }: Props) {
   const localePath = useLocalePath();
 
   return (
@@ -23,6 +24,7 @@ export default function NoteGridList({ notes, loading }: Props) {
           href={localePath(`/notes/${note.id}`)}
           images={note.images}
           name={note.pin.name}
+          authorName={hideAuthor ? undefined : note.author.name}
           mapName={note.pin.map.name}
         />
       )}
