@@ -20,9 +20,10 @@ import Link from '../common/Link.tsx';
 
 type Props = {
   map: AppMap;
+  hideAuthor?: boolean;
 };
 
-export default function MapCard({ map }: Props) {
+export default function MapCard({ map, hideAuthor }: Props) {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
 
@@ -92,9 +93,11 @@ export default function MapCard({ map }: Props) {
             {map.name}
           </Typography>
 
-          <Typography variant="caption" sx={{ opacity: 0.85 }}>
-            {map.author.name}
-          </Typography>
+          {!hideAuthor && (
+            <Typography variant="caption" sx={{ opacity: 0.85 }}>
+              {map.author.name}
+            </Typography>
+          )}
         </Box>
       </CardActionArea>
     </Card>
