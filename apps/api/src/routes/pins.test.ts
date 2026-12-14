@@ -497,6 +497,24 @@ describe('comments removed by the author of the note', () => {
       { body: 'Off topic', status: 'published', userId: ids.carol },
       { body: 'Off topic', status: 'deleted', userId: ids.alice }
     ]);
+
+    expect(
+      (await send('POST', `${path}/${comment?.id}/restore`, 'carol')).status
+    ).toBe(404);
+
+    const restored = await send(
+      'POST',
+      `${path}/${comment?.id}/restore`,
+      'alice'
+    );
+
+    expect(restored.status).toBe(200);
+    expect(listed(restored.body)).toMatchObject({ deletable: true });
+    expect((await commentRevisionsOf(comment?.id ?? 0)).at(-1)).toEqual({
+      body: 'Off topic',
+      status: 'published',
+      userId: ids.alice
+    });
   });
 });
 

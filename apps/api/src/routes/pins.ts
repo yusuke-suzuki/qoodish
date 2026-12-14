@@ -9,6 +9,8 @@ import {
   ownComment,
   recordComment,
   removableComment,
+  restorableComment,
+  restoreComment,
   reviseComment
 } from '../comments.ts';
 import type { Database } from '../db/client.ts';
@@ -295,6 +297,31 @@ app.delete(
       db,
       () =>
         removableComment(db, viewer.id, {
+          type: note.type,
+          commentableId: note.id,
+          commentableAuthorId: note.userId,
+          commentId: params.id
+        }),
+      viewer.id
+    );
+
+    return c.json<Pin>(first(await viewerPins(db, viewer, [pin])));
+  }
+);
+
+app.post(
+  '/:pinId/notes/:noteId/comments/:id/restore',
+  ownCommentParams,
+  async (c) => {
+    const db = c.get('db');
+    const viewer = c.get('viewer');
+    const params = c.req.valid('param');
+    const { pin, note } = await reactableNote(db, viewer, params);
+
+    await restoreComment(
+      db,
+      () =>
+        restorableComment(db, viewer.id, {
           type: note.type,
           commentableId: note.id,
           commentableAuthorId: note.userId,

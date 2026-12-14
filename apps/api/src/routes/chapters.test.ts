@@ -315,4 +315,22 @@ describe('DELETE /chapters/:chapterId/comments/:id', () => {
     ).toBe(200);
     expect(await idsOf(path, 'bob')).not.toContain(created.body.id);
   });
+
+  it('lets only whoever deleted a comment restore it', async () => {
+    const path = `/chapters/${ids.noodleStory}/comments`;
+    const created = await send('POST', path, 'bob', { comment: 'Second' });
+    const restore = (user: 'alice' | 'bob') =>
+      send('POST', `${path}/${created.body.id}/restore`, user);
+
+    expect((await restore('bob')).status).toBe(404);
+    await send('DELETE', `${path}/${created.body.id}`, 'alice');
+    expect((await restore('bob')).status).toBe(404);
+    expect((await restore('alice')).status).toBe(200);
+    expect(await idsOf(path, 'bob')).toContain(created.body.id);
+
+    await send('DELETE', `${path}/${created.body.id}`, 'bob');
+    expect((await restore('alice')).status).toBe(404);
+    expect((await restore('bob')).status).toBe(200);
+    expect(await idsOf(path, 'bob')).toContain(created.body.id);
+  });
 });
