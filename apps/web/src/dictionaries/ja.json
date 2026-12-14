@@ -540,7 +540,7 @@
   "edit note success": "ノートを更新しました",
   "sure to delete note": "このノートを削除してもよろしいですか？",
   "sure to delete pin": "このピンを削除してもよろしいですか？",
-  "delete pin detail": "このピンのノートもすべて削除されます。この操作は取り消せません。",
+  "delete pin detail": "このピンを地図から削除します。この操作は取り消せません。",
   "delete pin success": "ピンを削除しました",
   "delete pin failed": "ピンの削除に失敗しました",
   "delete note success": "ノートを削除しました",
