@@ -550,7 +550,7 @@
   "edit note success": "Note updated.",
   "sure to delete note": "Are you sure you want to delete this note?",
   "sure to delete pin": "Are you sure you want to delete this pin?",
-  "delete pin detail": "Every note on this pin is deleted with it. This cannot be undone.",
+  "delete pin detail": "This pin will be removed from the map. This cannot be undone.",
   "delete pin success": "Pin deleted.",
   "delete pin failed": "Failed to delete the pin.",
   "delete note success": "Note deleted.",
