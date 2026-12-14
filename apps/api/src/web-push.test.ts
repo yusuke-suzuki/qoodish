@@ -14,6 +14,8 @@ import {
   blocks,
   comments,
   mutes,
+  noteRevisions,
+  notes,
   notifications,
   pushRegistrations,
   userPreferences,
@@ -208,6 +210,38 @@ beforeAll(async () => {
     notifiableId: ids.shoyuNote,
     notifierId: ids.bob,
     recipientId: ids.alice
+  });
+  const [deletedNote] = await db()
+    .insert(notes)
+    .values({
+      pinId: ids.shoyu,
+      userId: ids.bob,
+      body: 'Removed by the author',
+      status: 'deleted',
+      ...stamp
+    })
+    .returning({ id: notes.id });
+  const [deletion] = await db()
+    .insert(noteRevisions)
+    .values({
+      noteId: deletedNote?.id ?? 0,
+      userId: ids.alice,
+      body: 'Removed by the author',
+      status: 'deleted',
+      ...stamp
+    })
+    .returning({ id: noteRevisions.id });
+
+  await db()
+    .update(notes)
+    .set({ currentRevisionId: deletion?.id })
+    .where(eq(notes.id, deletedNote?.id ?? 0));
+  await recordNotification('noteDeleted', {
+    key: 'note_deleted',
+    notifiableType: 'Note',
+    notifiableId: deletedNote?.id ?? 0,
+    notifierId: ids.alice,
+    recipientId: ids.bob
   });
   await recordNotification('likedNoteComment', {
     key: 'liked',
@@ -409,6 +443,7 @@ describe('deliverWebPush', () => {
 
   it.each([
     ['the recipient turned the key off', 'likedOff'],
+    ['it reports a deleted note', 'noteDeleted'],
     ['the recipient blocks the notifier', 'blockedByRecipient'],
     ['the notifier blocks the recipient', 'blockedByNotifier'],
     ['the recipient mutes the notifier', 'muted'],

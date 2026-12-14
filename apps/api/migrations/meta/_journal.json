@@ -204,6 +204,13 @@
       "when": 1797307356885,
       "tag": "0028_live_chapter_journey_index",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797307413797,
+      "tag": "0029_deleted_note_notice_index",
+      "breakpoints": true
     }
   ]
 }

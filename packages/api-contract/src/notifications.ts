@@ -6,6 +6,7 @@ export type NotificationKey =
   | 'coauthor_invited'
   | 'coauthor_joined'
   | 'liked'
+  | 'note_deleted'
   | 'comment'
   | 'published';
 

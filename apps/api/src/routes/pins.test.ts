@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
-import { eq, inArray } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { and, eq, inArray } from 'drizzle-orm';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { database } from '../db/client.ts';
 import {
   blocks,
@@ -1227,6 +1227,83 @@ describe('restoring deleted pins and notes', () => {
       carolNote
     );
     expect((await restore('alice')).status).toBe(404);
+  });
+
+  const deletionNotices = (noteId: number | undefined) =>
+    db()
+      .select({
+        notifierId: notifications.notifierId,
+        recipientId: notifications.recipientId
+      })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.key, 'note_deleted'),
+          eq(notifications.notifiableType, 'Note'),
+          eq(notifications.notifiableId, noteId ?? 0)
+        )
+      );
+
+  const listedDeletions = async (pinId: number) =>
+    (await get('/v2/me/notifications', 'carol')).body.data.filter(
+      ({ key, notifiable }: { key: string; notifiable: { id: number } }) =>
+        key === 'note_deleted' && notifiable.id === pinId
+    );
+
+  it('tells the writer, without a push, that the author of the map deleted their note, until it is restored', async () => {
+    const { pinId, carolNote } = await sharedPin();
+    const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
+
+    try {
+      await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'alice');
+
+      expect(sendBatch).not.toHaveBeenCalled();
+      expect(await listedDeletions(pinId)).toEqual([
+        expect.objectContaining({
+          click_action: `/maps/${ids.ramen}`,
+          notifiable: expect.objectContaining({ id: pinId, type: 'pin' }),
+          notifier: expect.objectContaining({ id: ids.alice })
+        })
+      ]);
+
+      await send('POST', `/pins/${pinId}/notes/${carolNote}/restore`, 'alice');
+      expect(await listedDeletions(pinId)).toEqual([]);
+
+      await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'alice');
+      expect(await listedDeletions(pinId)).toHaveLength(1);
+      expect(await deletionNotices(carolNote)).toHaveLength(1);
+    } finally {
+      sendBatch.mockRestore();
+      await send('POST', `/pins/${pinId}/notes/${carolNote}/restore`, 'alice');
+    }
+  });
+
+  it('tells nobody about a note its writer deleted', async () => {
+    const { pinId, carolNote } = await sharedPin();
+
+    await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'carol');
+
+    expect(await deletionNotices(carolNote)).toEqual([]);
+  });
+
+  it('tells the writers whose notes a deleted pin hides, until it is restored', async () => {
+    const { pinId, aliceNote, carolNote } = await sharedPin();
+
+    await send('DELETE', `/pins/${pinId}`, 'alice');
+
+    expect(await deletionNotices(aliceNote)).toEqual([]);
+    expect(await deletionNotices(carolNote)).toEqual([
+      { notifierId: ids.alice, recipientId: ids.carol }
+    ]);
+    expect(await listedDeletions(pinId)).toEqual([
+      expect.objectContaining({
+        click_action: `/maps/${ids.ramen}`,
+        notifiable: expect.objectContaining({ id: pinId, type: 'pin' })
+      })
+    ]);
+
+    await send('POST', `/pins/${pinId}/restore`, 'alice');
+    expect(await listedDeletions(pinId)).toEqual([]);
   });
 });
 
