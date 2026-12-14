@@ -11,6 +11,7 @@ import {
   asc,
   desc,
   eq,
+  exists,
   inArray,
   isNull,
   lt,
@@ -42,7 +43,8 @@ import {
   notes,
   notifications,
   pins,
-  users
+  users,
+  votes
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import { primaryImage } from './images.ts';
@@ -156,14 +158,32 @@ function displayable(db: Database): SQL | undefined {
 }
 
 function stillTrue(db: Database): SQL | undefined {
-  return or(
-    ne(notifications.key, 'published'),
-    inArray(
-      notifications.notifiableId,
-      db
-        .select({ id: chapters.id })
-        .from(chapters)
-        .where(eq(chapters.status, 'published'))
+  return and(
+    or(
+      ne(notifications.key, 'published'),
+      inArray(
+        notifications.notifiableId,
+        db
+          .select({ id: chapters.id })
+          .from(chapters)
+          .where(eq(chapters.status, 'published'))
+      )
+    ),
+    or(
+      ne(notifications.key, 'liked'),
+      exists(
+        db
+          .select({ id: votes.id })
+          .from(votes)
+          .where(
+            and(
+              eq(votes.votableType, notifications.notifiableType),
+              eq(votes.votableId, notifications.notifiableId),
+              eq(votes.voterType, notifications.notifierType),
+              eq(votes.voterId, notifications.notifierId)
+            )
+          )
+      )
     )
   );
 }

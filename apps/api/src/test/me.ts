@@ -14,7 +14,8 @@ import {
   notes,
   notifications,
   userPreferences,
-  users
+  users,
+  votes
 } from '../db/schema.ts';
 import { first } from '../routing.ts';
 import { at, IMAGE_BASE, ids } from './world.ts';
@@ -171,6 +172,15 @@ export async function seedMe(binding: D1Database): Promise<void> {
       .from(notes)
       .where(and(eq(notes.pinId, ids.deletedPin), eq(notes.userId, ids.alice)))
   );
+
+  await db.insert(votes).values({
+    votableType: 'Comment',
+    votableId: ids.pinComment,
+    voterType: 'User',
+    voterId: ids.carol,
+    voteFlag: true,
+    ...stamp
+  });
 
   for (const row of [
     notification(1, 'liked', 'Note', ids.shoyuNote, ids.bob),
