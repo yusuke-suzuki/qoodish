@@ -964,6 +964,28 @@ describe('pin properties', () => {
     expect(listed.body.map(({ id }: { id: number }) => id)).not.toContain(
       created.body.id
     );
+
+    expect((await send('POST', `${optionPath}/restore`, 'alice')).status).toBe(
+      404
+    );
+    expect((await send('POST', `${propertyPath}/restore`, 'bob')).status).toBe(
+      404
+    );
+    expect(
+      await send('POST', `${propertyPath}/restore`, 'alice')
+    ).toMatchObject({ status: 200, body: { name: 'Heat' } });
+    expect(await send('POST', `${optionPath}/restore`, 'alice')).toMatchObject({
+      status: 200,
+      body: { name: 'Mild' }
+    });
+    expect(
+      (await send('PUT', propertyPath, 'alice', {})).body.options.map(
+        ({ name }: { name: string }) => name
+      )
+    ).toEqual(['Mild']);
+    expect(
+      (await send('POST', `${propertyPath}/restore`, 'alice')).status
+    ).toBe(404);
   });
 
   it('answers 422 for a blank name and 404 on a map the user cannot edit', async () => {
