@@ -411,11 +411,13 @@ export function notNotifiedYet(
   {
     key,
     notifiable,
-    notifierId
+    notifierId,
+    recipientId
   }: {
     key: NotificationKey;
     notifiable: { type: ContentType; id: number };
     notifierId?: number;
+    recipientId?: number;
   }
 ): SQL {
   return notExists(
@@ -432,6 +434,12 @@ export function notNotifiedYet(
             : and(
                 eq(notifications.notifierType, 'User'),
                 eq(notifications.notifierId, notifierId)
+              ),
+          recipientId === undefined
+            ? undefined
+            : and(
+                eq(notifications.recipientType, 'User'),
+                eq(notifications.recipientId, recipientId)
               )
         )
       )

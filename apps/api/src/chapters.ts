@@ -20,6 +20,7 @@ import {
   lt,
   max,
   ne,
+  or,
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
@@ -40,9 +41,11 @@ import {
   chapterRevisionImages,
   chapterRevisions,
   chapters,
+  coauthorships,
   comments,
   images,
-  maps
+  maps,
+  users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
@@ -620,13 +623,31 @@ async function writeChapterRevision(
     submittedImageIds === undefined
       ? []
       : [imageOwnersQuery(db, submittedImageIds)];
-  const mapAuthorQuery =
+  const mapMembersQuery =
     publishing && chapter.mapId !== null
       ? [
           db
-            .select({ userId: maps.userId })
-            .from(maps)
-            .where(eq(maps.id, chapter.mapId))
+            .select({ userId: users.id })
+            .from(users)
+            .where(
+              or(
+                inArray(
+                  users.id,
+                  db
+                    .select({ id: maps.userId })
+                    .from(maps)
+                    .where(eq(maps.id, chapter.mapId))
+                ),
+                inArray(
+                  users.id,
+                  db
+                    .select({ id: coauthorships.userId })
+                    .from(coauthorships)
+                    .where(eq(coauthorships.mapId, chapter.mapId))
+                )
+              )
+            )
+            .orderBy(asc(users.id))
         ]
       : [];
   const [carriedRows, ...userRows] = await db.batch([
@@ -641,7 +662,7 @@ async function writeChapterRevision(
       )
       .orderBy(asc(chapterRevisionImages.imageId)),
     ...ownersQuery,
-    ...mapAuthorQuery
+    ...mapMembersQuery
   ]);
   const carried = carriedRows.map((row) => row.id);
   const imageIds = submittedImageIds ?? carried;
@@ -680,28 +701,37 @@ async function writeChapterRevision(
       now
     })
   ] as const;
-  const recipientId =
-    mapAuthorQuery.length > 0 ? userRows.at(-1)?.[0]?.userId : undefined;
-
-  if (recipientId === undefined) {
-    await db.batch(statements);
-    return [];
-  }
-
+  const recipientIds =
+    mapMembersQuery.length > 0
+      ? (userRows.at(-1) ?? []).map(({ userId }) => userId)
+      : [];
   const notifiable = { type: 'Chapter', id: chapter.id } as const;
-  const [notified] = await db.batch([
+  const [head, ...rest] = recipientIds.map((recipientId) =>
     recordNotification(db, {
       key: 'published',
       notifiable,
       notifierId: chapter.userId,
       recipientId,
       now,
-      condition: notNotifiedYet(db, { key: 'published', notifiable })
-    }),
-    ...statements
-  ]);
+      condition: notNotifiedYet(db, {
+        key: 'published',
+        notifiable,
+        recipientId
+      })
+    })
+  );
 
-  return notified;
+  if (head === undefined) {
+    await db.batch(statements);
+    return [];
+  }
+
+  const results = await db.batch([head, ...rest, ...statements]);
+  const notified = results.slice(0, recipientIds.length) as Awaited<
+    typeof head
+  >[];
+
+  return notified.flat();
 }
 
 function readableMapQuery(

@@ -86,20 +86,21 @@ async function publishedNotificationIds(chapterId: number) {
 }
 
 describe('reviseChapter', () => {
-  it('notifies the map author when a draft is published and enqueues its web push', async () => {
+  it('notifies the map author and coauthors when a draft is published and enqueues their web pushes', async () => {
     const chapterId = await draft(ids.bob, ids.ramen);
     const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
     await revise(chapterId, ids.bob, { status: 'published' });
 
-    const [notificationId] = await publishedNotificationIds(chapterId);
+    const notificationIds = await publishedNotificationIds(chapterId);
 
     expect(await publishedNotifications(chapterId)).toEqual([
-      { notifierId: ids.bob, recipientId: ids.alice }
+      { notifierId: ids.bob, recipientId: ids.alice },
+      { notifierId: ids.bob, recipientId: ids.carol }
     ]);
-    expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
-      { body: { notificationId } }
-    ]);
+    expect(sendBatch).toHaveBeenCalledExactlyOnceWith(
+      notificationIds.map((notificationId) => ({ body: { notificationId } }))
+    );
   });
 
   it('notifies once however often the chapter is published again', async () => {
@@ -112,11 +113,11 @@ describe('reviseChapter', () => {
 
     await revise(chapterId, ids.bob, { status: 'published' });
 
-    expect(await publishedNotifications(chapterId)).toHaveLength(1);
+    expect(await publishedNotifications(chapterId)).toHaveLength(2);
     expect(sendBatch).not.toHaveBeenCalled();
   });
 
-  it('notifies nobody for an edit, an own map or a chapter without a map', async () => {
+  it('notifies nobody for an edit or a chapter without a map, and never its writer', async () => {
     const edited = await draft(ids.bob, ids.ramen);
     const own = await draft(ids.alice, ids.ramen);
     const [mapless] = await db()
@@ -141,9 +142,15 @@ describe('reviseChapter', () => {
     ).rejects.toMatchObject({ status: 422 });
 
     expect(await publishedNotifications(edited)).toEqual([]);
-    expect(await publishedNotifications(own)).toEqual([]);
+    expect(await publishedNotifications(own)).toEqual([
+      { notifierId: ids.alice, recipientId: ids.carol }
+    ]);
     expect(await publishedNotifications(mapless.id)).toEqual([]);
-    expect(sendBatch).not.toHaveBeenCalled();
+    expect(sendBatch).toHaveBeenCalledExactlyOnceWith(
+      (await publishedNotificationIds(own)).map((notificationId) => ({
+        body: { notificationId }
+      }))
+    );
   });
 
   it('refuses to publish on the map of an author who blocks the editor', async () => {
