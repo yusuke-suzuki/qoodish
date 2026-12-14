@@ -30,7 +30,7 @@ import {
 } from './db/schema.ts';
 import type { Env } from './env.ts';
 import { variantUrl } from './images.ts';
-import { clickAction } from './notifications.ts';
+import { clickAction, stillShown } from './notifications.ts';
 import { noBlockBetween } from './visibility.ts';
 
 export type WebPushMessage = {
@@ -191,6 +191,7 @@ async function pushedNotifications(
     .where(
       and(
         inIds(notifications.id, notificationIds),
+        stillShown(db),
         eq(notifications.notifierType, 'User'),
         eq(notifications.recipientType, 'User'),
         noBlockBetween(db, notifications.recipientId, notifications.notifierId),
