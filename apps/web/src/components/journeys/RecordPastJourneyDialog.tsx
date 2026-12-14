@@ -322,12 +322,10 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
           );
           unattached += uploads.length - imageIds.length;
 
-          const result = await addCheckin(
-            data.id,
-            draft.pinId,
-            new Date(draft.photos[0].capturedAt).toISOString(),
+          const result = await addCheckin(data.id, draft.pinId, {
+            checkedInAt: new Date(draft.photos[0].capturedAt).toISOString(),
             imageIds
-          );
+          });
 
           if (!result.success) {
             failures += 1;

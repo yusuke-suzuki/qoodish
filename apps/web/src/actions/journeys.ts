@@ -147,8 +147,10 @@ export async function removeMilestone(
 export async function addCheckin(
   journeyId: number,
   pinId: number,
-  checkedInAt?: string,
-  imageIds: number[] = []
+  {
+    checkedInAt,
+    imageIds = []
+  }: { checkedInAt?: string; imageIds?: number[] } = {}
 ): Promise<ActionResult<JourneyCheckin> & { unconfirmed?: boolean }> {
   const { data, error, status } = await apiFetch<JourneyCheckin>(
     `/me/journeys/${journeyId}/checkins`,
