@@ -737,7 +737,7 @@ describe('notes on a pin', () => {
     const [aliceNote] = await noteIds();
 
     expect(
-      (await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'alice'))
+      (await send('DELETE', `/pins/${pinId}/notes/${aliceNote}`, 'carol'))
         .status
     ).toBe(404);
     expect(
@@ -913,147 +913,149 @@ describe('PATCH /pins/:id', () => {
 });
 
 describe('DELETE /pins/:id', () => {
-  async function carolPin(withAlice: boolean) {
-    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'carol', {
+  async function pinBy(user: 'alice' | 'carol', withOther: boolean) {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, user, {
       name: 'Soba Shop',
-      comment: 'Carol on soba',
+      comment: `${user} on soba`,
       latitude: 35.6,
       longitude: 139.6
     });
 
-    if (withAlice) {
-      await send('POST', `/pins/${body.id}/notes`, 'alice', {
-        body: 'Alice on soba'
-      });
+    if (withOther) {
+      await send(
+        'POST',
+        `/pins/${body.id}/notes`,
+        user === 'alice' ? 'carol' : 'alice',
+        { body: 'Another view' }
+      );
     }
 
     return body.id as number;
   }
 
-  const noteStatuses = async (pinId: number) =>
-    (
-      await db()
-        .select({ status: notes.status })
-        .from(notes)
-        .where(eq(notes.pinId, pinId))
-    ).map(({ status }) => status);
-
-  async function emptyPinOfCarol() {
-    const pinId = await carolPin(false);
-    const [note] = await db()
-      .select({ id: notes.id })
+  const notesOn = (pinId: number) =>
+    db()
+      .select({ id: notes.id, userId: notes.userId, status: notes.status })
       .from(notes)
-      .where(eq(notes.pinId, pinId));
+      .where(eq(notes.pinId, pinId))
+      .orderBy(notes.id);
+
+  async function emptyPinBy(user: 'alice' | 'carol') {
+    const pinId = await pinBy(user, false);
+    const [note] = await notesOn(pinId);
 
     expect(
-      (await send('DELETE', `/pins/${pinId}/notes/${note?.id}`, 'carol')).status
+      (await send('DELETE', `/pins/${pinId}/notes/${note?.id}`, user)).status
     ).toBe(204);
-    expect(await noteStatuses(pinId)).toEqual(['deleted']);
 
     return pinId;
   }
 
-  it('marks the pin deletable for the author of its map, its creator and those with a note on it', async () => {
-    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'carol', {
-      name: 'Ramen Stall',
-      comment: 'Carol on ramen',
-      latitude: 35.6,
-      longitude: 139.6
-    });
-    const responses = await Promise.all(
-      (['alice', 'carol', 'dave'] as const).map((user) =>
-        get(`/pins/${body.id}`, user)
-      )
-    );
+  it('refuses to delete a pin that still has notes, whoever asks', async () => {
+    const pinId = await pinBy('carol', true);
 
     expect(
-      responses.map(({ status, body }) => [status, body.deletable])
-    ).toEqual([
-      [200, true],
-      [200, true],
-      [200, false]
-    ]);
+      (
+        await Promise.all(
+          (['alice', 'carol'] as const).map((user) =>
+            get(`/pins/${pinId}`, user)
+          )
+        )
+      ).map(({ body }) => body.deletable)
+    ).toEqual([false, false]);
 
-    const empty = await emptyPinOfCarol();
+    for (const user of ['alice', 'carol'] as const) {
+      const refused = await send(
+        'DELETE',
+        `/pins/${pinId}`,
+        user,
+        undefined,
+        'ja'
+      );
+
+      expect(refused.status).toBe(422);
+      expect(refused.body.detail).toBe(
+        'ノートが残っているため、このピンは削除できません。'
+      );
+    }
+
+    expect((await notesOn(pinId)).map(({ status }) => status)).toEqual([
+      'published',
+      'published'
+    ]);
+  });
+
+  it('lets the author and the coauthors delete a pin without notes, whoever added it', async () => {
+    const byAlice = await emptyPinBy('alice');
 
     expect(
       (
         await Promise.all(
           (['alice', 'carol', 'dave'] as const).map((user) =>
-            get(`/pins/${empty}`, user)
+            get(`/pins/${byAlice}`, user)
           )
         )
-      ).map(({ body }) => body.deletable)
-    ).toEqual([true, true, false]);
-  });
-
-  it('leaves a pin with notes by others deletable only for the author of its map', async () => {
-    const shared = await carolPin(true);
-    const responses = await Promise.all(
-      (['alice', 'carol'] as const).map((user) => get(`/pins/${shared}`, user))
+      ).map(({ status, body }) => [status, body.deletable])
+    ).toEqual([
+      [200, true],
+      [200, true],
+      [200, false]
+    ]);
+    expect((await send('DELETE', `/pins/${byAlice}`, 'carol')).status).toBe(
+      204
     );
-
-    expect(responses.map(({ body }) => body.deletable)).toEqual([true, false]);
-  });
-
-  it('lets the author of the map delete a pin with every note on it', async () => {
-    const pinId = await carolPin(true);
-
-    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(204);
-    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(404);
-    expect(await noteStatuses(pinId)).toEqual(['deleted', 'deleted']);
-    expect((await pinRevisionsOf(pinId)).at(-1)).toMatchObject({
-      userId: ids.alice,
-      status: 'deleted'
-    });
-    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(404);
-  });
-
-  it('lets a coauthor delete a pin only without notes by others', async () => {
-    const shared = await carolPin(true);
-    const refused = await send(
-      'DELETE',
-      `/pins/${shared}`,
-      'carol',
-      undefined,
-      'ja'
-    );
-
-    expect(refused.status).toBe(409);
-    expect(refused.body.detail).toBe(
-      'ほかの人のノートがあるため、このピンは削除できません。自分のノートはノートのメニューから削除できます。'
-    );
-    expect(await noteStatuses(shared)).toEqual(['published', 'published']);
-
-    const own = await carolPin(false);
-
-    expect((await send('DELETE', `/pins/${own}`, 'carol')).status).toBe(204);
-    expect((await get(`/pins/${own}`, 'alice')).status).toBe(404);
-    expect(await noteStatuses(own)).toEqual(['deleted']);
-
-    const empty = await emptyPinOfCarol();
-
-    expect((await send('DELETE', `/pins/${empty}`, 'carol')).status).toBe(204);
-    expect((await get(`/pins/${empty}`, 'alice')).status).toBe(404);
-    expect((await pinRevisionsOf(empty)).at(-1)).toMatchObject({
+    expect((await get(`/pins/${byAlice}`, 'alice')).status).toBe(404);
+    expect((await pinRevisionsOf(byAlice)).at(-1)).toMatchObject({
       userId: ids.carol,
       status: 'deleted'
     });
-  });
-
-  it('answers 404 to someone without a note on the pin who does not own the map', async () => {
-    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
-      name: 'Udon Bar',
-      comment: 'Alice on udon',
-      latitude: 35.6,
-      longitude: 139.6
-    });
-
-    expect((await send('DELETE', `/pins/${body.id}`, 'bob')).status).toBe(404);
-    expect((await send('DELETE', `/pins/${body.id}`, 'carol')).status).toBe(
+    expect((await send('DELETE', `/pins/${byAlice}`, 'carol')).status).toBe(
       404
     );
-    expect(await noteStatuses(body.id)).toEqual(['published']);
+
+    const byCarol = await emptyPinBy('carol');
+
+    expect((await send('DELETE', `/pins/${byCarol}`, 'alice')).status).toBe(
+      204
+    );
+    expect((await get(`/pins/${byCarol}`, 'carol')).status).toBe(404);
+  });
+
+  it('answers 404 to someone who is neither the author nor a coauthor of the map', async () => {
+    const pinId = await emptyPinBy('carol');
+
+    expect((await send('DELETE', `/pins/${pinId}`, 'bob')).status).toBe(404);
+    expect((await send('DELETE', `/pins/${pinId}`, 'dave')).status).toBe(404);
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
+  });
+
+  it('lets the author of the map delete the notes of others, and a coauthor only their own', async () => {
+    const pinId = await pinBy('carol', true);
+    const [carolNote, aliceNote] = await notesOn(pinId);
+    const deletableNotes = async (user: 'alice' | 'carol') =>
+      (await get(`/pins/${pinId}`, user)).body.notes.map(
+        ({ deletable }: { deletable: boolean }) => deletable
+      );
+
+    expect(await deletableNotes('alice')).toEqual([true, true]);
+    expect(await deletableNotes('carol')).toEqual([true, false]);
+    expect(
+      (await send('DELETE', `/pins/${pinId}/notes/${aliceNote?.id}`, 'carol'))
+        .status
+    ).toBe(404);
+    expect(
+      (await send('DELETE', `/pins/${pinId}/notes/${carolNote?.id}`, 'alice'))
+        .status
+    ).toBe(204);
+    expect(
+      (await send('DELETE', `/pins/${pinId}/notes/${aliceNote?.id}`, 'alice'))
+        .status
+    ).toBe(204);
+    expect((await notesOn(pinId)).map(({ status }) => status)).toEqual([
+      'deleted',
+      'deleted'
+    ]);
+    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(204);
   });
 });
 

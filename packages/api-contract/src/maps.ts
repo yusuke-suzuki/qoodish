@@ -26,7 +26,9 @@ export type MapPermission =
   | 'change_visibility'
   | 'delete_map'
   | 'invite_coauthors'
-  | 'remove_coauthors';
+  | 'remove_coauthors'
+  | 'delete_pin'
+  | 'delete_others_notes';
 
 export type AppMap = MapAttributes & {
   author: PostAuthor;

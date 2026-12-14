@@ -11,9 +11,11 @@ const MAP_ROLE_PERMISSIONS: Record<MapRole, readonly MapPermission[]> = {
     'change_visibility',
     'delete_map',
     'invite_coauthors',
-    'remove_coauthors'
+    'remove_coauthors',
+    'delete_pin',
+    'delete_others_notes'
   ],
-  coauthor: ['edit_map']
+  coauthor: ['edit_map', 'delete_pin']
 };
 
 const qb = new QueryBuilder();
