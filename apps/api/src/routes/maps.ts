@@ -10,7 +10,7 @@ import type {
   PinProperty,
   PinPropertyOption
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { bookmarkMap, unbookmarkMap } from '../bookmarks.ts';
@@ -23,7 +23,7 @@ import {
 } from '../chapters.ts';
 import { invitation, inviteCoauthor } from '../coauthorship-invitations.ts';
 import { type Database, inIds, scalar, uniqueIds } from '../db/client.ts';
-import { chapters, journeys, maps, pins } from '../db/schema.ts';
+import { chapters, journeys, mapRevisions, maps, pins } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import { ApiError } from '../errors.ts';
 import { createJourney, journeyDetail } from '../journeys.ts';
@@ -39,6 +39,7 @@ import {
   newMapInput,
   pinPropertiesOf,
   removeCoauthor,
+  restoreMap,
   reviseMap,
   viewerCoauthors,
   viewerMaps
@@ -78,7 +79,8 @@ import {
   referenceableChapter,
   referenceableMap,
   referenceablePin,
-  type Viewer
+  type Viewer,
+  visible
 } from '../visibility.ts';
 
 const mapParams = pathParams(z.object({ mapId: id }));
@@ -294,6 +296,52 @@ app.delete('/:id', idParams, async (c) => {
   );
 
   return c.body(null, 204);
+});
+
+function deletedMapBy(db: Database, userId: number): SQL {
+  return exists(
+    db
+      .select({ id: mapRevisions.id })
+      .from(mapRevisions)
+      .where(
+        and(
+          eq(mapRevisions.id, maps.currentRevisionId),
+          eq(mapRevisions.userId, userId)
+        )
+      )
+  );
+}
+
+app.post('/:id/restore', idParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const mapId = c.req.valid('param').id;
+
+  await restoreMap(
+    db,
+    async () =>
+      first(
+        await db
+          .select()
+          .from(maps)
+          .where(
+            and(
+              eq(maps.id, mapId),
+              eq(maps.status, 'deleted'),
+              visible(maps.id, 'Map'),
+              mapsPermitting(viewer.id, 'delete_map'),
+              deletedMapBy(db, viewer.id)
+            )
+          )
+      ),
+    viewer.id
+  );
+
+  const restored = first(
+    await db.select().from(maps).where(eq(maps.id, mapId))
+  );
+
+  return c.json<AppMap>(first(await viewerMaps(db, viewer, [restored])));
 });
 
 app.delete('/:mapId/coauthors/:userId', coauthorParams, async (c) => {

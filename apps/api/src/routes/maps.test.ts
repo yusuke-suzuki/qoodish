@@ -850,6 +850,35 @@ describe('DELETE /maps/:id', () => {
   });
 });
 
+describe('POST /maps/:id/restore', () => {
+  it('lets the author restore the map they deleted, with its pins', async () => {
+    const path = `/maps/${ids.ramen}`;
+    const pinId = (
+      await send('POST', `${path}/pins`, 'alice', {
+        name: 'Restored Stall',
+        comment: 'Back again',
+        latitude: 35.6,
+        longitude: 139.6
+      })
+    ).body.id;
+
+    expect((await send('POST', `${path}/restore`, 'alice')).status).toBe(404);
+    expect((await send('DELETE', path, 'alice')).status).toBe(204);
+    expect((await get(`/pins/${pinId}`, 'alice')).status).toBe(404);
+    expect((await send('POST', `${path}/restore`, 'carol')).status).toBe(404);
+
+    const restored = await send('POST', `${path}/restore`, 'alice');
+
+    expect(restored.status).toBe(200);
+    expect(restored.body.id).toBe(ids.ramen);
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
+    expect((await mapRevisionsOf(ids.ramen)).at(-1)).toMatchObject({
+      status: 'published',
+      userId: ids.alice
+    });
+  });
+});
+
 describe('DELETE /maps/:mapId/coauthors/:userId', () => {
   it('lets the author remove a coauthor once', async () => {
     const path = `/maps/${ids.ramen}/coauthors/${ids.carol}`;

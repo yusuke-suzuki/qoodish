@@ -397,6 +397,14 @@ export function discardMap(
   return writeMapStatus(db, read, editorId, 'deleted');
 }
 
+export function restoreMap(
+  db: Database,
+  read: () => Promise<MapRow>,
+  editorId: number
+): Promise<void> {
+  return writeMapStatus(db, read, editorId, 'published');
+}
+
 export async function removeCoauthor(
   db: Database,
   { mapId, userId }: { mapId: number; userId: number }
