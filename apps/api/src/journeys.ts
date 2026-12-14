@@ -105,7 +105,9 @@ const journeyColumns = {
   chapterId: sql<number | null>`${qb
     .select({ id: chapters.id })
     .from(chapters)
-    .where(eq(chapters.journeyId, journeys.id))
+    .where(
+      and(eq(chapters.journeyId, journeys.id), ne(chapters.status, 'deleted'))
+    )
     .orderBy(asc(chapters.id))
     .limit(1)}`.as('chapter_id'),
   mapName: maps.name,
@@ -243,7 +245,10 @@ export async function journeySummaries(
       })
       .from(journeys)
       .leftJoin(maps, eq(maps.id, journeys.mapId))
-      .leftJoin(chapters, eq(chapters.journeyId, journeys.id))
+      .leftJoin(
+        chapters,
+        and(eq(chapters.journeyId, journeys.id), ne(chapters.status, 'deleted'))
+      )
       .where(ownJourneys)
       .orderBy(
         desc(sql`coalesce(${journeys.startedAt}, ${journeys.createdAt})`),

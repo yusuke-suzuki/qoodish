@@ -197,6 +197,13 @@
       "when": 1797233861969,
       "tag": "0027_checkin_request_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1797307356885,
+      "tag": "0028_live_chapter_journey_index",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,7 @@ import {
 import {
   chapterInput,
   discardChapter,
+  restoreChapter,
   reviseChapter,
   viewerChapterDetails,
   viewerChapters
@@ -300,6 +301,40 @@ app.delete('/chapters/:id', idParams, async (c) => {
   await discardChapter(db, () => ownChapter(db, viewer, chapterId), viewer.id);
 
   return c.body(null, 204);
+});
+
+app.post('/chapters/:id/restore', idParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const chapterId = c.req.valid('param').id;
+
+  await restoreChapter(
+    db,
+    async () =>
+      first(
+        await db
+          .select()
+          .from(chapters)
+          .where(
+            and(
+              eq(chapters.userId, viewer.id),
+              eq(chapters.status, 'deleted'),
+              eq(chapters.id, chapterId)
+            )
+          )
+      ),
+    viewer
+  );
+
+  return c.json<ChapterDetail>(
+    first(
+      await viewerChapterDetails(
+        db,
+        viewer,
+        and(ownChapters(viewer.id), eq(chapters.id, chapterId))
+      )
+    )
+  );
 });
 
 app.get(
