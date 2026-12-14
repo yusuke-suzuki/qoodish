@@ -1389,6 +1389,92 @@ describe('journey writes', () => {
     expect(await checkinImageIdsOf(feedCheckin)).toEqual([checkinImage]);
   });
 
+  it('records a checkin sent again with its request key only once', async () => {
+    const checkIn = (body: unknown) =>
+      send('POST', `/me/journeys/${cafeJourney}/checkins`, 'alice', body);
+    const requestKey = crypto.randomUUID();
+    const count = () =>
+      db().$count(journeyCheckins, eq(journeyCheckins.requestKey, requestKey));
+
+    expect(
+      await checkIn({ pin_id: feedPin(1), request_key: 'not-a-uuid' })
+    ).toEqual(invalid('The checkin request key is not a valid UUID.'));
+
+    const responses = await Promise.all(
+      [0, 1, 2].map(() =>
+        checkIn({ pin_id: feedPin(1), request_key: requestKey })
+      )
+    );
+    const retried = await checkIn({
+      pin_id: feedPin(1),
+      request_key: requestKey
+    });
+    const ids = new Set(
+      [...responses, retried].map((response) => response.body.id)
+    );
+
+    expect([...responses, retried].map((response) => response.status)).toEqual([
+      200, 200, 200, 200
+    ]);
+    expect(ids.size).toBe(1);
+    expect(await count()).toBe(1);
+    expect(
+      await checkIn({ pin_id: feedPin(2), request_key: requestKey })
+    ).toEqual(
+      invalid(
+        'The checkin request key has already been used for another place.'
+      )
+    );
+
+    const [decision] = await db()
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Pin',
+        moderatableId: feedPin(1),
+        outcome: 'removed',
+        reason: 'Reviewed',
+        staffMemberId: 1,
+        createdAt: at(40)
+      })
+      .returning({ id: moderationDecisions.id });
+
+    try {
+      const resent = await checkIn({
+        pin_id: feedPin(1),
+        request_key: requestKey
+      });
+
+      expect(resent.status).toBe(200);
+      expect(ids.has(resent.body.id)).toBe(true);
+    } finally {
+      await db()
+        .delete(moderationDecisions)
+        .where(eq(moderationDecisions.id, decision?.id ?? 0));
+    }
+
+    expect(await count()).toBe(1);
+
+    const another = await checkIn({
+      pin_id: feedPin(1),
+      request_key: crypto.randomUUID()
+    });
+
+    expect(another.status).toBe(200);
+    expect(ids.has(another.body.id)).toBe(false);
+
+    for (const id of [...ids, another.body.id]) {
+      expect(
+        (
+          await send(
+            'DELETE',
+            `/me/journeys/${cafeJourney}/checkins/${id}`,
+            'alice'
+          )
+        ).status
+      ).toBe(204);
+    }
+  });
+
   it('rejects a checkin that breaks a rule of the previous API', async () => {
     const checkIn = (body: unknown, uid = 'alice') =>
       send('POST', `/me/journeys/${cafeJourney}/checkins`, uid, body);

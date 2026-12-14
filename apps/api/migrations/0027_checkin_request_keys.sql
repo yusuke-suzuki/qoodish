@@ -1,0 +1,2 @@
+ALTER TABLE `journey_checkins` ADD `request_key` text;--> statement-breakpoint
+CREATE UNIQUE INDEX `index_journey_checkins_on_journey_id_and_request_key` ON `journey_checkins` (`journey_id`,`request_key`);

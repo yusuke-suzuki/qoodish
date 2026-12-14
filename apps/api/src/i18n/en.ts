@@ -76,6 +76,9 @@ export const en = {
   images_per_checkin_reached_limit:
     'The limit of images per checkin has been reached.',
   checkin_note_exceeded: 'The note is too long. (Max: 500)',
+  checkin_request_key_invalid: 'The checkin request key is not a valid UUID.',
+  checkin_request_key_reused:
+    'The checkin request key has already been used for another place.',
   checkin_time_invalid: 'The checkin time is not a valid time.',
   checkin_time_outside_journey_period:
     'The checkin time is outside the journey period.',
