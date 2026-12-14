@@ -89,6 +89,7 @@ describe('GET /me/profile', () => {
         pins_count: 2,
         push_notification: {
           coauthor_invited: true,
+          coauthor_joined: true,
           liked: true,
           comment: false,
           published: true
@@ -713,6 +714,7 @@ describe('PUT /me/preferences', () => {
     expect(body).toEqual({
       web_push: {
         coauthor_invited: true,
+        coauthor_joined: true,
         liked: false,
         comment: false,
         published: true
@@ -740,6 +742,7 @@ describe('PUT /me/preferences', () => {
     expect(status).toBe(200);
     expect(Object.keys(body.web_push)).toEqual([
       'coauthor_invited',
+      'coauthor_joined',
       'liked',
       'comment',
       'published'

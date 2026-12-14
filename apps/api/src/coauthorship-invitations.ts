@@ -313,6 +313,7 @@ export async function inviteCoauthor(
 
 export async function answerInvitation(
   db: Database,
+  webPush: Queue<WebPushMessage>,
   { inviteeId, id }: { inviteeId: number; id: number },
   answer: 'accepted' | 'declined'
 ): Promise<void> {
@@ -330,9 +331,12 @@ export async function answerInvitation(
         )
       : undefined
   );
-  const { mapId } = first(
+  const { mapId, inviterId } = first(
     await db
-      .select({ mapId: coauthorshipInvitations.mapId })
+      .select({
+        mapId: coauthorshipInvitations.mapId,
+        inviterId: coauthorshipInvitations.inviterId
+      })
       .from(coauthorshipInvitations)
       .where(pending)
   );
@@ -345,29 +349,44 @@ export async function answerInvitation(
     })
     .where(pending)
     .returning({ id: coauthorshipInvitations.id });
-  const answered =
-    answer === 'accepted'
-      ? (
-          await db.batch([
-            addCoauthor(db, {
-              mapId,
-              userId: inviteeId,
-              now,
-              condition: exists(
-                db
-                  .select({ id: coauthorshipInvitations.id })
-                  .from(coauthorshipInvitations)
-                  .where(pending)
-              )
-            }),
-            answering
-          ])
-        )[1]
-      : await answering;
+  const stillPending = exists(
+    db
+      .select({ id: coauthorshipInvitations.id })
+      .from(coauthorshipInvitations)
+      .where(pending)
+  );
+
+  if (answer === 'declined') {
+    if ((await answering).length === 0) {
+      throw new ApiError('NotFound');
+    }
+
+    return;
+  }
+
+  const [notified, , answered] = await db.batch([
+    recordNotification(db, {
+      key: 'coauthor_joined',
+      notifiable: { type: 'Map', id: mapId },
+      notifierId: inviteeId,
+      recipientId: inviterId,
+      now,
+      condition: stillPending
+    }),
+    addCoauthor(db, {
+      mapId,
+      userId: inviteeId,
+      now,
+      condition: stillPending
+    }),
+    answering
+  ]);
 
   if (answered.length === 0) {
     throw new ApiError('NotFound');
   }
+
+  await enqueueWebPush(webPush, notified);
 }
 
 export function coauthorshipInvitationsDeletion(

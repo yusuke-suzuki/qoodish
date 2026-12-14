@@ -60,6 +60,7 @@ import {
 
 const KEYS: readonly NotificationKey[] = [
   'coauthor_invited',
+  'coauthor_joined',
   'liked',
   'comment',
   'published'

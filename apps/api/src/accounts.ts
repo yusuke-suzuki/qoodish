@@ -26,6 +26,7 @@ const ACCOUNTS_PER_PAGE = 50;
 
 const WEB_PUSH_DEFAULTS: WebPushPreferences = {
   coauthor_invited: true,
+  coauthor_joined: true,
   liked: true,
   comment: true,
   published: true
@@ -97,6 +98,7 @@ export const preferencesInput = z.object({
     .pipe(
       z.object({
         coauthor_invited: webPushChoice,
+        coauthor_joined: webPushChoice,
         liked: webPushChoice,
         comment: webPushChoice,
         published: webPushChoice

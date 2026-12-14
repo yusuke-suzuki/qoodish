@@ -1,7 +1,10 @@
 import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { inviteCoauthor } from './coauthorship-invitations.ts';
+import {
+  answerInvitation,
+  inviteCoauthor
+} from './coauthorship-invitations.ts';
 import { database } from './db/client.ts';
 import { coauthorshipInvitations, maps, notifications } from './db/schema.ts';
 import type { MapRow } from './maps.ts';
@@ -64,6 +67,70 @@ describe('inviteCoauthor', () => {
       })
     ).rejects.toMatchObject({ status: 404 });
     expect(await db().select().from(coauthorshipInvitations)).toEqual(before);
+    expect(sendBatch).not.toHaveBeenCalled();
+  });
+});
+
+async function invite(inviterId: number, mapId: number, inviteeId: number) {
+  const [map] = await db().select().from(maps).where(eq(maps.id, mapId));
+
+  return inviteCoauthor(db(), env.WEB_PUSH_QUEUE, viewerOf(inviterId), {
+    map: map as MapRow,
+    inviteeId
+  });
+}
+
+function joinedNotifications(mapId: number) {
+  return db()
+    .select({
+      id: notifications.id,
+      notifierId: notifications.notifierId,
+      recipientId: notifications.recipientId
+    })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.key, 'coauthor_joined'),
+        eq(notifications.notifiableType, 'Map'),
+        eq(notifications.notifiableId, mapId)
+      )
+    );
+}
+
+describe('answerInvitation', () => {
+  it('tells the inviter that the invitee joined and enqueues its web push', async () => {
+    const invitationId = await invite(ids.bob, ids.cafe, ids.carol);
+    const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
+
+    await answerInvitation(
+      db(),
+      env.WEB_PUSH_QUEUE,
+      { inviteeId: ids.carol, id: invitationId },
+      'accepted'
+    );
+
+    const joined = await joinedNotifications(ids.cafe);
+
+    expect(joined).toEqual([
+      { id: expect.any(Number), notifierId: ids.carol, recipientId: ids.bob }
+    ]);
+    expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
+      { body: { notificationId: joined[0]?.id } }
+    ]);
+  });
+
+  it('tells nobody about a declined invitation', async () => {
+    const invitationId = await invite(ids.alice, ids.secret, ids.bob);
+    const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
+
+    await answerInvitation(
+      db(),
+      env.WEB_PUSH_QUEUE,
+      { inviteeId: ids.bob, id: invitationId },
+      'declined'
+    );
+
+    expect(await joinedNotifications(ids.secret)).toEqual([]);
     expect(sendBatch).not.toHaveBeenCalled();
   });
 });

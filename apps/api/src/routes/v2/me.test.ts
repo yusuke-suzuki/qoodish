@@ -240,6 +240,38 @@ describe('GET /v2/me/notifications', () => {
     }
   });
 
+  it('lists a join on a map as a link to the map', async () => {
+    const db = database(env.DB);
+
+    await db.insert(notifications).values({
+      id: 301,
+      key: 'coauthor_joined',
+      notifiableType: 'Map',
+      notifiableId: ids.ramen,
+      notifierType: 'User',
+      notifierId: ids.carol,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(13),
+      updatedAt: at(13)
+    });
+
+    try {
+      const { body } = await get('/v2/me/notifications', 'alice');
+
+      expect(body.data[0]).toMatchObject({
+        id: 301,
+        key: 'coauthor_joined',
+        click_action: `/maps/${ids.ramen}`,
+        notifiable: { id: ids.ramen, type: 'map' },
+        notifier: carol
+      });
+    } finally {
+      await db.delete(notifications).where(eq(notifications.id, 301));
+    }
+  });
+
   it('leaves out a like once it is taken back', async () => {
     const db = database(env.DB);
 
