@@ -936,20 +936,13 @@ export function writeNoteOnPin(
 
 export function withdrawNote(
   db: Database,
-  { pin, note }: { pin: PinRow; note: NoteRow }
+  read: () => Promise<{ pin: PinRow; note: NoteRow }>,
+  editorId: number
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const current = await ownNoteOnPin(db, note.userId, {
-      pinId: pin.id,
-      noteId: note.id
-    });
+    const { note } = await read();
 
-    await runBatch(
-      db,
-      await noteDiscardStatements(db, [current.note], {
-        editorId: note.userId
-      })
-    );
+    await runBatch(db, await noteDiscardStatements(db, [note], { editorId }));
   });
 }
 
@@ -1129,8 +1122,12 @@ export async function withdrawNotesOf(
       )
     );
 
-  for (const row of rows) {
-    await withdrawNote(db, row);
+  for (const { pin, note } of rows) {
+    await withdrawNote(
+      db,
+      () => ownNoteOnPin(db, userId, { pinId: pin.id, noteId: note.id }),
+      userId
+    );
   }
 }
 
