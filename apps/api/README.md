@@ -87,6 +87,7 @@ Deleting content keeps it, so that the deletion can be undone. `POST …/restore
 | Note    | Whoever deleted it, while they may still delete it and can read its pin |
 | Comment | Whoever deleted it, while they may still delete it                      |
 | Chapter | Its author                                                              |
+| Checkin | The traveller of its journey                                            |
 
 - Restoring something that is not deleted, that the viewer did not delete, or that they could no longer delete answers 404.
 - A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 422. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
