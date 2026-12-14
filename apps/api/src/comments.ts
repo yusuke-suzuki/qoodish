@@ -290,6 +290,35 @@ export async function removableComment(
   );
 }
 
+export async function restorableComment(
+  db: Database,
+  userId: number,
+  ref: RemovableCommentRef
+): Promise<OwnComment> {
+  return first(
+    await db
+      .select()
+      .from(comments)
+      .where(
+        and(
+          removableCommentWhere(userId, ref),
+          eq(comments.status, 'deleted'),
+          exists(
+            db
+              .select({ id: commentRevisions.id })
+              .from(commentRevisions)
+              .where(
+                and(
+                  eq(commentRevisions.id, comments.currentRevisionId),
+                  eq(commentRevisions.userId, userId)
+                )
+              )
+          )
+        )
+      )
+  );
+}
+
 async function writeCommentRevision(
   db: Database,
   comment: OwnComment,
@@ -362,6 +391,14 @@ export function discardComment(
   editorId: number
 ): Promise<void> {
   return writeCommentStatus(db, read, editorId, 'deleted');
+}
+
+export function restoreComment(
+  db: Database,
+  read: () => Promise<OwnComment>,
+  editorId: number
+): Promise<void> {
+  return writeCommentStatus(db, read, editorId, 'published');
 }
 
 export type CommentRow = Awaited<ReturnType<typeof commentsQuery>>[number];

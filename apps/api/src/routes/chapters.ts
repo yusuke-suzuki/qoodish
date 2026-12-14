@@ -16,6 +16,8 @@ import {
   ownComment,
   recordComment,
   removableComment,
+  restorableComment,
+  restoreComment,
   reviseComment,
   viewerComment
 } from '../comments.ts';
@@ -139,6 +141,13 @@ async function ownChapterComment(
       }),
     readRemovable: () =>
       removableComment(db, viewer.id, {
+        type: 'Chapter',
+        commentableId: chapter.id,
+        commentableAuthorId: chapter.userId,
+        commentId: params.id
+      }),
+    readRestorable: () =>
+      restorableComment(db, viewer.id, {
         type: 'Chapter',
         commentableId: chapter.id,
         commentableAuthorId: chapter.userId,
@@ -283,6 +292,23 @@ app.delete('/:chapterId/comments/:id', ownCommentParams, async (c) => {
   );
 
   await discardComment(db, readRemovable, viewer.id);
+
+  return c.json<ChapterComment>(
+    await writtenComment(db, viewer, { chapter, commentId: params.id })
+  );
+});
+
+app.post('/:chapterId/comments/:id/restore', ownCommentParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const params = c.req.valid('param');
+  const { chapter, readRestorable } = await ownChapterComment(
+    db,
+    viewer,
+    params
+  );
+
+  await restoreComment(db, readRestorable, viewer.id);
 
   return c.json<ChapterComment>(
     await writtenComment(db, viewer, { chapter, commentId: params.id })
