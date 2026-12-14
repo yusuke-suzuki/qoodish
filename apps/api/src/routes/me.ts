@@ -362,6 +362,7 @@ app.post(
 
     await answerInvitation(
       db,
+      c.env.WEB_PUSH_QUEUE,
       { inviteeId: c.get('viewer').id, id: invitationId },
       answer === 'accept' ? 'accepted' : 'declined'
     );

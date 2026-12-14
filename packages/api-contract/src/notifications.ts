@@ -4,6 +4,7 @@ import type { UserSummary } from './users.ts';
 
 export type NotificationKey =
   | 'coauthor_invited'
+  | 'coauthor_joined'
   | 'liked'
   | 'comment'
   | 'published';
