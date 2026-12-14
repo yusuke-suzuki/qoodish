@@ -188,6 +188,10 @@ function stillTrue(db: Database): SQL | undefined {
   );
 }
 
+export function stillShown(db: Database): SQL | undefined {
+  return and(displayable(db), stillTrue(db));
+}
+
 function received(db: Database, viewer: Viewer): SQL | undefined {
   return and(
     eq(notifications.recipientType, 'User'),
@@ -195,8 +199,7 @@ function received(db: Database, viewer: Viewer): SQL | undefined {
     inArray(notifications.key, [...KEYS]),
     inArray(notifications.notifierId, db.select({ id: users.id }).from(users)),
     shownTo(viewer, notifications.notifierId),
-    displayable(db),
-    stillTrue(db)
+    stillShown(db)
   );
 }
 

@@ -17,7 +17,8 @@ import {
   notifications,
   pushRegistrations,
   userPreferences,
-  users
+  users,
+  votes
 } from './db/schema.ts';
 import worker from './index.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from './test/world.ts';
@@ -131,6 +132,13 @@ beforeAll(async () => {
     notifierId: dave,
     recipientId: ids.alice
   });
+  await recordNotification('deletedSubject', {
+    key: 'comment',
+    notifiableType: 'Comment',
+    notifiableId: ids.deletedPinComment,
+    notifierId: ids.bob,
+    recipientId: ids.alice
+  });
   await recordNotification('likedOff', {
     key: 'liked',
     notifiableType: 'Pin',
@@ -140,36 +148,36 @@ beforeAll(async () => {
   });
   await recordNotification('blockedByRecipient', {
     key: 'comment',
-    notifiableType: 'Pin',
-    notifiableId: ids.shoyu,
+    notifiableType: 'Note',
+    notifiableId: ids.shoyuNote,
     notifierId: ids.carol,
     recipientId: ids.alice
   });
   await recordNotification('blockedByNotifier', {
     key: 'comment',
-    notifiableType: 'Pin',
-    notifiableId: ids.shoyu,
+    notifiableType: 'Note',
+    notifiableId: ids.shoyuNote,
     notifierId: ids.alice,
     recipientId: ids.carol
   });
   await recordNotification('muted', {
     key: 'comment',
-    notifiableType: 'Pin',
-    notifiableId: ids.shoyu,
+    notifiableType: 'Note',
+    notifiableId: ids.shoyuNote,
     notifierId: ids.bob,
     recipientId: ids.carol
   });
   await recordNotification('toDave', {
-    key: 'liked',
-    notifiableType: 'Pin',
-    notifiableId: ids.shoyu,
+    key: 'comment',
+    notifiableType: 'Note',
+    notifiableId: ids.shoyuNote,
     notifierId: ids.alice,
     recipientId: dave
   });
   await recordNotification('toErin', {
-    key: 'liked',
-    notifiableType: 'Pin',
-    notifiableId: ids.shoyu,
+    key: 'comment',
+    notifiableType: 'Note',
+    notifiableId: ids.shoyuNote,
     notifierId: ids.alice,
     recipientId: erin
   });
@@ -184,6 +192,16 @@ beforeAll(async () => {
     })
     .returning({ id: comments.id });
 
+  await db()
+    .insert(votes)
+    .values({
+      votableType: 'Comment',
+      votableId: noteComment?.id ?? 0,
+      voterType: 'User',
+      voterId: ids.alice,
+      voteFlag: true,
+      ...stamp
+    });
   await recordNotification('likedNote', {
     key: 'liked',
     notifiableType: 'Note',
@@ -394,6 +412,7 @@ describe('deliverWebPush', () => {
     ['the recipient blocks the notifier', 'blockedByRecipient'],
     ['the notifier blocks the recipient', 'blockedByNotifier'],
     ['the recipient mutes the notifier', 'muted'],
+    ['its content was deleted before the push', 'deletedSubject'],
     ['the notification does not exist', 'missing']
   ])('sends nothing and acknowledges when %s', async (_, name) => {
     const { fetch } = mockGoogle();
