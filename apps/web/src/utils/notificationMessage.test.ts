@@ -14,7 +14,9 @@ const NOTIFIED_SUBJECTS: [key: string, notifiableType: string][] = [
   ['liked', 'chapter'],
   ['comment', 'pin'],
   ['comment', 'chapter'],
-  ['published', 'chapter']
+  ['published', 'chapter'],
+  ['note_deleted', 'pin'],
+  ['coauthor_joined', 'map']
 ];
 
 describe('notification messages', () => {
