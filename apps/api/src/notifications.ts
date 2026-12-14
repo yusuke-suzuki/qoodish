@@ -155,6 +155,19 @@ function displayable(db: Database): SQL | undefined {
   );
 }
 
+function stillTrue(db: Database): SQL | undefined {
+  return or(
+    ne(notifications.key, 'published'),
+    inArray(
+      notifications.notifiableId,
+      db
+        .select({ id: chapters.id })
+        .from(chapters)
+        .where(eq(chapters.status, 'published'))
+    )
+  );
+}
+
 function received(db: Database, viewer: Viewer): SQL | undefined {
   return and(
     eq(notifications.recipientType, 'User'),
@@ -162,7 +175,8 @@ function received(db: Database, viewer: Viewer): SQL | undefined {
     inArray(notifications.key, [...KEYS]),
     inArray(notifications.notifierId, db.select({ id: users.id }).from(users)),
     shownTo(viewer, notifications.notifierId),
-    displayable(db)
+    displayable(db),
+    stillTrue(db)
   );
 }
 
