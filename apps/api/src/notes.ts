@@ -436,12 +436,16 @@ export async function noteRevisionWrites(
   });
 }
 
-export async function noteDiscardStatements(
+export async function noteStatusStatements(
   db: Database,
-  discarded: readonly NoteRow[],
-  { editorId, condition }: { editorId: number; condition?: SQL }
+  revised: readonly NoteRow[],
+  {
+    editorId,
+    status,
+    condition
+  }: { editorId: number; status: NoteContent['status']; condition?: SQL }
 ) {
-  const revisionIds = discarded.flatMap(({ currentRevisionId }) =>
+  const revisionIds = revised.flatMap(({ currentRevisionId }) =>
     currentRevisionId === null ? [] : [currentRevisionId]
   );
   const revisionImages =
@@ -461,12 +465,12 @@ export async function noteDiscardStatements(
   );
   const now = currentTimestamp();
 
-  return discarded.flatMap((note) =>
+  return revised.flatMap((note) =>
     noteRevisionStatements(db, {
       noteId: note.id,
       revisionParent: unrevisedRecord(db, notes, note, condition),
       editorId,
-      content: { ...currentNoteContent(note), status: 'deleted' },
+      content: { ...currentNoteContent(note), status },
       imageIds: (
         (note.currentRevisionId === null
           ? undefined

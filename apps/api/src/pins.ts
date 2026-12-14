@@ -73,10 +73,10 @@ import {
   type NoteRow,
   newNoteStatements,
   noteAuthorIdsOn,
-  noteDiscardStatements,
   noteIdsOn,
   noteImagesOnQuery,
   noteRevisionWrites,
+  noteStatusStatements,
   notesOn,
   notesOnQuery
 } from './notes.ts';
@@ -974,7 +974,10 @@ export function withdrawNote(
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const { note } = await read();
 
-    await runBatch(db, await noteDiscardStatements(db, [note], { editorId }));
+    await runBatch(
+      db,
+      await noteStatusStatements(db, [note], { editorId, status: 'deleted' })
+    );
   });
 }
 
