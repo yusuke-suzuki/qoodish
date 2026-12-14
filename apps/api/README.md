@@ -82,11 +82,12 @@ Deleting content keeps it, so that the deletion can be undone. `POST …/restore
 
 | Content | Who may restore it                                                      |
 | ------- | ----------------------------------------------------------------------- |
+| Map     | Whoever deleted it, while they may still delete it                      |
 | Pin     | Whoever deleted it, while they may still delete it                      |
 | Note    | Whoever deleted it, while they may still delete it and can read its pin |
 
 - Restoring something that is not deleted, that the viewer did not delete, or that they could no longer delete answers 404.
-- Restoring a pin brings back the notes it hid; a note deleted on its own before the pin stays deleted.
+- Restoring a map brings back its pins, and restoring a pin the notes it hid; a pin or a note deleted on its own before stays deleted.
 
 ### Staff
 
