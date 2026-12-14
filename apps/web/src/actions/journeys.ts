@@ -149,8 +149,9 @@ export async function addCheckin(
   pinId: number,
   {
     checkedInAt,
-    imageIds = []
-  }: { checkedInAt?: string; imageIds?: number[] } = {}
+    imageIds = [],
+    requestKey
+  }: { checkedInAt?: string; imageIds?: number[]; requestKey?: string } = {}
 ): Promise<ActionResult<JourneyCheckin> & { unconfirmed?: boolean }> {
   const { data, error, status } = await apiFetch<JourneyCheckin>(
     `/me/journeys/${journeyId}/checkins`,
@@ -159,13 +160,14 @@ export async function addCheckin(
       body: JSON.stringify({
         pin_id: pinId,
         ...(checkedInAt ? { checked_in_at: checkedInAt } : {}),
-        ...(imageIds.length > 0 ? { image_ids: imageIds } : {})
+        ...(imageIds.length > 0 ? { image_ids: imageIds } : {}),
+        ...(requestKey ? { request_key: requestKey } : {})
       })
     }
   );
 
   if (error) {
-    return status === 0
+    return status === 0 || status >= 500
       ? { success: false, error, unconfirmed: true }
       : { success: false, error };
   }

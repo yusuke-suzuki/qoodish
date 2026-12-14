@@ -257,6 +257,17 @@ describe('addCheckin', () => {
     });
   });
 
+  it('sends the request key that makes a retry record the check-in once', async () => {
+    const { addCheckin } = await actions();
+
+    await addCheckin(11, 3, { requestKey: 'key-1' });
+
+    assert.deepEqual(apiRequests()[0].body, {
+      pin_id: 3,
+      request_key: 'key-1'
+    });
+  });
+
   it('reports the API error', async () => {
     const { addCheckin } = await actions();
     failWith('Too far away', 422);
@@ -274,6 +285,17 @@ describe('addCheckin', () => {
     assert.deepEqual(await addCheckin(11, 3), {
       success: false,
       error: 'Network error',
+      unconfirmed: true
+    });
+  });
+
+  it('flags a server error as unconfirmed, since the API may have stored it', async () => {
+    const { addCheckin } = await actions();
+    failWith('Service unavailable', 503);
+
+    assert.deepEqual(await addCheckin(11, 3), {
+      success: false,
+      error: 'Service unavailable',
       unconfirmed: true
     });
   });

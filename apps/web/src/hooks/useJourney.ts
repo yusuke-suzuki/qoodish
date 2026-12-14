@@ -63,8 +63,11 @@ import {
   saveTrail
 } from '../utils/journeyTrailStorage.ts';
 import { encodePath } from '../utils/polyline.ts';
+import { retryUnconfirmed } from '../utils/unconfirmedRetry.ts';
 
 const CHECKIN_VIBRATION_MS = 30;
+
+const UNCONFIRMED_CHECKIN_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 
 const INACTIVITY_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 const INITIAL_POSITION_TIMEOUT_MS = 15000;
@@ -140,6 +143,7 @@ export default function useJourney({
 
   const pendingCheckinsRef = useRef(new Set<number>());
   const failedCheckinsRef = useRef(new Set<number>());
+  const checkinKeysRef = useRef(new Map<number, string>());
 
   // resume and start hand a fix to processPosition after awaiting the device,
   // which can take the best part of a minute; a router refresh landing in that
@@ -163,6 +167,7 @@ export default function useJourney({
     if (next?.id !== journeyRef.current?.id) {
       pendingCheckinsRef.current.clear();
       failedCheckinsRef.current.clear();
+      checkinKeysRef.current.clear();
     }
 
     journeyRef.current = next;
@@ -346,11 +351,23 @@ export default function useJourney({
     pendingCheckinsRef.current.add(pin.id);
     departuresRef.current = withoutDeparture(departuresRef.current, pin.id);
 
-    const result = await addCheckin(current.id, pin.id).catch(() => ({
-      success: false,
-      data: null,
-      unconfirmed: true
-    }));
+    const requestKey =
+      checkinKeysRef.current.get(pin.id) ?? crypto.randomUUID();
+
+    checkinKeysRef.current.set(pin.id, requestKey);
+
+    const result = await retryUnconfirmed(
+      () =>
+        addCheckin(current.id, pin.id, { requestKey }).catch(() => ({
+          success: false,
+          data: null,
+          unconfirmed: true
+        })),
+      {
+        delays: UNCONFIRMED_CHECKIN_RETRY_DELAYS_MS,
+        stopped: () => journeyRef.current?.id !== current.id
+      }
+    );
 
     const latest = journeyRef.current;
 
@@ -358,8 +375,10 @@ export default function useJourney({
       return;
     }
 
+    pendingCheckinsRef.current.delete(pin.id);
+
     if (!result.unconfirmed) {
-      pendingCheckinsRef.current.delete(pin.id);
+      checkinKeysRef.current.delete(pin.id);
     }
 
     const data = result.success ? result.data : null;
