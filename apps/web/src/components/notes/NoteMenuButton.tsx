@@ -47,6 +47,7 @@ export default function NoteMenuButton({
 
   const { author } = note;
   const isAuthor = Boolean(note.editable);
+  const deletable = Boolean(note.deletable);
   const isOtherUser = authenticated && !isAuthor;
 
   const select = (action: () => void) => () => {
@@ -122,7 +123,7 @@ export default function NoteMenuButton({
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
-        {isAuthor && <Divider />}
+        {(isAuthor || deletable) && <Divider />}
         {isAuthor && (
           <MenuItem onClick={select(onEditClick)}>
             <ListItemIcon>
@@ -131,7 +132,7 @@ export default function NoteMenuButton({
             <ListItemText primary={dictionary.edit} />
           </MenuItem>
         )}
-        {isAuthor && <DeleteMenuItem onClick={select(onDeleteClick)} />}
+        {deletable && <DeleteMenuItem onClick={select(onDeleteClick)} />}
       </Menu>
 
       <BlockUserDialog
