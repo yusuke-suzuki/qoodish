@@ -24,6 +24,38 @@ pnpm typecheck
 
 Paths without a version prefix are v1.
 
+## Authorization
+
+Who may do what is decided in the API, and the app offers only what the API accepts: a map lists the viewer's `permissions`, a comment says whether it is `deletable`, and a pin whether it is `reportable`.
+
+### Reading
+
+- A public map and what is on it are readable by anyone, signed in or not. A private map is readable only by its author and its coauthors.
+- A block works both ways: neither user can read the other's maps, pins, notes, chapters or comments, nor like, comment on, bookmark or invite the other. Blocking someone ends the bookmarks and coauthorships between the two.
+- Muting only hides the muted user from the muter's own feeds. The muter can still open, like and comment on what the muted user wrote.
+- Content the viewer cannot read, including content a moderation decision removed, is left out of lists and counts and answers 404, as if it did not exist.
+
+### Map roles
+
+A map has two roles: its author (`maps.user_id`) and its coauthors (users who accepted an invitation). What each role may do on the map itself is listed once, in `MAP_ROLE_PERMISSIONS` in `src/map-roles.ts`; both the checks and the `permissions` field are derived from it.
+
+- A map action outside the viewer's role answers 404, except a change of visibility in a coauthor's update, which answers 403 and writes nothing.
+- The author and the coauthors add and edit the pins on the map, write notes on them and manage the map's tags.
+- The author may delete any pin on the map. The user who added a pin or wrote a note on it may delete it only while it carries no other user's note; otherwise it answers 409.
+- A coauthor may leave the map; the author cannot. Accepting an invitation to a map that was deleted or removed by moderation answers 404; declining it still works.
+
+### Posts and comments
+
+- Anyone signed in who can read a map may record a journey on it and write a chapter from the journey, and may like and comment on the notes and chapters they can read.
+- The author of a note, a chapter or a comment may delete it at any time, and edit it while they can still read it.
+- The author of a note or a chapter may delete the comments on it.
+- Publishing a chapter needs a map its author can read when the chapter is written, blocks included; otherwise it answers 422 as a chapter whose map is not specified. A draft can still be edited.
+- Anyone signed in may report content they can read, except a pin whose current version they wrote.
+
+### Staff
+
+Staff reach `/admin/*` through `apps/admin`, and what each may do comes from the permissions of their roles (`roles`, `role_permissions`). A staff member cannot change their own roles: granting one to themselves answers 403, and removing their roles or revoking themselves answers 422.
+
 ## Data model
 
 The diagram below is generated from `src/db/schema.ts`. After changing the schema, run `pnpm db:erd` to update it; `pnpm test` fails while it is out of date.
