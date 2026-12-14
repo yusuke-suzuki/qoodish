@@ -489,7 +489,7 @@ describe('notifications on a note', () => {
       const stored = await db
         .select({ id: notifications.id, read: notifications.read })
         .from(notifications)
-        .where(inArray(notifications.id, [1, 2, 3, 201]))
+        .where(inArray(notifications.id, [1, 2, 3, 9, 201]))
         .orderBy(asc(notifications.id));
 
       expect(read.body).toMatchObject({
@@ -501,6 +501,7 @@ describe('notifications on a note', () => {
         { id: 1, read: true },
         { id: 2, read: true },
         { id: 3, read: true },
+        { id: 9, read: false },
         { id: 201, read: true }
       ]);
     } finally {

@@ -682,8 +682,7 @@ export async function readNotification(
     .set({ read: true, updatedAt: currentTimestamp() })
     .where(
       and(
-        eq(notifications.recipientType, 'User'),
-        eq(notifications.recipientId, viewer.id),
+        received(db, viewer),
         eq(notifications.key, rendered.key),
         eq(notifications.notifiableType, notifiableType),
         eq(notifications.notifiableId, notifiableId),
