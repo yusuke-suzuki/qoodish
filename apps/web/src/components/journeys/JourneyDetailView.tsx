@@ -59,6 +59,7 @@ import {
   deleteJourney,
   finishJourney,
   removeCheckin,
+  restoreCheckin,
   updateCheckin
 } from '../../actions/journeys.ts';
 import AuthContext from '../../context/AuthContext.ts';
@@ -66,6 +67,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime, {
   LOCAL_DATE_TIME_PLACEHOLDER
 } from '../../hooks/useLocalDateTime.ts';
+import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import { toDatetimeLocal } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
@@ -117,6 +119,7 @@ export default function JourneyDetailView({
   pins
 }: Props) {
   const dictionary = useDictionary();
+  const showUndo = useUndoSnackbar();
   const { lang } = useParams<{ lang: string }>();
   const formatLocal = useLocalDateTime();
   const router = useRouter();
@@ -137,12 +140,11 @@ export default function JourneyDetailView({
   const [pendingPin, setPendingPin] = useState<Pin | null>(null);
   const [pendingTime, setPendingTime] = useState('');
   const [addingCheckin, setAddingCheckin] = useState(false);
-  const [pendingDeleteCheckin, setPendingDeleteCheckin] =
-    useState<JourneyCheckin | null>(null);
 
   const [checkins, setCheckins] = useState(journey.checkins);
   const checkinsRef = useRef(journey.checkins);
   const saveQueuesRef = useRef(new Map<number, Promise<boolean>>());
+  const removingCheckinIdsRef = useRef(new Set<number>());
 
   const trail = decodePath(journey.encoded_path);
 
@@ -326,15 +328,16 @@ export default function JourneyDetailView({
     setPendingPin(null);
   };
 
-  const handleRemoveCheckin = async () => {
-    if (!pendingDeleteCheckin) {
+  const handleRemoveCheckin = async (removed: JourneyCheckin) => {
+    if (removingCheckinIdsRef.current.has(removed.id)) {
       return;
     }
 
-    const { success, error } = await removeCheckin(
-      journey.id,
-      pendingDeleteCheckin.id
-    );
+    removingCheckinIdsRef.current.add(removed.id);
+
+    const { success, error } = await removeCheckin(journey.id, removed.id)
+      .catch(() => ({ success: false, error: undefined }))
+      .finally(() => removingCheckinIdsRef.current.delete(removed.id));
 
     if (!success) {
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
@@ -344,10 +347,24 @@ export default function JourneyDetailView({
     }
 
     checkinsRef.current = checkinsRef.current.filter(
-      (existing) => existing.id !== pendingDeleteCheckin.id
+      (existing) => existing.id !== removed.id
     );
     setCheckins(checkinsRef.current);
-    setPendingDeleteCheckin(null);
+    showUndo(
+      dictionary['delete checkin success'],
+      () => restoreCheckin(journey.id, removed.id),
+      (restored) => {
+        if (!restored) {
+          return;
+        }
+
+        checkinsRef.current = [...checkinsRef.current, restored].toSorted(
+          (a, b) =>
+            a.checked_in_at.localeCompare(b.checked_in_at) || a.id - b.id
+        );
+        setCheckins(checkinsRef.current);
+      }
+    );
   };
 
   const trailMeters = trailDistanceMeters(trail);
@@ -614,7 +631,7 @@ export default function JourneyDetailView({
                       <IconButton
                         size="small"
                         aria-label={dictionary.delete}
-                        onClick={() => setPendingDeleteCheckin(checkin)}
+                        onClick={() => handleRemoveCheckin(checkin)}
                       >
                         <Delete fontSize="small" />
                       </IconButton>
@@ -756,13 +773,6 @@ export default function JourneyDetailView({
         onClose={() => setDeleteOpen(false)}
         onConfirm={handleDeleteConfirm}
         title={dictionary['sure to delete journey']}
-      />
-
-      <ConfirmDeleteDialog
-        open={Boolean(pendingDeleteCheckin)}
-        onClose={() => setPendingDeleteCheckin(null)}
-        onConfirm={handleRemoveCheckin}
-        title={dictionary['sure to delete checkin']}
       />
 
       <PinPickerDialog

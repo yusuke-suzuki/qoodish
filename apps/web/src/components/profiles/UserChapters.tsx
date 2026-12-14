@@ -16,13 +16,12 @@ import {
   Typography
 } from '@mui/material';
 import { useParams, useRouter } from 'next/navigation';
-import { enqueueSnackbar } from 'notistack';
 import { type MouseEvent, useState } from 'react';
 import type { Chapter } from '../../../types/index.ts';
-import { deleteChapter } from '../../actions/chapters.ts';
+import useDeleteChapter from '../../hooks/useDeleteChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
-import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
+import useSyncedState from '../../hooks/useSyncedState.ts';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
@@ -46,11 +45,11 @@ function UserChapters({
   const { lang } = useParams<{ lang: string }>();
   const formatDateTime = useLocalDateTime();
   const router = useRouter();
+  const deleteChapter = useDeleteChapter();
 
-  const [chapters, setChapters] = useState(initialChapters);
+  const [chapters, setChapters] = useSyncedState(initialChapters);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuChapter, setMenuChapter] = useState<Chapter | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Chapter | null>(null);
 
   const openMenu = (event: MouseEvent<HTMLElement>, chapter: Chapter) => {
     setMenuAnchor(event.currentTarget);
@@ -60,38 +59,21 @@ function UserChapters({
   const closeMenu = () => setMenuAnchor(null);
 
   const handleDeleteClick = () => {
-    setDeleteTarget(menuChapter);
     closeMenu();
-  };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteTarget) {
+    if (!menuChapter) {
       return;
     }
 
-    const target = deleteTarget;
-    const result = await deleteChapter(
-      target.id,
-      target.map_id,
-      target.author.id
-    ).catch(() => null);
+    const target = menuChapter;
 
-    if (!result?.success) {
-      enqueueSnackbar(result?.error ?? dictionary['delete chapter failed'], {
-        variant: 'error'
-      });
-      return;
-    }
-
-    setChapters((current) =>
-      current.filter((chapter) => chapter.id !== target.id)
-    );
-    enqueueSnackbar(dictionary['delete chapter success'], {
-      variant: 'success'
+    deleteChapter(target, () => {
+      setChapters((current) =>
+        current.filter((chapter) => chapter.id !== target.id)
+      );
+      // The profile renders a server-fetched chapter count alongside this list.
+      router.refresh();
     });
-    setDeleteTarget(null);
-    // The profile renders a server-fetched chapter count alongside this list.
-    router.refresh();
   };
 
   if (chapters.length < 1) {
@@ -237,13 +219,6 @@ function UserChapters({
         )}
         <DeleteMenuItem onClick={handleDeleteClick} />
       </Menu>
-
-      <ConfirmDeleteDialog
-        open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteConfirm}
-        title={dictionary['sure to delete chapter']}
-      />
     </>
   );
 }

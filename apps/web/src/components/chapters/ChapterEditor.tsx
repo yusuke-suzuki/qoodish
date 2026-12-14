@@ -35,16 +35,17 @@ import type {
   Journey,
   Pin
 } from '../../../types/index.ts';
+import { restoreChapter } from '../../actions/chapters.ts';
 import useChapter from '../../hooks/useChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
+import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import { isContentEmpty } from '../../utils/chapterContent.ts';
 import {
   createMapFeatures,
   featureSpots,
   spotFeature
 } from '../../utils/mapFeatures.ts';
-import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
@@ -85,12 +86,14 @@ export default function ChapterEditor({
   const { lang } = useParams<{ lang: string }>();
   const formatDateTime = useLocalDateTime();
   const router = useRouter();
+  const showUndo = useUndoSnackbar();
 
   const readPath = `/${lang}/chapters/${initialChapter.id}`;
 
   const {
     chapter,
     unsaved,
+    discarding,
     updateTitle,
     updateContent,
     updateMapFeatures,
@@ -156,7 +159,6 @@ export default function ChapterEditor({
   const [pageMenuAnchor, setPageMenuAnchor] = useState<HTMLElement | null>(
     null
   );
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [unpublishDialogOpen, setUnpublishDialogOpen] = useState(false);
@@ -212,12 +214,9 @@ export default function ChapterEditor({
     });
   };
 
-  const handleDeleteClick = () => {
+  const handleDeleteClick = async () => {
     setPageMenuAnchor(null);
-    setDeleteDialogOpen(true);
-  };
 
-  const handleDeleteConfirm = async () => {
     const result = await discardChapter().catch(() => null);
 
     if (!result?.success) {
@@ -227,10 +226,11 @@ export default function ChapterEditor({
       return;
     }
 
-    enqueueSnackbar(dictionary['delete chapter success'], {
-      variant: 'success'
-    });
-    setDeleteDialogOpen(false);
+    showUndo(
+      dictionary['delete chapter success'],
+      () => restoreChapter(chapter.id, chapter.map_id, chapter.author.id),
+      () => router.push(`/${lang}/chapters/${chapter.id}/edit`)
+    );
     router.replace(
       journey
         ? `/${lang}/journeys/${journey.id}`
@@ -245,7 +245,7 @@ export default function ChapterEditor({
       <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
         <ChapterCover
           image={chapter.image}
-          editable
+          editable={!discarding}
           onChange={updateCover}
           onSavingChange={setCoverSaving}
         />
@@ -265,7 +265,7 @@ export default function ChapterEditor({
                 size="small"
                 variant="contained"
                 color="secondary"
-                disabled={unsaved || coverSaving}
+                disabled={unsaved || coverSaving || discarding}
                 onClick={() => setPublishDialogOpen(true)}
               >
                 {dictionary.publish}
@@ -278,6 +278,7 @@ export default function ChapterEditor({
                 variant="outlined"
                 color="secondary"
                 startIcon={<CheckCircle />}
+                disabled={discarding}
                 onClick={() => setUnpublishDialogOpen(true)}
               >
                 {dictionary.published}
@@ -287,6 +288,7 @@ export default function ChapterEditor({
             <IconButton
               size="small"
               aria-label={dictionary.more}
+              disabled={discarding}
               onClick={(event) => setPageMenuAnchor(event.currentTarget)}
             >
               <MoreVert fontSize="small" />
@@ -297,6 +299,7 @@ export default function ChapterEditor({
             fullWidth
             variant="standard"
             value={chapter.title}
+            disabled={discarding}
             placeholder={dictionary['chapter title placeholder']}
             onChange={(event) => updateTitle(event.target.value)}
             slotProps={{
@@ -333,6 +336,7 @@ export default function ChapterEditor({
             placeholder={dictionary['chapter block placeholder']}
             onChange={updateContent}
             editorRef={editorRef}
+            readOnly={discarding}
           />
 
           <ChapterMapCard
@@ -356,6 +360,7 @@ export default function ChapterEditor({
                   key={`${spot.name}-${spot.latitude}-${spot.longitude}-${index}`}
                   icon={<Place />}
                   label={spot.name}
+                  disabled={discarding}
                   onDelete={() => handleRemoveMarker(index)}
                 />
               ))}
@@ -365,6 +370,7 @@ export default function ChapterEditor({
                   label={dictionary['select pin']}
                   variant="outlined"
                   clickable
+                  disabled={discarding}
                   onClick={() => setMarkerPickerOpen(true)}
                 />
               )}
@@ -433,13 +439,6 @@ export default function ChapterEditor({
         onSelect={handleAddMarker}
         pins={pins}
         usedPinIds={usedPinIds}
-      />
-
-      <ConfirmDeleteDialog
-        open={deleteDialogOpen}
-        title={dictionary['sure to delete chapter']}
-        onClose={() => setDeleteDialogOpen(false)}
-        onConfirm={handleDeleteConfirm}
       />
 
       <ConfirmDialog

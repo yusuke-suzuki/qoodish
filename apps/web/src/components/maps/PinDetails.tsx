@@ -10,6 +10,7 @@ import {
 import { type KeyboardEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
+import useDeletePin from '../../hooks/useDeletePin.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
@@ -90,6 +91,7 @@ export default function PinDetails({
 }: Props) {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
+  const deletePin = useDeletePin();
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -172,7 +174,11 @@ export default function PinDetails({
                       currentProfile={profile}
                       onReportClick={() => setReportDialogOpen(true)}
                       onEditClick={() => setEditDialogOpen(true)}
-                      onDeleteClick={() => setDeleteDialogOpen(true)}
+                      onDeleteClick={() =>
+                        pin && !pin.has_notes
+                          ? deletePin(pin, onDeleted)
+                          : setDeleteDialogOpen(true)
+                      }
                       onMuted={onSaved}
                       onBlocked={onSaved}
                     />
@@ -245,7 +251,7 @@ export default function PinDetails({
         open={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         pin={pin}
-        onDeleted={onDeleted}
+        onConfirm={(target) => deletePin(target, onDeleted)}
       />
       <ReportDialog
         open={reportDialogOpen}

@@ -13,7 +13,6 @@ import {
   Typography
 } from '@mui/material';
 import { useParams, useRouter } from 'next/navigation';
-import { enqueueSnackbar } from 'notistack';
 import { type ReactNode, useContext, useState } from 'react';
 import type {
   AppMap,
@@ -22,10 +21,10 @@ import type {
   ContentRef,
   Journal
 } from '../../../types/index.ts';
-import { deleteChapter } from '../../actions/chapters.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useCountLabel from '../../hooks/useCountLabel.ts';
+import useDeleteChapter from '../../hooks/useDeleteChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useMute from '../../hooks/useMute.ts';
@@ -34,7 +33,6 @@ import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import CommentForm from '../common/CommentForm.tsx';
 import CommentList from '../common/CommentList.tsx';
-import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';
@@ -75,12 +73,12 @@ export default function ChapterReadView({
   const { lang } = useParams<{ lang: string }>();
   const formatDateTime = useLocalDateTime();
   const router = useRouter();
+  const deleteChapter = useDeleteChapter();
   const { authenticated } = useContext(AuthContext);
   const { pending: blockPending, block, unblock } = useBlock();
   const { pending: mutePending, mute, unmute } = useMute();
 
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
 
@@ -94,7 +92,9 @@ export default function ChapterReadView({
 
   const handleDeleteClick = () => {
     setMenuAnchor(null);
-    setDeleteDialogOpen(true);
+    deleteChapter(chapter, leaveChapter, () =>
+      router.push(`/${lang}/chapters/${chapter.id}`)
+    );
   };
 
   const handleReportClick = () => {
@@ -132,25 +132,7 @@ export default function ChapterReadView({
     setBlockDialogOpen(false);
   };
 
-  const handleDeleteConfirm = async () => {
-    const result = await deleteChapter(
-      chapter.id,
-      chapter.map_id,
-      chapter.author.id
-    ).catch(() => null);
-
-    if (!result?.success) {
-      enqueueSnackbar(result?.error ?? dictionary['delete chapter failed'], {
-        variant: 'error'
-      });
-      return;
-    }
-
-    enqueueSnackbar(dictionary['delete chapter success'], {
-      variant: 'success'
-    });
-    setDeleteDialogOpen(false);
-
+  const leaveChapter = () => {
     if (chapter.journey_id) {
       router.replace(`/${lang}/journeys/${chapter.journey_id}`);
       return;
@@ -237,7 +219,7 @@ export default function ChapterReadView({
               <CommentList
                 subject={subject}
                 comments={comments}
-                onDeleted={router.refresh}
+                onChanged={router.refresh}
                 onLiked={router.refresh}
               />
             </Box>
@@ -301,13 +283,6 @@ export default function ChapterReadView({
         onClose={() => setReportDialogOpen(false)}
         moderatableType="Chapter"
         moderatableId={chapter.id}
-      />
-
-      <ConfirmDeleteDialog
-        open={deleteDialogOpen}
-        title={dictionary['sure to delete chapter']}
-        onClose={() => setDeleteDialogOpen(false)}
-        onConfirm={handleDeleteConfirm}
       />
     </>
   );

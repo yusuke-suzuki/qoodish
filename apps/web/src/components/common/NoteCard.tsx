@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ContentRef, NoteItem } from '../../../types/index.ts';
+import useDeleteNote from '../../hooks/useDeleteNote.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
@@ -31,6 +32,7 @@ type Props = {
   note: NoteItem;
   onEdited: (note: NoteItem) => void;
   onDeleted: (note: NoteItem) => void;
+  onRestored?: (note: NoteItem) => void;
   onMuted?: (authorId: number) => void;
   onBlocked?: (authorId: number) => void;
   detail?: boolean;
@@ -40,6 +42,7 @@ export default function NoteCard({
   note,
   onEdited,
   onDeleted,
+  onRestored,
   onMuted,
   onBlocked,
   detail
@@ -47,6 +50,7 @@ export default function NoteCard({
   const dictionary = useDictionary();
   const localePath = useLocalePath();
   const router = useRouter();
+  const deleteNote = useDeleteNote();
 
   const [dialog, setDialog] = useState<NoteDialog>(null);
   const [liked, setLiked] = useSyncedState(note.liked ?? false);
@@ -76,7 +80,13 @@ export default function NoteCard({
           <NoteMenuButton
             note={note}
             onEditClick={() => setDialog('edit')}
-            onDeleteClick={() => setDialog('delete')}
+            onDeleteClick={() =>
+              deleteNote(
+                note,
+                () => onDeleted(note),
+                onRestored && (() => onRestored({ ...note, liked }))
+              )
+            }
             onReportClick={() => setDialog('report')}
             onMuted={onMuted}
             onBlocked={onBlocked}
@@ -136,7 +146,7 @@ export default function NoteCard({
           <CommentList
             subject={subject}
             comments={note.comments}
-            onDeleted={router.refresh}
+            onChanged={router.refresh}
             onLiked={router.refresh}
           />
         </CardContent>
@@ -147,7 +157,6 @@ export default function NoteCard({
         dialog={dialog}
         onClose={closeDialog}
         onEdited={onEdited}
-        onDeleted={onDeleted}
       />
     </Card>
   );

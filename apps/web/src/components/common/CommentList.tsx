@@ -8,13 +8,16 @@ import {
   Link as MuiLink,
   Typography
 } from '@mui/material';
+import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
 import type { CommentItem, ContentRef } from '../../../types/index.ts';
+import { deleteComment, restoreComment } from '../../actions/comments.ts';
+import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
+import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import AuthorAvatar from './AuthorAvatar.tsx';
 import CommentMenuButton from './CommentMenuButton.tsx';
-import DeleteCommentDialog from './DeleteCommentDialog.tsx';
 import LikeCommentButton from './LikeCommentButton.tsx';
 import Link from './Link.tsx';
 import ProfileBoundary from './ProfileBoundary.tsx';
@@ -23,23 +26,37 @@ import ReportDialog from './ReportDialog.tsx';
 type Props = {
   subject: ContentRef;
   comments: CommentItem[];
-  onDeleted: () => void;
+  onChanged: () => void;
   onLiked: () => void;
 };
 
-const CommentList = ({ subject, comments, onDeleted, onLiked }: Props) => {
+const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
+  const dictionary = useDictionary();
   const localePath = useLocalePath();
   const formatRelativeTime = useRelativeTime();
+  const showUndo = useUndoSnackbar();
 
   const [currentComment, setCurrentComment] = useState<CommentItem | null>(
     null
   );
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-  const handleDeleteClick = (comment: CommentItem) => {
-    setCurrentComment(comment);
-    setDeleteDialogOpen(true);
+  const handleDeleteClick = async (comment: CommentItem) => {
+    const result = await deleteComment(subject, comment.id).catch(() => null);
+
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete comment failed'], {
+        variant: 'error'
+      });
+      return;
+    }
+
+    onChanged();
+    showUndo(
+      dictionary['delete comment success'],
+      () => restoreComment(subject, comment.id),
+      onChanged
+    );
   };
 
   const handleReportClick = (comment: CommentItem) => {
@@ -112,14 +129,6 @@ const CommentList = ({ subject, comments, onDeleted, onLiked }: Props) => {
           </ListItem>
         ))}
       </List>
-
-      <DeleteCommentDialog
-        subject={subject}
-        open={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        comment={currentComment}
-        onDeleted={onDeleted}
-      />
 
       <ReportDialog
         open={reportDialogOpen}

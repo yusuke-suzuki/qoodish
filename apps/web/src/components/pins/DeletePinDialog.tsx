@@ -1,61 +1,77 @@
-import { enqueueSnackbar } from 'notistack';
+import {
+  DialogContentText,
+  List,
+  ListItem,
+  ListItemAvatar,
+  ListItemText
+} from '@mui/material';
+import { useState } from 'react';
 import type { Pin } from '../../../types/index.ts';
-import { deletePin } from '../../actions/pins.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
+import AppDialog from '../common/AppDialog.tsx';
+import AuthorAvatar from '../common/AuthorAvatar.tsx';
 
 type Props = {
   pin: Pin | null;
   open: boolean;
   onClose: () => void;
-  onDeleted: (pin: Pin) => void;
+  onConfirm: (pin: Pin) => Promise<boolean>;
 };
 
 export default function DeletePinDialog({
   pin,
   open,
   onClose,
-  onDeleted
+  onConfirm
 }: Props) {
   const dictionary = useDictionary();
+
+  const [loading, setLoading] = useState(false);
 
   const handleConfirm = async () => {
     if (!pin) {
       return;
     }
 
+    setLoading(true);
+
     try {
-      const result = await deletePin(
-        pin.id,
-        pin.map.id,
-        pin.notes.map((note) => note.author.id)
-      );
-
-      if (result.success) {
-        enqueueSnackbar(dictionary['delete pin success'], {
-          variant: 'success'
-        });
-
+      if (await onConfirm(pin)) {
         onClose();
-        onDeleted(pin);
-        return;
       }
-
-      enqueueSnackbar(result.error ?? dictionary['delete pin failed'], {
-        variant: 'error'
-      });
-    } catch (_error) {
-      enqueueSnackbar(dictionary['delete pin failed'], { variant: 'error' });
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <ConfirmDeleteDialog
+    <AppDialog
       open={open}
-      title={dictionary['sure to delete pin']}
-      description={dictionary['delete pin detail']}
       onClose={onClose}
-      onConfirm={handleConfirm}
-    />
+      title={dictionary['sure to delete pin']}
+      disableClose={loading}
+      confirmAction={{
+        label: dictionary.delete,
+        color: 'error',
+        loading,
+        onClick: handleConfirm
+      }}
+    >
+      <DialogContentText>{dictionary['delete pin detail']}</DialogContentText>
+      <List dense>
+        {pin?.notes.map((note) => (
+          <ListItem key={note.id} disableGutters>
+            <ListItemAvatar>
+              <AuthorAvatar author={note.author} />
+            </ListItemAvatar>
+            <ListItemText
+              primary={note.author.name}
+              secondary={note.body}
+              slotProps={{ secondary: { noWrap: true } }}
+            />
+          </ListItem>
+        ))}
+      </List>
+    </AppDialog>
   );
 }

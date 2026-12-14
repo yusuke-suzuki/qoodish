@@ -60,6 +60,14 @@ export default function Timeline({ initialNotes, nextCursor }: Props) {
     setNotes((prev) => prev.filter((note) => note.id !== removed.id));
   };
 
+  const restoreNote = (restored: NoteItem) => {
+    setNotes((prev) =>
+      [...prev, restored].sort(
+        (a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id
+      )
+    );
+  };
+
   const removeNotesByAuthor = (authorId: number) => {
     setNotes((prev) => prev.filter((note) => note.author.id !== authorId));
   };
@@ -88,6 +96,7 @@ export default function Timeline({ initialNotes, nextCursor }: Props) {
             note={note}
             onEdited={replaceNote}
             onDeleted={removeNote}
+            onRestored={restoreNote}
             onMuted={removeNotesByAuthor}
             onBlocked={removeNotesByAuthor}
           />

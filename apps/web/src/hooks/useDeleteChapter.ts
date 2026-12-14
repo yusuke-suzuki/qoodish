@@ -1,0 +1,35 @@
+'use client';
+
+import { enqueueSnackbar } from 'notistack';
+import type { Chapter } from '../../types/index.ts';
+import { deleteChapter, restoreChapter } from '../actions/chapters.ts';
+import useDictionary from './useDictionary.ts';
+import useUndoSnackbar from './useUndoSnackbar.tsx';
+
+export default function useDeleteChapter() {
+  const dictionary = useDictionary();
+  const showUndo = useUndoSnackbar();
+
+  return async (
+    chapter: Chapter,
+    onDeleted: () => void,
+    onRestored?: () => void
+  ) => {
+    const target = [chapter.id, chapter.map_id, chapter.author.id] as const;
+    const result = await deleteChapter(...target).catch(() => null);
+
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete chapter failed'], {
+        variant: 'error'
+      });
+      return;
+    }
+
+    onDeleted();
+    showUndo(
+      dictionary['delete chapter success'],
+      () => restoreChapter(...target),
+      onRestored
+    );
+  };
+}
