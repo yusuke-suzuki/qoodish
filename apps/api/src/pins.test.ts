@@ -257,7 +257,7 @@ describe('reviseNoteOnPin', () => {
     });
     let reads = 0;
 
-    await withdrawNote(db(), read);
+    await withdrawNote(db(), async () => read, ids.alice);
     await expect(
       reviseNoteOnPin(
         db(),

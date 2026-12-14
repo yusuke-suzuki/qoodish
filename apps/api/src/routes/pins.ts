@@ -176,15 +176,13 @@ app.on(
 
 app.delete('/:pinId/notes/:noteId', noteParams, async (c) => {
   const db = c.get('db');
+  const viewer = c.get('viewer');
+  const params = c.req.valid('param');
 
   await withdrawNote(
     db,
-    await ownNoteOnPin(
-      db,
-      c.get('viewer').id,
-      c.req.valid('param'),
-      visibleNote()
-    )
+    () => ownNoteOnPin(db, viewer.id, params, visibleNote()),
+    viewer.id
   );
 
   return c.body(null, 204);
