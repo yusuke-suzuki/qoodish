@@ -353,6 +353,44 @@ export async function revisePinPropertyOption(
   );
 }
 
+export async function restorePinProperty(
+  db: Database,
+  { id, mapId }: { id: number; mapId: SQL }
+): Promise<void> {
+  first(
+    await db
+      .update(pinProperties)
+      .set({ status: 'published', updatedAt: currentTimestamp() })
+      .where(
+        and(
+          eq(pinProperties.id, id),
+          eq(pinProperties.status, 'deleted'),
+          eq(pinProperties.mapId, mapId)
+        )
+      )
+      .returning({ id: pinProperties.id })
+  );
+}
+
+export async function restorePinPropertyOption(
+  db: Database,
+  { id, propertyId }: { id: number; propertyId: number }
+): Promise<void> {
+  first(
+    await db
+      .update(pinPropertyOptions)
+      .set({ status: 'published', updatedAt: currentTimestamp() })
+      .where(
+        and(
+          eq(pinPropertyOptions.id, id),
+          eq(pinPropertyOptions.pinPropertyId, propertyId),
+          eq(pinPropertyOptions.status, 'deleted')
+        )
+      )
+      .returning({ id: pinPropertyOptions.id })
+  );
+}
+
 export async function pinPropertyDetail(
   db: Database,
   propertyId: number

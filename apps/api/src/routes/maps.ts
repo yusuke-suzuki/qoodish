@@ -59,6 +59,8 @@ import {
   pinPropertyOptionDetail,
   pinPropertyOptionInput,
   publishedOption,
+  restorePinProperty,
+  restorePinPropertyOption,
   revisePinProperty,
   revisePinPropertyOption
 } from '../pin-properties.ts';
@@ -541,6 +543,19 @@ app.delete('/:mapId/pin_properties/:id', mapItemParams, async (c) => {
   return c.body(null, 204);
 });
 
+app.post('/:mapId/pin_properties/:id/restore', mapItemParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const params = c.req.valid('param');
+
+  await restorePinProperty(db, {
+    id: params.id,
+    mapId: editableMapId(db, viewer, params.mapId)
+  });
+
+  return c.json<PinProperty>(await pinPropertyDetail(db, params.id));
+});
+
 function optionsProperty(
   db: Database,
   viewer: Viewer,
@@ -618,6 +633,26 @@ app.delete(
     );
 
     return c.body(null, 204);
+  }
+);
+
+app.post(
+  '/:mapId/pin_properties/:propertyId/options/:id/restore',
+  optionParams,
+  async (c) => {
+    const db = c.get('db');
+    const viewer = c.get('viewer');
+    const params = c.req.valid('param');
+    const property = await optionsProperty(db, viewer, params);
+
+    await restorePinPropertyOption(db, {
+      id: params.id,
+      propertyId: property.id
+    });
+
+    return c.json<PinPropertyOption>(
+      await pinPropertyOptionDetail(db, params.id)
+    );
   }
 );
 
