@@ -135,3 +135,27 @@ export async function deleteChapter(
 
   return { success: true };
 }
+
+export async function restoreChapter(
+  chapterId: number,
+  mapId: number | null,
+  authorId: number
+): Promise<ActionResult<Chapter>> {
+  const { data, error } = await apiFetch<Chapter>(
+    `/me/chapters/${chapterId}/restore`,
+    { method: 'POST' }
+  );
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([
+    chapterTag(chapterId),
+    CHAPTERS_TAG,
+    mapId && mapTag(mapId),
+    userTag(authorId)
+  ]);
+
+  return { success: true, data };
+}

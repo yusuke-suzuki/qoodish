@@ -49,3 +49,21 @@ export async function deleteComment(
 
   return { success: true };
 }
+
+export async function restoreComment(
+  subject: ContentRef,
+  commentId: number
+): Promise<ActionResult> {
+  const { error } = await apiFetch(
+    `${commentsPath(subject)}/${commentId}/restore`,
+    { method: 'POST' }
+  );
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([cacheTagFor(subject)]);
+
+  return { success: true };
+}

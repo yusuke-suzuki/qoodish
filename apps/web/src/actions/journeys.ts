@@ -212,3 +212,19 @@ export async function removeCheckin(
 
   return { success: true };
 }
+
+export async function restoreCheckin(
+  journeyId: number,
+  checkinId: number
+): Promise<ActionResult<JourneyCheckin>> {
+  const { data, error } = await apiFetch<JourneyCheckin>(
+    `/me/journeys/${journeyId}/checkins/${checkinId}/restore`,
+    { method: 'POST' }
+  );
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  return { success: true, data };
+}

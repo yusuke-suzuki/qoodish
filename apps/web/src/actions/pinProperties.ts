@@ -73,6 +73,13 @@ export async function deletePinProperty(
   return mutateMap(mapId, `/${propertyId}`, { method: 'DELETE' });
 }
 
+export async function restorePinProperty(
+  mapId: number,
+  propertyId: number
+): Promise<ActionResult> {
+  return mutateMap(mapId, `/${propertyId}/restore`, { method: 'POST' });
+}
+
 export async function createPinPropertyOption(
   mapId: number,
   propertyId: number,
@@ -103,5 +110,15 @@ export async function deletePinPropertyOption(
 ): Promise<ActionResult> {
   return mutateMap(mapId, `/${propertyId}/options/${optionId}`, {
     method: 'DELETE'
+  });
+}
+
+export async function restorePinPropertyOption(
+  mapId: number,
+  propertyId: number,
+  optionId: number
+): Promise<ActionResult> {
+  return mutateMap(mapId, `/${propertyId}/options/${optionId}/restore`, {
+    method: 'POST'
   });
 }

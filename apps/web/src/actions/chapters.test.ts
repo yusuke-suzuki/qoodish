@@ -262,3 +262,36 @@ describe('deleteChapter', () => {
     assert.deepEqual(expiredTags(), []);
   });
 });
+
+describe('restoreChapter', () => {
+  it('brings the chapter back and refreshes every list it appears in', async () => {
+    const { restoreChapter } = await actions();
+    const chapter = { id: 5 };
+    respondWith(chapter);
+
+    const result = await restoreChapter(5, 2, 9);
+
+    assert.deepEqual(result, { success: true, data: chapter });
+    assert.deepEqual(apiRequests(), [
+      { path: '/me/chapters/5/restore', method: 'POST', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), [
+      'chapter:5',
+      'chapters',
+      'map:2',
+      'user:9'
+    ]);
+    assert.deepEqual(expiredTags(), []);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { restoreChapter } = await actions();
+    failWith('Not found', 404);
+
+    assert.deepEqual(await restoreChapter(5, null, 9), {
+      success: false,
+      error: 'Not found'
+    });
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});

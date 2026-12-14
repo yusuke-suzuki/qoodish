@@ -120,6 +120,25 @@ export async function deleteNote(
   return { success: true };
 }
 
+export async function restoreNote(
+  pinId: number,
+  noteId: number,
+  mapId: number,
+  authorId: number
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/pins/${pinId}/notes/${noteId}/restore`, {
+    method: 'POST'
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([pinTag(pinId), PINS_TAG, mapTag(mapId), userTag(authorId)]);
+
+  return { success: true };
+}
+
 export async function likeNote(
   pinId: number,
   noteId: number
