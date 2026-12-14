@@ -20,6 +20,9 @@ export default function useChapter(initialChapter: Chapter) {
   // A flush that fires after the chapter is deleted would resurrect it.
   const discardedRef = useRef(false);
 
+  const [discarding, setDiscarding] = useState(false);
+  const discardingRef = useRef(false);
+
   // The debounce timer and the callers that await a save can both reach for a
   // flush; sharing the in-flight one keeps them from issuing competing writes.
   // The stamp identifies which draft a request carries, so a flush holding a
@@ -128,6 +131,10 @@ export default function useChapter(initialChapter: Chapter) {
   }, []);
 
   const mutate = (updater: (chapter: Chapter) => Chapter) => {
+    if (discardingRef.current) {
+      return;
+    }
+
     setChapter((current) => ({
       ...updater(current),
       updated_at: new Date().toISOString()
@@ -146,26 +153,45 @@ export default function useChapter(initialChapter: Chapter) {
     mutate((current) => ({ ...current, map_features }));
   };
 
+  const setDiscardingState = (value: boolean) => {
+    discardingRef.current = value;
+    setDiscarding(value);
+  };
+
   const discardChapter = async () => {
-    if (discardedRef.current) {
+    if (discardedRef.current || discardingRef.current) {
       return { success: false };
     }
 
-    const result = await deleteChapter(
-      chapter.id,
-      chapter.map_id,
-      chapter.author.id
-    );
+    setDiscardingState(true);
 
-    if (result.success) {
-      discardedRef.current = true;
+    try {
+      if (!(await flush())) {
+        setDiscardingState(false);
+        return { success: false };
+      }
+
+      const result = await deleteChapter(
+        chapter.id,
+        chapter.map_id,
+        chapter.author.id
+      );
+
+      if (result.success) {
+        discardedRef.current = true;
+      } else {
+        setDiscardingState(false);
+      }
+
+      return result;
+    } catch (error) {
+      setDiscardingState(false);
+      throw error;
     }
-
-    return result;
   };
 
   const updateCover = async (imageIds: number[]) => {
-    if (discardedRef.current) {
+    if (discardedRef.current || discardingRef.current) {
       return { success: false };
     }
 
@@ -187,7 +213,7 @@ export default function useChapter(initialChapter: Chapter) {
   };
 
   const changeStatus = async (status: Chapter['status']) => {
-    if (discardedRef.current) {
+    if (discardedRef.current || discardingRef.current) {
       return { success: false };
     }
 
@@ -228,6 +254,7 @@ export default function useChapter(initialChapter: Chapter) {
   return {
     chapter,
     unsaved,
+    discarding,
     updateTitle,
     updateContent,
     updateMapFeatures,

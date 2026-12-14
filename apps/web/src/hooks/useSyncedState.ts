@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
 
-export default function useSyncedState<T>(value: T): [T, (next: T) => void] {
+export default function useSyncedState<T>(
+  value: T
+): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState(value);
   const [syncedValue, setSyncedValue] = useState(value);
 

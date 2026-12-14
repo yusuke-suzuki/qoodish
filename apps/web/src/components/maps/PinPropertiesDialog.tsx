@@ -8,7 +8,8 @@ import {
   ListItemIcon,
   ListItemText,
   Menu,
-  MenuItem
+  MenuItem,
+  Snackbar
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
@@ -23,12 +24,17 @@ import {
   createPinPropertyOption,
   deletePinProperty,
   deletePinPropertyOption,
+  restorePinProperty,
+  restorePinPropertyOption,
   updatePinProperty,
   updatePinPropertyOption
 } from '../../actions/pinProperties.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import useUndoSnackbar, {
+  type Restore,
+  useUndo
+} from '../../hooks/useUndoSnackbar.tsx';
 import AppDialog from '../common/AppDialog.tsx';
-import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import NewPinPropertyListItem, {
   draftCommittable,
   draftOptionNames,
@@ -57,13 +63,19 @@ export default function PinPropertiesDialog({
 }: Props) {
   const dictionary = useDictionary();
   const router = useRouter();
+  const undo = useUndo();
+  const showUndo = useUndoSnackbar();
+  const [undoable, setUndoable] = useState<{
+    message: string;
+    restore: Restore<unknown>;
+  } | null>(null);
 
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [draft, setDraft] = useState<PinPropertyDraft | null>(null);
   const [createdId, setCreatedId] = useState<number | null>(null);
   const [isCreating, startCreating] = useTransition();
   const committingRef = useRef(false);
+  const deletingRef = useRef(new Set<string>());
+  const shownRef = useRef(false);
   const [typeMenuAnchor, setTypeMenuAnchor] = useState<HTMLElement | null>(
     null
   );
@@ -75,11 +87,6 @@ export default function PinPropertiesDialog({
       createdId !== null &&
       pinProperties.some((property) => property.id === createdId)
     );
-
-  const openDelete = (target: DeleteTarget) => {
-    setDeleteTarget(target);
-    setDeleteOpen(true);
-  };
 
   const finish = (result: { success: boolean; error?: string }) => {
     if (result.success) {
@@ -160,6 +167,13 @@ export default function PinPropertiesDialog({
   };
 
   const handleClose = () => {
+    shownRef.current = false;
+
+    if (undoable) {
+      showUndo(undoable.message, undoable.restore);
+      setUndoable(null);
+    }
+
     commitDraft();
     onClose();
   };
@@ -169,134 +183,170 @@ export default function PinPropertiesDialog({
     setCreatedId(null);
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) {
+  const handleDelete = async (target: DeleteTarget) => {
+    const key =
+      target.kind === 'property'
+        ? `property:${target.property.id}`
+        : `option:${target.option.id}`;
+
+    if (deletingRef.current.has(key)) {
       return;
     }
 
-    const result =
-      deleteTarget.kind === 'property'
-        ? await deletePinProperty(map.id, deleteTarget.property.id)
-        : await deletePinPropertyOption(
-            map.id,
-            deleteTarget.property.id,
-            deleteTarget.option.id
-          );
+    deletingRef.current.add(key);
 
-    if (finish(result)) {
-      setDeleteOpen(false);
+    const result = await (target.kind === 'property'
+      ? deletePinProperty(map.id, target.property.id)
+      : deletePinPropertyOption(map.id, target.property.id, target.option.id)
+    )
+      .catch(() => ({ success: false }))
+      .finally(() => deletingRef.current.delete(key));
+
+    if (!finish(result)) {
+      return;
+    }
+
+    const offer =
+      target.kind === 'property'
+        ? {
+            message: dictionary['delete pin property success'],
+            restore: () => restorePinProperty(map.id, target.property.id)
+          }
+        : {
+            message: dictionary['delete pin property option success'],
+            restore: () =>
+              restorePinPropertyOption(
+                map.id,
+                target.property.id,
+                target.option.id
+              )
+          };
+
+    if (shownRef.current) {
+      setUndoable(offer);
+    } else {
+      showUndo(offer.message, offer.restore);
     }
   };
 
   return (
-    <>
-      <AppDialog
-        open={open}
-        onClose={handleClose}
-        onExited={handleExited}
-        title={dictionary['pin properties']}
-        fullScreenOnMobile
-        dividers
-        cancelLabel={dictionary.close}
+    <AppDialog
+      open={open}
+      onClose={handleClose}
+      onEnter={() => {
+        shownRef.current = true;
+      }}
+      onExited={handleExited}
+      title={dictionary['pin properties']}
+      fullScreenOnMobile
+      dividers
+      cancelLabel={dictionary.close}
+    >
+      <List disablePadding>
+        {pinProperties.map((property) => (
+          <PinPropertyListItem
+            key={property.id}
+            property={property}
+            onRename={async (name) =>
+              finish(await updatePinProperty(map.id, property.id, { name }))
+            }
+            onChangeAppearance={async (appearance) =>
+              finish(await updatePinProperty(map.id, property.id, appearance))
+            }
+            onDelete={() => handleDelete({ kind: 'property', property })}
+            onCreateOption={async (name) =>
+              finish(
+                await createPinPropertyOption(map.id, property.id, { name })
+              )
+            }
+            onUpdateOption={async (option, changes) =>
+              finish(
+                await updatePinPropertyOption(
+                  map.id,
+                  property.id,
+                  option.id,
+                  changes
+                )
+              )
+            }
+            onDeleteOption={(option) =>
+              handleDelete({ kind: 'option', property, option })
+            }
+          />
+        ))}
+        {draftShown && (
+          <NewPinPropertyListItem
+            draft={draft}
+            disabled={isCreating || createdId !== null}
+            onChange={(update) =>
+              setDraft((current) => current && update(current))
+            }
+            onCommit={commitDraft}
+            onCancel={() => setDraft(null)}
+          />
+        )}
+        <ListItem disableGutters>
+          <Button
+            startIcon={<Add />}
+            aria-haspopup="true"
+            aria-expanded={Boolean(typeMenuAnchor)}
+            disabled={draftShown}
+            onClick={(event) => setTypeMenuAnchor(event.currentTarget)}
+          >
+            {dictionary['add pin property']}
+          </Button>
+        </ListItem>
+      </List>
+      <Menu
+        anchorEl={typeMenuAnchor}
+        open={Boolean(typeMenuAnchor)}
+        onClose={() => setTypeMenuAnchor(null)}
+        slotProps={{ transition: { onExited: startChosenDraft } }}
       >
-        <List disablePadding>
-          {pinProperties.map((property) => (
-            <PinPropertyListItem
-              key={property.id}
-              property={property}
-              onRename={async (name) =>
-                finish(await updatePinProperty(map.id, property.id, { name }))
-              }
-              onChangeAppearance={async (appearance) =>
-                finish(await updatePinProperty(map.id, property.id, appearance))
-              }
-              onDelete={() => openDelete({ kind: 'property', property })}
-              onCreateOption={async (name) =>
-                finish(
-                  await createPinPropertyOption(map.id, property.id, { name })
-                )
-              }
-              onUpdateOption={async (option, changes) =>
-                finish(
-                  await updatePinPropertyOption(
-                    map.id,
-                    property.id,
-                    option.id,
-                    changes
-                  )
-                )
-              }
-              onDeleteOption={(option) =>
-                openDelete({ kind: 'option', property, option })
+        {[false, true].map((multiple) => (
+          <MenuItem key={String(multiple)} onClick={() => chooseType(multiple)}>
+            <ListItemIcon>
+              <PinPropertyTypeIcon multiple={multiple} fontSize="small" />
+            </ListItemIcon>
+            <ListItemText
+              primary={
+                multiple
+                  ? dictionary['multi select']
+                  : dictionary['single select']
               }
             />
-          ))}
-          {draftShown && (
-            <NewPinPropertyListItem
-              draft={draft}
-              disabled={isCreating || createdId !== null}
-              onChange={(update) =>
-                setDraft((current) => current && update(current))
-              }
-              onCommit={commitDraft}
-              onCancel={() => setDraft(null)}
-            />
-          )}
-          <ListItem disableGutters>
+          </MenuItem>
+        ))}
+      </Menu>
+      <Snackbar
+        open={undoable !== null}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+        onClose={(_event, reason) => {
+          if (reason !== 'clickaway') {
+            setUndoable(null);
+          }
+        }}
+        message={undoable?.message}
+        action={
+          <>
             <Button
-              startIcon={<Add />}
-              aria-haspopup="true"
-              aria-expanded={Boolean(typeMenuAnchor)}
-              disabled={draftShown}
-              onClick={(event) => setTypeMenuAnchor(event.currentTarget)}
-            >
-              {dictionary['add pin property']}
-            </Button>
-          </ListItem>
-        </List>
-        <Menu
-          anchorEl={typeMenuAnchor}
-          open={Boolean(typeMenuAnchor)}
-          onClose={() => setTypeMenuAnchor(null)}
-          slotProps={{ transition: { onExited: startChosenDraft } }}
-        >
-          {[false, true].map((multiple) => (
-            <MenuItem
-              key={String(multiple)}
-              onClick={() => chooseType(multiple)}
-            >
-              <ListItemIcon>
-                <PinPropertyTypeIcon multiple={multiple} fontSize="small" />
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                  multiple
-                    ? dictionary['multi select']
-                    : dictionary['single select']
+              color="inherit"
+              onClick={() => {
+                if (undoable) {
+                  undo(undoable.restore);
                 }
-              />
-            </MenuItem>
-          ))}
-        </Menu>
-      </AppDialog>
 
-      <ConfirmDialog
-        open={deleteOpen}
-        title={
-          deleteTarget?.kind === 'option'
-            ? dictionary['sure to delete pin property option']
-            : dictionary['sure to delete pin property']
+                setUndoable(null);
+              }}
+            >
+              {dictionary.undo}
+            </Button>
+            <Button color="inherit" onClick={() => setUndoable(null)}>
+              {dictionary.close}
+            </Button>
+          </>
         }
-        description={
-          deleteTarget?.kind === 'option'
-            ? dictionary['delete pin property option detail']
-            : dictionary['delete pin property detail']
-        }
-        confirmLabel={dictionary.delete}
-        confirmColor="error"
-        onClose={() => setDeleteOpen(false)}
-        onConfirm={handleDelete}
       />
-    </>
+    </AppDialog>
   );
 }

@@ -2,6 +2,7 @@
 
 import { AutoLinkPlugin } from '@lexical/react/LexicalAutoLinkPlugin';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { EditorRefPlugin } from '@lexical/react/LexicalEditorRefPlugin';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
@@ -18,7 +19,7 @@ import type {
   LexicalEditor,
   SerializedEditorState
 } from 'lexical';
-import type { RefObject } from 'react';
+import { type RefObject, useEffect } from 'react';
 import { validateUrl } from '../../utils/chapterContent.ts';
 import ChapterFloatingToolbar from './ChapterFloatingToolbar.tsx';
 import ChapterSlashMenu from './ChapterSlashMenu.tsx';
@@ -36,13 +37,25 @@ type Props = {
   placeholder: string;
   onChange: (content: SerializedEditorState) => void;
   editorRef?: RefObject<LexicalEditor | null>;
+  readOnly?: boolean;
 };
+
+function ReadOnlyPlugin({ readOnly }: { readOnly: boolean }) {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    editor.setEditable(!readOnly);
+  }, [editor, readOnly]);
+
+  return null;
+}
 
 function ChapterContentEditor({
   initialContent,
   placeholder,
   onChange,
-  editorRef
+  editorRef,
+  readOnly = false
 }: Props) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -92,12 +105,14 @@ function ChapterContentEditor({
         <TabIndentationPlugin />
         <AutoLinkPlugin matchers={chapterAutoLinkMatchers} />
         <EmptyBlockPlaceholderPlugin text={placeholder} />
-        <ChapterSlashMenu />
+        {!readOnly && <ChapterSlashMenu />}
         <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
         {editorRef && <EditorRefPlugin editorRef={editorRef} />}
+        <ReadOnlyPlugin readOnly={readOnly} />
       </Box>
 
-      {isMobile ? <ChapterToolbar /> : <ChapterFloatingToolbar />}
+      {!readOnly &&
+        (isMobile ? <ChapterToolbar /> : <ChapterFloatingToolbar />)}
     </LexicalComposer>
   );
 }

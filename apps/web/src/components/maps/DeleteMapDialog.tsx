@@ -1,8 +1,11 @@
+import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import type { AppMap } from '../../../types/index.ts';
-import { deleteMap } from '../../actions/maps.ts';
+import { deleteMap, restoreMap } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
+import useLocalePath from '../../hooks/useLocalePath.ts';
+import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import ConfirmDialog from '../common/ConfirmDialog.tsx';
 
 type Props = {
   map: AppMap | null;
@@ -13,6 +16,9 @@ type Props = {
 
 const DeleteMapDialog = ({ map, open, onClose, onDeleted }: Props) => {
   const dictionary = useDictionary();
+  const localePath = useLocalePath();
+  const router = useRouter();
+  const showUndo = useUndoSnackbar();
 
   const handleConfirm = async () => {
     if (!map) {
@@ -20,32 +26,32 @@ const DeleteMapDialog = ({ map, open, onClose, onDeleted }: Props) => {
       return;
     }
 
-    try {
-      const result = await deleteMap(map.id, map.author.id);
+    const target = [map.id, map.author.id] as const;
+    const result = await deleteMap(...target).catch(() => null);
 
-      if (result.success) {
-        enqueueSnackbar(dictionary['delete map success'], {
-          variant: 'success'
-        });
-
-        onClose();
-        onDeleted();
-        return;
-      }
-
-      enqueueSnackbar(result.error ?? dictionary['delete map failed'], {
+    if (!result?.success) {
+      enqueueSnackbar(result?.error ?? dictionary['delete map failed'], {
         variant: 'error'
       });
-    } catch (_error) {
-      enqueueSnackbar(dictionary['delete map failed'], { variant: 'error' });
+      return;
     }
+
+    onClose();
+    onDeleted();
+    showUndo(
+      dictionary['delete map success'],
+      () => restoreMap(...target),
+      () => router.push(localePath(`/maps/${map.id}`))
+    );
   };
 
   return (
-    <ConfirmDeleteDialog
+    <ConfirmDialog
       open={open}
       title={dictionary['sure to delete map']}
       description={dictionary['delete map detail']}
+      confirmLabel={dictionary.delete}
+      confirmColor="error"
       onClose={onClose}
       onConfirm={handleConfirm}
     />

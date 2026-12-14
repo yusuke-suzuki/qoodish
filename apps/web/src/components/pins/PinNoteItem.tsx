@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import type { NoteItem } from '../../../types/index.ts';
+import useDeleteNote from '../../hooks/useDeleteNote.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
@@ -37,6 +38,7 @@ export default function PinNoteItem({ note, onChanged }: Props) {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
   const formatRelativeTime = useRelativeTime();
+  const deleteNote = useDeleteNote();
 
   const [dialog, setDialog] = useState<NoteDialog>(null);
   const [liked, setLiked] = useSyncedState(note.liked ?? false);
@@ -75,7 +77,7 @@ export default function PinNoteItem({ note, onChanged }: Props) {
           <NoteMenuButton
             note={note}
             onEditClick={() => setDialog('edit')}
-            onDeleteClick={() => setDialog('delete')}
+            onDeleteClick={() => deleteNote(note, onChanged, onChanged)}
             onReportClick={() => setDialog('report')}
             onMuted={onChanged}
             onBlocked={onChanged}
@@ -145,7 +147,6 @@ export default function PinNoteItem({ note, onChanged }: Props) {
         dialog={dialog}
         onClose={() => setDialog(null)}
         onEdited={onChanged}
-        onDeleted={onChanged}
       />
     </Box>
   );
