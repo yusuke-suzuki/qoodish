@@ -106,6 +106,25 @@ Staff reach `/admin/*` through `apps/admin`. Each staff role (`roles`) grants pe
 
 - A staff member cannot change their own roles: granting one to themselves answers 403, and removing their roles or revoking themselves answers 422.
 
+## Notifications
+
+A notification tells a user what someone else did to them or to their content. Like the authorization rules, this section is the specification: change it in the same pull request as the code.
+
+| Key                | Recipient                                         | When                                                                               | Listed while                                          | Leads to                      |
+| ------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `coauthor_invited` | The invitee                                       | Someone invites them to coauthor a map                                             | The map can be shown                                  | The invitations               |
+| `coauthor_joined`  | The inviter                                       | The invitee accepts; declining tells no one                                        | The map can be shown                                  | The map                       |
+| `liked`            | The author of the note, chapter or comment        | Someone likes it                                                                   | The like stands and the content can be shown          | The note's pin or the chapter |
+| `comment`          | The author of the note or chapter                 | Someone comments on it                                                             | The comment and its note or chapter can be shown      | The note's pin or the chapter |
+| `published`        | The author and the coauthors of the chapter's map | A chapter is published from the map                                                | The chapter stays published                           | The chapter                   |
+| `note_deleted`     | The writer of the note                            | The author of the map deletes the note, or deletes its pin while the note is on it | The deletion stands: undoing it takes the notice back | The map                       |
+
+- No one is told about their own action, and nothing is recorded across a block. A user who blocks or mutes the notifier is neither shown nor pushed their notifications.
+- Notifications are kept as they were recorded, and listing them decides which still hold: a notice about content that was deleted, removed by moderation or left on a map that is gone is not listed, nor pushed, nor marked read. They are deleted only along with an account: the recipient's, the notifier's, or that of the author of the content they are about.
+- A user is told once per notifier about the same like, publication or deleted note, even if it is undone and done again.
+- Each notification of a key is pushed to the recipient's registered browsers unless they turned that key off in their preferences; every key is on until they do. A `note_deleted` notice is only listed: the writer can do nothing about the deletion, so it has neither a push nor a preference.
+- An invitation notice stays as a record of the invitation whatever its answer, which the invitations list shows.
+
 ## Data model
 
 The diagram below is generated from `src/db/schema.ts`. After changing the schema, run `pnpm db:erd` to update it; `pnpm test` fails while it is out of date.
