@@ -12,10 +12,12 @@ import type {
 import {
   and,
   asc,
+  desc,
   eq,
   exists,
   getTableColumns,
   inArray,
+  lt,
   max,
   ne,
   type SQL,
@@ -177,7 +179,7 @@ export function chapterAttributes(row: ChapterRow) {
   return {
     id: row.id,
     map_id: row.mapId,
-    journey_id: row.journeyId,
+    journey_id: row.status === 'deleted' ? null : row.journeyId,
     title: row.title,
     status: row.status as ChapterStatus,
     content: JSON.parse(row.content) as ChapterContent,
@@ -667,7 +669,6 @@ async function writeChapterRevision(
       .update(chapters)
       .set({
         ...changes,
-        journeyId: revised.status === 'deleted' ? null : chapter.journeyId,
         updatedAt: now
       })
       .where(eq(chapters.id, chapter.id)),
@@ -787,6 +788,49 @@ export async function discardChapter(
       editorId,
       revised: { ...revisionContentOf(chapter), status: 'deleted' }
     });
+  });
+}
+
+export async function restoreChapter(
+  db: Database,
+  read: () => Promise<ChapterRow>,
+  editor: Viewer
+): Promise<void> {
+  await reviseUntilCurrent(chapterRevisions.chapterId, async () => {
+    const chapter = await read();
+    const [previous] = await db
+      .select({ status: chapterRevisions.status })
+      .from(chapterRevisions)
+      .where(
+        and(
+          eq(chapterRevisions.chapterId, chapter.id),
+          lt(chapterRevisions.id, chapter.currentRevisionId ?? 0)
+        )
+      )
+      .orderBy(desc(chapterRevisions.id))
+      .limit(1);
+    const republishing =
+      previous?.status === 'published' &&
+      (await mapReadableBy(db, editor, chapter.mapId));
+
+    try {
+      await writeChapterRevision(db, chapter, {
+        editorId: editor.id,
+        revised: {
+          ...revisionContentOf(chapter),
+          status: republishing ? 'published' : 'draft'
+        },
+        condition: republishing
+          ? exists(readableMapQuery(db, editor, chapters.mapId))
+          : undefined
+      });
+    } catch (error) {
+      if (constraintViolated(error, 'UNIQUE', chapters.journeyId)) {
+        throw ApiError.invalid(['duplicate_chapter_for_journey']);
+      }
+
+      throw error;
+    }
   });
 }
 

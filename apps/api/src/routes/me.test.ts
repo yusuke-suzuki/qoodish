@@ -1189,19 +1189,62 @@ describe('DELETE /me/chapters/:id', () => {
       .from(chapters)
       .where(eq(chapters.id, ids.noodleStory));
 
-    expect(chapter).toMatchObject({ status: 'deleted', journeyId: null });
+    expect(chapter).toMatchObject({ status: 'deleted', journeyId: 1 });
     expect((await chapterRevisionsOf(ids.noodleStory)).at(-1)).toMatchObject({
       status: 'deleted',
       userId: ids.alice,
       imageIds: [ids.ramenImage]
     });
+
+    const again = await send('POST', `/maps/${ids.ramen}/chapters`, 'alice', {
+      title: 'Noodle Story Again',
+      content: CHAPTER_CONTENT,
+      journey_id: 1
+    });
+
+    expect(again).toMatchObject({ status: 200, body: { journey_id: 1 } });
     expect(
-      await send('POST', `/maps/${ids.ramen}/chapters`, 'alice', {
-        title: 'Noodle Story Again',
-        content: CHAPTER_CONTENT,
-        journey_id: 1
-      })
-    ).toMatchObject({ status: 200, body: { journey_id: 1 } });
+      await send('POST', `${path}/restore`, 'alice', undefined, 'ja')
+    ).toMatchObject({ status: 422 });
+    expect(
+      (await send('DELETE', `/me/chapters/${again.body.id}`, 'alice')).status
+    ).toBe(204);
+  });
+});
+
+describe('POST /me/chapters/:id/restore', () => {
+  it('brings a deleted chapter back to its status and journey, for its author only', async () => {
+    const path = `/me/chapters/${ids.noodleStory}`;
+
+    expect((await send('POST', `${path}/restore`, 'carol')).status).toBe(404);
+
+    const restored = await send('POST', `${path}/restore`, 'alice');
+
+    expect(restored).toMatchObject({
+      status: 200,
+      body: { id: ids.noodleStory, status: 'published', journey_id: 1 }
+    });
+    expect((await chapterRevisionsOf(ids.noodleStory)).at(-1)).toMatchObject({
+      status: 'published',
+      userId: ids.alice,
+      imageIds: [ids.ramenImage]
+    });
+    expect((await send('POST', `${path}/restore`, 'alice')).status).toBe(404);
+  });
+
+  it('keeps a draft a draft', async () => {
+    const created = await send('POST', `/maps/${ids.ramen}/chapters`, 'alice', {
+      title: 'Draft to restore',
+      content: CHAPTER_CONTENT
+    });
+    const path = `/me/chapters/${created.body.id}`;
+
+    await send('DELETE', path, 'alice');
+
+    expect(await send('POST', `${path}/restore`, 'alice')).toMatchObject({
+      status: 200,
+      body: { status: 'draft' }
+    });
   });
 });
 

@@ -697,7 +697,9 @@ export const chapters = sqliteTable(
       .references(() => users.id)
   },
   (t) => [
-    uniqueIndex('index_chapters_on_journey_id').on(t.journeyId),
+    uniqueIndex('index_chapters_on_journey_id')
+      .on(t.journeyId)
+      .where(sql`${t.status} != 'deleted'`),
     index('index_chapters_on_current_revision_id').on(t.currentRevisionId),
     index('index_chapters_on_map_id').on(t.mapId),
     index('index_chapters_on_status_and_created_at').on(t.status, t.createdAt),

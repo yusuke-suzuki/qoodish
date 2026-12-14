@@ -1,7 +1,12 @@
 import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createChapter, reviseChapter } from './chapters.ts';
+import {
+  createChapter,
+  discardChapter,
+  restoreChapter,
+  reviseChapter
+} from './chapters.ts';
 import { database } from './db/client.ts';
 import { blocks, chapters, maps, notifications, users } from './db/schema.ts';
 import { loadViewer } from './middleware/authenticate-user.ts';
@@ -253,5 +258,41 @@ describe('reviseChapter', () => {
       title: 'A long walk',
       body: 'Noodles by the river'
     });
+  });
+});
+
+describe('restoreChapter', () => {
+  const read = (chapterId: number) => async () =>
+    first(await db().select().from(chapters).where(eq(chapters.id, chapterId)));
+
+  it('brings back a published chapter as a draft once its author cannot read the map', async () => {
+    const chapterId = await draft(ids.bob, ids.ramen);
+
+    await revise(chapterId, ids.bob, { status: 'published' });
+    await discardChapter(db(), read(chapterId), ids.bob);
+
+    const block = await db()
+      .insert(blocks)
+      .values({ blockerId: ids.alice, blockedId: ids.bob, createdAt: at(40) })
+      .returning({ id: blocks.id })
+      .get();
+
+    try {
+      await restoreChapter(db(), read(chapterId), await editor(ids.bob));
+    } finally {
+      await db().delete(blocks).where(eq(blocks.id, block.id));
+    }
+
+    expect(await read(chapterId)()).toMatchObject({ status: 'draft' });
+  });
+
+  it('brings back a published chapter as published while its author can read the map', async () => {
+    const chapterId = await draft(ids.bob, ids.ramen);
+
+    await revise(chapterId, ids.bob, { status: 'published' });
+    await discardChapter(db(), read(chapterId), ids.bob);
+    await restoreChapter(db(), read(chapterId), await editor(ids.bob));
+
+    expect(await read(chapterId)()).toMatchObject({ status: 'published' });
   });
 });
