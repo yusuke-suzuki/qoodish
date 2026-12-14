@@ -255,36 +255,37 @@ export async function ownComment(
   );
 }
 
+type RemovableCommentRef = {
+  type: CommentableType;
+  commentableId: number;
+  commentableAuthorId: number;
+  commentId: number;
+};
+
+function removableCommentWhere(
+  userId: number,
+  { type, commentableId, commentableAuthorId, commentId }: RemovableCommentRef
+): SQL | undefined {
+  return and(
+    commentableAuthorId === userId ? undefined : eq(comments.userId, userId),
+    visible(comments.id, 'Comment'),
+    eq(comments.commentableType, type),
+    eq(comments.commentableId, commentableId),
+    eq(comments.id, commentId)
+  );
+}
+
 export async function removableComment(
   db: Database,
   userId: number,
-  {
-    type,
-    commentableId,
-    commentableAuthorId,
-    commentId
-  }: {
-    type: CommentableType;
-    commentableId: number;
-    commentableAuthorId: number;
-    commentId: number;
-  }
+  ref: RemovableCommentRef
 ): Promise<OwnComment> {
   return first(
     await db
       .select()
       .from(comments)
       .where(
-        and(
-          commentableAuthorId === userId
-            ? undefined
-            : eq(comments.userId, userId),
-          ne(comments.status, 'deleted'),
-          visible(comments.id, 'Comment'),
-          eq(comments.commentableType, type),
-          eq(comments.commentableId, commentableId),
-          eq(comments.id, commentId)
-        )
+        and(removableCommentWhere(userId, ref), ne(comments.status, 'deleted'))
       )
   );
 }
@@ -339,19 +340,28 @@ export function reviseComment(
   });
 }
 
-export function discardComment(
+function writeCommentStatus(
   db: Database,
   read: () => Promise<OwnComment>,
-  editorId: number
+  editorId: number,
+  status: CommentContent['status']
 ): Promise<void> {
   return reviseUntilCurrent(commentRevisions.commentId, async () => {
     const comment = await read();
 
     await writeCommentRevision(db, comment, {
       editorId,
-      content: { ...currentCommentContent(comment), status: 'deleted' }
+      content: { ...currentCommentContent(comment), status }
     });
   });
+}
+
+export function discardComment(
+  db: Database,
+  read: () => Promise<OwnComment>,
+  editorId: number
+): Promise<void> {
+  return writeCommentStatus(db, read, editorId, 'deleted');
 }
 
 export type CommentRow = Awaited<ReturnType<typeof commentsQuery>>[number];
