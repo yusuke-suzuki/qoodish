@@ -86,10 +86,13 @@ import { coordinate, id, imageIds, text } from './validation.ts';
 import {
   isShownTo,
   notedPin,
+  pinShownByNotes,
   postablePinBy,
+  reachablePin,
   referenceablePin,
   shownTo,
   type Viewer,
+  visible,
   visibleNote
 } from './visibility.ts';
 import { type Likes, likesByVotable, likesQuery } from './votes.ts';
@@ -1013,6 +1016,120 @@ export function discardPin(
         content: { ...currentPinContent(pin), status: 'deleted' },
         submitted: {},
         pinCondition: clearableOfNotes(db, viewer)
+      })
+    );
+  });
+}
+
+function restorePermitted(db: Database, viewer: Viewer): SQL | undefined {
+  return and(
+    visible(pins.id, 'Pin'),
+    pinShownByNotes(),
+    reachablePin(viewer),
+    inMapPermitting(db, viewer, 'delete_pin'),
+    clearableOfNotes(db, viewer),
+    exists(
+      db
+        .select({ id: pinRevisions.id })
+        .from(pinRevisions)
+        .where(
+          and(
+            eq(pinRevisions.id, pins.currentRevisionId),
+            eq(pinRevisions.userId, viewer.id)
+          )
+        )
+    )
+  );
+}
+
+export function restorePin(
+  db: Database,
+  viewer: Viewer,
+  pinId: number
+): Promise<void> {
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    const pin = first(
+      await db
+        .select()
+        .from(pins)
+        .where(
+          and(
+            eq(pins.status, 'deleted'),
+            restorePermitted(db, viewer),
+            eq(pins.id, pinId)
+          )
+        )
+    );
+
+    await runBatch(
+      db,
+      await pinRevisionWrites(db, pin, {
+        editorId: viewer.id,
+        content: { ...currentPinContent(pin), status: 'published' },
+        submitted: {},
+        pinCondition: restorePermitted(db, viewer)
+      })
+    );
+  });
+}
+
+function noteRestorePermitted(db: Database, viewer: Viewer): SQL | undefined {
+  return and(
+    inArray(
+      notes.pinId,
+      db.select({ id: pins.id }).from(pins).where(referenceablePin(viewer))
+    ),
+    visible(notes.id, 'Note'),
+    or(
+      eq(notes.userId, viewer.id),
+      inArray(
+        notes.pinId,
+        db
+          .select({ id: pins.id })
+          .from(pins)
+          .where(othersNotesDeletable(db, viewer))
+      )
+    ),
+    exists(
+      db
+        .select({ id: noteRevisions.id })
+        .from(noteRevisions)
+        .where(
+          and(
+            eq(noteRevisions.id, notes.currentRevisionId),
+            eq(noteRevisions.userId, viewer.id)
+          )
+        )
+    )
+  );
+}
+
+export function restoreNote(
+  db: Database,
+  viewer: Viewer,
+  params: { pinId: number; noteId: number }
+): Promise<void> {
+  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+    const note = first(
+      await db
+        .select()
+        .from(notes)
+        .where(
+          and(
+            eq(notes.id, params.noteId),
+            eq(notes.pinId, params.pinId),
+            eq(notes.status, 'deleted'),
+            noteRestorePermitted(db, viewer)
+          )
+        )
+    );
+
+    await runBatch(
+      db,
+      await noteStatusStatements(db, [note], {
+        editorId: viewer.id,
+        status: 'published',
+        condition: noteRestorePermitted(db, viewer)
       })
     );
   });

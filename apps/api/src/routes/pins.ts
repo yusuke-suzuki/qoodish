@@ -25,6 +25,8 @@ import {
   editablePinOf,
   ownNoteOnPin,
   referenceablePinOf,
+  restoreNote,
+  restorePin,
   reviseNoteOnPin,
   reviseSharedPin,
   sharedPinInput,
@@ -135,6 +137,22 @@ app.delete('/:id', pathParams(z.object({ id })), async (c) => {
   return c.body(null, 204);
 });
 
+app.post('/:id/restore', pathParams(z.object({ id })), async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const pinId = c.req.valid('param').id;
+
+  await restorePin(db, viewer, pinId);
+
+  return c.json<Pin>(
+    first(
+      await viewerPins(db, viewer, [
+        await referenceablePinOf(db, viewer, pinId)
+      ])
+    )
+  );
+});
+
 app.post('/:pinId/notes', pinParams, jsonBody(newNoteInput), async (c) => {
   const db = c.get('db');
   const viewer = c.get('viewer');
@@ -187,6 +205,22 @@ app.delete('/:pinId/notes/:noteId', noteParams, async (c) => {
   );
 
   return c.body(null, 204);
+});
+
+app.post('/:pinId/notes/:noteId/restore', noteParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const params = c.req.valid('param');
+
+  await restoreNote(db, viewer, params);
+
+  return c.json<Pin>(
+    first(
+      await viewerPins(db, viewer, [
+        await referenceablePinOf(db, viewer, params.pinId)
+      ])
+    )
+  );
 });
 
 app.post('/:pinId/notes/:noteId/like', noteParams, async (c) => {

@@ -1079,6 +1079,112 @@ describe('DELETE /pins/:id', () => {
   });
 });
 
+describe('restoring deleted pins and notes', () => {
+  async function sharedPin() {
+    const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Udon Bar',
+      comment: 'Alice on udon',
+      latitude: 35.6,
+      longitude: 139.6
+    });
+    const posted = await send('POST', `/pins/${body.id}/notes`, 'carol', {
+      body: 'Carol on udon'
+    });
+    const [aliceNote, carolNote] = posted.body.notes.map(
+      ({ id }: { id: number }) => id as number
+    );
+
+    return { pinId: body.id as number, aliceNote, carolNote };
+  }
+
+  it('lets whoever deleted a pin restore it with the notes it hid', async () => {
+    const { pinId, carolNote } = await sharedPin();
+
+    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(204);
+
+    for (const user of ['carol', 'bob'] as const) {
+      expect((await send('POST', `/pins/${pinId}/restore`, user)).status).toBe(
+        404
+      );
+    }
+
+    const restored = await send('POST', `/pins/${pinId}/restore`, 'alice');
+
+    expect(restored.status).toBe(200);
+    expect(restored.body.notes.map(({ id }: { id: number }) => id)).toContain(
+      carolNote
+    );
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
+    expect((await pinRevisionsOf(pinId)).at(-1)).toMatchObject({
+      userId: ids.alice,
+      status: 'published'
+    });
+    expect((await send('POST', `/pins/${pinId}/restore`, 'alice')).status).toBe(
+      404
+    );
+  });
+
+  it('answers 404 for a pin whose notes were all removed while it was deleted', async () => {
+    const { pinId, aliceNote, carolNote } = await sharedPin();
+
+    await send('DELETE', `/pins/${pinId}`, 'alice');
+    await db()
+      .insert(moderationDecisions)
+      .values(
+        [aliceNote, carolNote].map((noteId) => ({
+          moderatableType: 'Note',
+          moderatableId: noteId ?? 0,
+          outcome: 'removed',
+          reason: 'Reviewed',
+          staffMemberId: 1,
+          createdAt: at(40)
+        }))
+      );
+
+    expect((await send('POST', `/pins/${pinId}/restore`, 'alice')).status).toBe(
+      404
+    );
+    expect((await pinRevisionsOf(pinId)).at(-1)).toMatchObject({
+      status: 'deleted'
+    });
+  });
+
+  it('leaves deleted a note that was deleted before its pin', async () => {
+    const { pinId, carolNote } = await sharedPin();
+
+    await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'carol');
+    await send('DELETE', `/pins/${pinId}`, 'alice');
+    await send('POST', `/pins/${pinId}/restore`, 'alice');
+
+    const { body } = await get(`/pins/${pinId}`, 'alice');
+
+    expect(body.notes.map(({ id }: { id: number }) => id)).not.toContain(
+      carolNote
+    );
+  });
+
+  it('lets only whoever deleted a note restore it', async () => {
+    const { pinId, carolNote } = await sharedPin();
+    const restore = (user: 'alice' | 'carol') =>
+      send('POST', `/pins/${pinId}/notes/${carolNote}/restore`, user);
+
+    await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'carol');
+    expect((await restore('alice')).status).toBe(404);
+    expect((await restore('carol')).status).toBe(200);
+
+    await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'alice');
+    expect((await restore('carol')).status).toBe(404);
+
+    const restored = await restore('alice');
+
+    expect(restored.status).toBe(200);
+    expect(restored.body.notes.map(({ id }: { id: number }) => id)).toContain(
+      carolNote
+    );
+    expect((await restore('alice')).status).toBe(404);
+  });
+});
+
 describe('notes removed by moderation', () => {
   let decisionDay = 1;
 
