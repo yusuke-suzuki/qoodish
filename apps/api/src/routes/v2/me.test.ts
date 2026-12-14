@@ -49,9 +49,9 @@ describe('GET /v2/me/notifications', () => {
         {
           id: 6,
           key: 'published',
-          click_action: `/chapters/${ids.draft}`,
+          click_action: `/chapters/${ids.secretStory}`,
           notifiable: {
-            id: ids.draft,
+            id: ids.secretStory,
             type: 'chapter',
             image: null,
             image_url: ''
@@ -236,6 +236,32 @@ describe('GET /v2/me/notifications', () => {
       ]);
     } finally {
       await db.delete(notifications).where(gt(notifications.id, 100));
+    }
+  });
+
+  it('leaves out the publication of a chapter taken back to a draft', async () => {
+    const db = database(env.DB);
+
+    await db.insert(notifications).values({
+      id: 301,
+      key: 'published',
+      notifiableType: 'Chapter',
+      notifiableId: ids.draft,
+      notifierType: 'User',
+      notifierId: ids.carol,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(13),
+      updatedAt: at(13)
+    });
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([
+        10, 6, 5, 4, 3
+      ]);
+    } finally {
+      await db.delete(notifications).where(eq(notifications.id, 301));
     }
   });
 

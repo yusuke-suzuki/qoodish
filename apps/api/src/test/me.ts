@@ -178,7 +178,7 @@ export async function seedMe(binding: D1Database): Promise<void> {
     notification(3, 'liked', 'Note', ids.shoyuNote, ids.bob),
     notification(4, 'comment', 'Note', ids.shoyuNote, ids.bob, true),
     notification(5, 'liked', 'Comment', ids.pinComment, ids.carol),
-    notification(6, 'published', 'Chapter', ids.draft, ids.carol),
+    notification(6, 'published', 'Chapter', ids.secretStory, ids.carol),
     notification(7, 'liked', 'Note', deletedPinNote.id, ids.bob),
     notification(8, 'followed', 'Map', ids.ramen, ids.bob),
     notification(9, 'liked', 'Note', ids.shoyuNote, dave),
