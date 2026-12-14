@@ -230,6 +230,30 @@ describe('POST /reports', () => {
     }
   });
 
+  it('answers 404 on comments by a user who blocks the reporter', async () => {
+    await db()
+      .insert(blocks)
+      .values({ blockerId: ids.bob, blockedId: ids.carol, createdAt: at(30) });
+
+    try {
+      const before = await reportCount();
+
+      for (const id of [ids.pinComment, ids.chapterComment]) {
+        const { status } = await send('POST', '/reports', 'carol', {
+          moderatable_type: 'Comment',
+          moderatable_id: id,
+          category: 'spam'
+        });
+
+        expect(status, String(id)).toBe(404);
+      }
+
+      expect(await reportCount()).toBe(before);
+    } finally {
+      await db().delete(blocks).where(eq(blocks.blockerId, ids.bob));
+    }
+  });
+
   it('records the locale of the request', async () => {
     const { body } = await send(
       'POST',

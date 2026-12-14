@@ -171,6 +171,7 @@ function reportableComment(db: Database, viewer: Viewer) {
   return and(
     ne(comments.status, 'deleted'),
     visible(comments.id, 'Comment'),
+    notBlocking(viewer, comments.userId),
     or(
       commentsOn('Note', noteIdsOn(db, notesOn(referenceablePins))),
       commentsOn('Chapter', referenceableChapters)
