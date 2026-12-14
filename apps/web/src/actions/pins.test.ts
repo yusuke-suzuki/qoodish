@@ -151,3 +151,35 @@ describe('deletePin', () => {
     assert.deepEqual(expiredTags(), []);
   });
 });
+
+describe('restorePin', () => {
+  it('brings the pin back and refreshes its map and the authors of its notes', async () => {
+    const { restorePin } = await actions();
+
+    const result = await restorePin(3, 2, [9, 10]);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      { path: '/pins/3/restore', method: 'POST', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), [
+      'pin:3',
+      'pins',
+      'map:2',
+      'user:9',
+      'user:10'
+    ]);
+    assert.deepEqual(expiredTags(), []);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { restorePin } = await actions();
+    failWith('Not found', 404);
+
+    assert.deepEqual(await restorePin(3, 2, [9]), {
+      success: false,
+      error: 'Not found'
+    });
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});

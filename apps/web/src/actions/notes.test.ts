@@ -176,6 +176,29 @@ describe('deleteNote', () => {
   });
 });
 
+describe('restoreNote', () => {
+  it('brings the note back and refreshes its pin, map and author', async () => {
+    const { restoreNote } = await actions();
+
+    const result = await restoreNote(3, 12, 7, 5);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      { path: '/pins/3/notes/12/restore', method: 'POST', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3', 'pins', 'map:7', 'user:5']);
+    assert.deepEqual(expiredTags(), []);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { restoreNote } = await actions();
+    failWith();
+
+    assert.equal((await restoreNote(3, 12, 7, 5)).success, false);
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});
+
 describe('likeNote and unlikeNote', () => {
   it('likes the note, refreshes its pin and records the like', async () => {
     const { likeNote } = await actions();

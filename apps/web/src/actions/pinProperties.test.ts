@@ -120,6 +120,25 @@ describe('deletePinProperty', () => {
   });
 });
 
+describe('restorePinProperty', () => {
+  it('brings the property back and refreshes the map', async () => {
+    const { restorePinProperty } = await actions();
+
+    const result = await restorePinProperty(2, 5);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/maps/2/pin_properties/5/restore',
+        method: 'POST',
+        body: undefined
+      }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), []);
+  });
+});
+
 describe('createPinPropertyOption', () => {
   it('offers the option on the property and refreshes the map', async () => {
     const { createPinPropertyOption } = await actions();
@@ -187,5 +206,24 @@ describe('deletePinPropertyOption', () => {
     ]);
     assert.deepEqual(expiredTags(), ['map:2']);
     assert.deepEqual(revalidatedTags(), []);
+  });
+});
+
+describe('restorePinPropertyOption', () => {
+  it('brings the option back and refreshes the map', async () => {
+    const { restorePinPropertyOption } = await actions();
+
+    const result = await restorePinPropertyOption(2, 5, 8);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/maps/2/pin_properties/5/options/8/restore',
+        method: 'POST',
+        body: undefined
+      }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['map:2']);
+    assert.deepEqual(expiredTags(), []);
   });
 });

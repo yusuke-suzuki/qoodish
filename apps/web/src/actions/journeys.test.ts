@@ -332,3 +332,32 @@ describe('removeCheckin', () => {
     });
   });
 });
+
+describe('restoreCheckin', () => {
+  it('brings the check-in back and returns it', async () => {
+    const { restoreCheckin } = await actions();
+    const checkin = { id: 40, pin_id: 3 };
+    respondWith(checkin);
+
+    const result = await restoreCheckin(11, 40);
+
+    assert.deepEqual(result, { success: true, data: checkin });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/me/journeys/11/checkins/40/restore',
+        method: 'POST',
+        body: undefined
+      }
+    ]);
+  });
+
+  it('reports the API error', async () => {
+    const { restoreCheckin } = await actions();
+    failWith('Not found', 404);
+
+    assert.deepEqual(await restoreCheckin(11, 40), {
+      success: false,
+      error: 'Not found'
+    });
+  });
+});

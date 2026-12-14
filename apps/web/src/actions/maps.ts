@@ -94,3 +94,26 @@ export async function deleteMap(
 
   return { success: true };
 }
+
+export async function restoreMap(
+  mapId: number,
+  authorId?: number
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/maps/${mapId}/restore`, {
+    method: 'POST'
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([
+    mapTag(mapId),
+    MAPS_TAG,
+    PINS_TAG,
+    CHAPTERS_TAG,
+    authorId && userTag(authorId)
+  ]);
+
+  return { success: true };
+}

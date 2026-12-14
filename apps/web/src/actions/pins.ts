@@ -112,3 +112,26 @@ export async function deletePin(
 
   return { success: true };
 }
+
+export async function restorePin(
+  pinId: number,
+  mapId: number,
+  authorIds: number[]
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/pins/${pinId}/restore`, {
+    method: 'POST'
+  });
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  revalidateTags([
+    pinTag(pinId),
+    PINS_TAG,
+    mapTag(mapId),
+    ...authorIds.map(userTag)
+  ]);
+
+  return { success: true };
+}

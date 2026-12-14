@@ -137,3 +137,35 @@ describe('deleteMap', () => {
     assert.deepEqual(expiredTags(), []);
   });
 });
+
+describe('restoreMap', () => {
+  it('brings the map back and refreshes its author', async () => {
+    const { restoreMap } = await actions();
+
+    const result = await restoreMap(2, 9);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      { path: '/maps/2/restore', method: 'POST', body: undefined }
+    ]);
+    assert.deepEqual(revalidatedTags(), [
+      'map:2',
+      'maps',
+      'pins',
+      'chapters',
+      'user:9'
+    ]);
+    assert.deepEqual(expiredTags(), []);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { restoreMap } = await actions();
+    failWith();
+
+    assert.deepEqual(await restoreMap(2, 9), {
+      success: false,
+      error: 'Forbidden'
+    });
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});

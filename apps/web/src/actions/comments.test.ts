@@ -113,3 +113,32 @@ describe('deleteComment', () => {
     assert.deepEqual(expiredTags(), []);
   });
 });
+
+describe('restoreComment', () => {
+  it('brings the comment back and refreshes its subject', async () => {
+    const { restoreComment } = await actions();
+
+    const result = await restoreComment({ type: 'note', id: 12, pinId: 3 }, 21);
+
+    assert.deepEqual(result, { success: true });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/pins/3/notes/12/comments/21/restore',
+        method: 'POST',
+        body: undefined
+      }
+    ]);
+    assert.deepEqual(revalidatedTags(), ['pin:3']);
+    assert.deepEqual(expiredTags(), []);
+  });
+
+  it('reports the API error without refreshing', async () => {
+    const { restoreComment } = await actions();
+    failWith();
+
+    const result = await restoreComment({ type: 'chapter', id: 8 }, 21);
+
+    assert.deepEqual(result, { success: false, error: 'Forbidden' });
+    assert.deepEqual(revalidatedTags(), []);
+  });
+});
