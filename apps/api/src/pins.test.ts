@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { currentTimestamp, database } from './db/client.ts';
+import { currentTimestamp, type Database, database } from './db/client.ts';
 import {
   blocks,
+  coauthorships,
   moderationDecisions,
   notes,
   pinPropertyOptions,
@@ -12,9 +13,12 @@ import {
 import { createNote } from './notes.ts';
 import {
   createPin,
+  discardPin,
   editablePinOf,
   handOverPinsOf,
   ownNoteOnPin,
+  restoreNote,
+  restorePin,
   reviseNoteOnPin,
   reviseSharedPin,
   withdrawNote,
@@ -360,5 +364,113 @@ describe('reviseSharedPin', () => {
       first(await db().select().from(pins).where(eq(pins.id, pin.id)))
     ).toMatchObject({ name: pin.name, currentRevisionId: null });
     expect(await pinRevisionsOf(pin.id)).toEqual([]);
+  });
+});
+
+const carolViewer = {
+  id: ids.carol,
+  blocking: new Set<number>(),
+  blockedBy: new Set<number>(),
+  muting: new Set<number>()
+};
+
+function interruptedBeforeFirstBatch(
+  interrupt: () => Promise<unknown>
+): Database {
+  const target = db();
+  let interrupted = false;
+
+  return new Proxy(target, {
+    get(object, property, receiver) {
+      if (property !== 'batch') {
+        return Reflect.get(object, property, receiver);
+      }
+
+      return async (...args: Parameters<Database['batch']>) => {
+        if (!interrupted) {
+          interrupted = true;
+          await interrupt();
+        }
+
+        return object.batch(...args);
+      };
+    }
+  });
+}
+
+describe('restorePin', () => {
+  it('answers 404 without publishing when the restorer loses the map after the read', async () => {
+    const { id: pinId } = await pinOnRamen(ids.carol);
+
+    await discardPin(db(), carolViewer, pinId);
+
+    try {
+      await expect(
+        restorePin(
+          interruptedBeforeFirstBatch(() =>
+            db()
+              .delete(coauthorships)
+              .where(
+                and(
+                  eq(coauthorships.mapId, ids.ramen),
+                  eq(coauthorships.userId, ids.carol)
+                )
+              )
+          ),
+          carolViewer,
+          pinId
+        )
+      ).rejects.toMatchObject({ status: 404 });
+      expect(
+        first(await db().select().from(pins).where(eq(pins.id, pinId)))
+      ).toMatchObject({ status: 'deleted' });
+    } finally {
+      const now = currentTimestamp();
+
+      await db().insert(coauthorships).values({
+        mapId: ids.ramen,
+        userId: ids.carol,
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+  });
+});
+
+describe('restoreNote', () => {
+  it('answers 404 without publishing when the pin is deleted after the read', async () => {
+    const created = await pinOnRamen(ids.alice);
+    const readPin = async () =>
+      first(await db().select().from(pins).where(eq(pins.id, created.id)));
+
+    await writeNoteOnPin(db(), readPin, {
+      authorId: ids.carol,
+      body: 'Restored too late',
+      imageIds: []
+    });
+
+    const noteId = (await publishedNoteBy(created.id, ids.carol))?.id ?? 0;
+
+    await withdrawNote(
+      db(),
+      () => ownNoteOnPin(db(), ids.carol, { pinId: created.id, noteId }),
+      ids.carol
+    );
+
+    await expect(
+      restoreNote(
+        interruptedBeforeFirstBatch(() =>
+          db()
+            .update(pins)
+            .set({ status: 'deleted' })
+            .where(eq(pins.id, created.id))
+        ),
+        carolViewer,
+        { pinId: created.id, noteId }
+      )
+    ).rejects.toMatchObject({ status: 404 });
+    expect(
+      first(await db().select().from(notes).where(eq(notes.id, noteId)))
+    ).toMatchObject({ status: 'deleted' });
   });
 });
