@@ -87,20 +87,40 @@ function groupKey(row: {
 }
 
 function displayable(db: Database): SQL | undefined {
-  const present = (
-    table: typeof pins | typeof notes | typeof maps | typeof chapters,
-    condition?: SQL
-  ) =>
-    db
-      .select({ id: table.id })
-      .from(table)
-      .where(and(ne(table.status, 'deleted'), condition));
-  const presentPins = present(pins);
-  const presentNotes = present(
-    notes,
-    and(inArray(notes.pinId, presentPins), visible(notes.id, 'Note'))
-  );
-  const presentChapters = present(chapters);
+  const shownMaps = db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(and(ne(maps.status, 'deleted'), visible(maps.id, 'Map')));
+  const shownPins = db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(
+      and(
+        ne(pins.status, 'deleted'),
+        visible(pins.id, 'Pin'),
+        inArray(pins.mapId, shownMaps)
+      )
+    );
+  const shownNotes = db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(
+      and(
+        ne(notes.status, 'deleted'),
+        visible(notes.id, 'Note'),
+        inArray(notes.pinId, shownPins)
+      )
+    );
+  const shownChapters = db
+    .select({ id: chapters.id })
+    .from(chapters)
+    .where(
+      and(
+        ne(chapters.status, 'deleted'),
+        visible(chapters.id, 'Chapter'),
+        or(isNull(chapters.mapId), inArray(chapters.mapId, shownMaps))
+      )
+    );
   const notifiableIn = (type: string, ids: SQLWrapper) =>
     and(
       eq(notifications.notifiableType, type),
@@ -113,9 +133,9 @@ function displayable(db: Database): SQL | undefined {
     );
 
   return or(
-    notifiableIn('Note', presentNotes),
-    notifiableIn('Map', present(maps)),
-    notifiableIn('Chapter', presentChapters),
+    notifiableIn('Note', shownNotes),
+    notifiableIn('Map', shownMaps),
+    notifiableIn('Chapter', shownChapters),
     notifiableIn(
       'Comment',
       db
@@ -124,9 +144,10 @@ function displayable(db: Database): SQL | undefined {
         .where(
           and(
             ne(comments.status, 'deleted'),
+            visible(comments.id, 'Comment'),
             or(
-              commentOn('Note', presentNotes),
-              commentOn('Chapter', presentChapters)
+              commentOn('Note', shownNotes),
+              commentOn('Chapter', shownChapters)
             )
           )
         )
