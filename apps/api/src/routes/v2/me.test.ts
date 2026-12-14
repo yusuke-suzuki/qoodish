@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { asc, eq, gt, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chunks, database } from '../../db/client.ts';
 import {
@@ -8,7 +8,8 @@ import {
   moderationDecisions,
   notes,
   notifications,
-  pins
+  pins,
+  votes
 } from '../../db/schema.ts';
 import { get, idsOf, send } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
@@ -239,6 +240,32 @@ describe('GET /v2/me/notifications', () => {
     }
   });
 
+  it('leaves out a like once it is taken back', async () => {
+    const db = database(env.DB);
+
+    await db.insert(notifications).values({
+      id: 301,
+      key: 'liked',
+      notifiableType: 'Chapter',
+      notifiableId: ids.noodleStory,
+      notifierType: 'User',
+      notifierId: ids.carol,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(13),
+      updatedAt: at(13)
+    });
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([
+        10, 6, 5, 4, 3
+      ]);
+    } finally {
+      await db.delete(notifications).where(eq(notifications.id, 301));
+    }
+  });
+
   it('leaves out the publication of a chapter taken back to a draft', async () => {
     const db = database(env.DB);
 
@@ -421,6 +448,15 @@ describe('notifications on a note', () => {
       updatedAt: at(12, id)
     });
 
+    await db.insert(votes).values({
+      votableType: 'Comment',
+      votableId: noteComment?.id ?? 0,
+      voterType: 'User',
+      voterId: ids.carol,
+      voteFlag: true,
+      createdAt: at(12),
+      updatedAt: at(12)
+    });
     await db
       .insert(notifications)
       .values([
@@ -473,6 +509,14 @@ describe('notifications on a note', () => {
         .update(notifications)
         .set({ read: false })
         .where(inArray(notifications.id, [1, 2, 3, 9]));
+      await db
+        .delete(votes)
+        .where(
+          and(
+            eq(votes.votableType, 'Comment'),
+            eq(votes.votableId, noteComment?.id ?? 0)
+          )
+        );
       await db.delete(comments).where(eq(comments.body, 'On the note'));
       await db.delete(notes).where(eq(notes.id, deletedNote?.id ?? 0));
     }
