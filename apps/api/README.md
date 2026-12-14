@@ -41,25 +41,27 @@ This section is the specification of these rules: change it in the same pull req
 
 A map has two roles: its author (`maps.user_id`) and its coauthors (users who accepted an invitation). Everyone else who can read the map is a reader; a reader who is not signed in is a guest.
 
-| Action                                                  | Permission            | Author | Coauthor | Reader | Guest |
-| ------------------------------------------------------- | --------------------- | :----: | :------: | :----: | :---: |
-| Edit the map's name, description and image              | `edit_map`            |   ✓    |    ✓     |        |       |
-| Add and edit pins, and manage the map's tags            | `edit_map`            |   ✓    |    ✓     |        |       |
-| Write notes on its pins                                 | `edit_map`            |   ✓    |    ✓     |        |       |
-| Change whether the map is public or private             | `change_visibility`   |   ✓    |          |        |       |
-| Delete the map                                          | `delete_map`          |   ✓    |          |        |       |
-| Invite coauthors                                        | `invite_coauthors`    |   ✓    |          |        |       |
-| Remove a coauthor                                       | `remove_coauthors`    |   ✓    |          |        |       |
-| Delete a pin that has no notes                          | `delete_pin`          |   ✓    |    ✓     |        |       |
-| Delete a note by another user                           | `delete_others_notes` |   ✓    |          |        |       |
-| Leave the map                                           |                       |        |    ✓     |        |       |
-| Bookmark the map, if it is public                       |                       |        |          |   ✓    |       |
-| Record a journey on the map and write a chapter from it |                       |   ✓    |    ✓     |   ✓    |       |
-| Like and comment on its notes and chapters              |                       |   ✓    |    ✓     |   ✓    |       |
+| Action                                                  | Permission               | Author | Coauthor | Reader | Guest |
+| ------------------------------------------------------- | ------------------------ | :----: | :------: | :----: | :---: |
+| Edit the map's name, description and image              | `edit_map`               |   ✓    |    ✓     |        |       |
+| Add and edit pins, and manage the map's tags            | `edit_map`               |   ✓    |    ✓     |        |       |
+| Write notes on its pins                                 | `edit_map`               |   ✓    |    ✓     |        |       |
+| Change whether the map is public or private             | `change_visibility`      |   ✓    |          |        |       |
+| Delete the map                                          | `delete_map`             |   ✓    |          |        |       |
+| Invite coauthors                                        | `invite_coauthors`       |   ✓    |          |        |       |
+| Remove a coauthor                                       | `remove_coauthors`       |   ✓    |          |        |       |
+| Delete a pin that has no notes                          | `delete_pin`             |   ✓    |    ✓     |        |       |
+| Delete a pin with the notes on it                       | `delete_pins_with_notes` |   ✓    |          |        |       |
+| Delete a note by another user                           | `delete_others_notes`    |   ✓    |          |        |       |
+| Leave the map                                           |                          |        |    ✓     |        |       |
+| Bookmark the map, if it is public                       |                          |        |          |   ✓    |       |
+| Record a journey on the map and write a chapter from it |                          |   ✓    |    ✓     |   ✓    |       |
+| Like and comment on its notes and chapters              |                          |   ✓    |    ✓     |   ✓    |       |
 
 - A map action outside the viewer's role answers 404, except a change of visibility in a coauthor's update, which answers 403 and writes nothing.
-- A pin is deleted only once it has no notes: deleting a pin that still has a note answers 422 to anyone allowed to delete it, and 404 to anyone else. A note the viewer cannot see because of a block still counts. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
-- The author is the only role that removes what others wrote on the map, and does so one note at a time.
+- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 422. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block hides from them. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
+- Deleting a pin leaves its notes as they are: they are hidden along with the pin.
+- The author is the only role that removes what others wrote on the map: one note at a time, or every note on a pin along with it.
 - Accepting an invitation to a map that was deleted or removed by moderation answers 404; declining it still works.
 
 ### Own content

@@ -28,6 +28,7 @@ export type MapPermission =
   | 'invite_coauthors'
   | 'remove_coauthors'
   | 'delete_pin'
+  | 'delete_pins_with_notes'
   | 'delete_others_notes';
 
 export type AppMap = MapAttributes & {
