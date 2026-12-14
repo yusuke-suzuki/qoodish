@@ -311,7 +311,7 @@ export default function JourneyDetailView({
     const { success, data, error } = await addCheckin(
       journey.id,
       pendingPin.id,
-      new Date(pendingTime).toISOString()
+      { checkedInAt: new Date(pendingTime).toISOString() }
     );
 
     setAddingCheckin(false);

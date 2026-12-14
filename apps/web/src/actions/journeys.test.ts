@@ -234,7 +234,7 @@ describe('addCheckin', () => {
   it('sends the check-in time when one is given', async () => {
     const { addCheckin } = await actions();
 
-    await addCheckin(11, 3, '2026-05-01T09:00:00Z');
+    await addCheckin(11, 3, { checkedInAt: '2026-05-01T09:00:00Z' });
 
     assert.deepEqual(apiRequests()[0].body, {
       pin_id: 3,
@@ -245,7 +245,10 @@ describe('addCheckin', () => {
   it('attaches the images when some are given', async () => {
     const { addCheckin } = await actions();
 
-    await addCheckin(11, 3, '2026-05-01T09:00:00Z', [5, 6]);
+    await addCheckin(11, 3, {
+      checkedInAt: '2026-05-01T09:00:00Z',
+      imageIds: [5, 6]
+    });
 
     assert.deepEqual(apiRequests()[0].body, {
       pin_id: 3,
