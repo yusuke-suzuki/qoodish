@@ -21,6 +21,7 @@ type UpdatePreferencesParams = {
   web_push: {
     liked: boolean;
     coauthor_invited: boolean;
+    coauthor_joined?: boolean;
     comment: boolean;
     published: boolean;
   };

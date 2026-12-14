@@ -223,6 +223,7 @@
   "push disabled": "Push notification has been successfully disabled.",
   "push for liked": "Liked",
   "push for invited": "Invited as a coauthor",
+  "push for joined": "Invitation to coauthor accepted",
   "push for comment": "New comment on your post",
   "push for published": "New chapter from your map",
   "push update success": "Push notification updated successfully.",
