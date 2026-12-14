@@ -958,6 +958,25 @@ export async function recordedCheckin(
   );
 }
 
+export async function restoreCheckin(
+  db: Database,
+  { journeyId, checkinId }: { journeyId: number; checkinId: number }
+): Promise<void> {
+  first(
+    await db
+      .update(journeyCheckins)
+      .set({ status: 'recorded', updatedAt: currentTimestamp() })
+      .where(
+        and(
+          eq(journeyCheckins.id, checkinId),
+          eq(journeyCheckins.journeyId, journeyId),
+          eq(journeyCheckins.status, 'deleted')
+        )
+      )
+      .returning({ id: journeyCheckins.id })
+  );
+}
+
 async function currentCheckinImageIds(
   db: Database,
   checkin: CheckinRow

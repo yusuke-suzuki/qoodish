@@ -1904,6 +1904,26 @@ describe('journey writes', () => {
     ).toBe(200);
   });
 
+  it('restores a discarded checkin for the traveller only', async () => {
+    const path = `/me/journeys/${cafeJourney}/checkins/${feedCheckin}/restore`;
+
+    expect((await send('POST', path, 'bob')).status).toBe(404);
+
+    const restored = await send('POST', path, 'alice');
+
+    expect(restored).toMatchObject({
+      status: 200,
+      body: { id: feedCheckin, note: 'Edited' }
+    });
+    expect(await checkinRow(feedCheckin)).toMatchObject({ status: 'recorded' });
+    expect(
+      (await get(`/me/journeys/${cafeJourney}`, 'alice')).body.checkins.map(
+        ({ id }: { id: number }) => id
+      )
+    ).toContain(feedCheckin);
+    expect((await send('POST', path, 'alice')).status).toBe(404);
+  });
+
   it('rejects a second unfinished journey on a map', async () => {
     expect(await send('POST', `/maps/${ids.cafe}/journeys`, 'alice')).toEqual(
       invalid('An unfinished journey already exists on this map.')
