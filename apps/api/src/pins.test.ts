@@ -1,12 +1,18 @@
 import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { currentTimestamp, type Database, database } from './db/client.ts';
+import {
+  constraintViolated,
+  currentTimestamp,
+  type Database,
+  database
+} from './db/client.ts';
 import {
   blocks,
   coauthorships,
   moderationDecisions,
   notes,
+  notifications,
   pinPropertyOptions,
   pins
 } from './db/schema.ts';
@@ -374,11 +380,12 @@ const carolViewer = {
   muting: new Set<number>()
 };
 
-function interruptedBeforeFirstBatch(
+function interruptedBeforeBatch(
+  number: number,
   interrupt: () => Promise<unknown>
 ): Database {
   const target = db();
-  let interrupted = false;
+  let batches = 0;
 
   return new Proxy(target, {
     get(object, property, receiver) {
@@ -387,8 +394,9 @@ function interruptedBeforeFirstBatch(
       }
 
       return async (...args: Parameters<Database['batch']>) => {
-        if (!interrupted) {
-          interrupted = true;
+        batches += 1;
+
+        if (batches === number) {
           await interrupt();
         }
 
@@ -397,6 +405,96 @@ function interruptedBeforeFirstBatch(
     }
   });
 }
+
+const aliceViewer = { ...carolViewer, id: ids.alice };
+
+const deletionNoticesOn = (noteId: number) =>
+  db()
+    .select({
+      notifierId: notifications.notifierId,
+      recipientId: notifications.recipientId
+    })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.key, 'note_deleted'),
+        eq(notifications.notifiableId, noteId)
+      )
+    );
+
+describe('discardPin', () => {
+  it('tells the writer of a note posted after the read whose pin it hides', async () => {
+    const { id: pinId } = await pinOnRamen(ids.alice);
+
+    await discardPin(
+      interruptedBeforeBatch(2, () =>
+        createNote(db(), {
+          pinId,
+          authorId: ids.carol,
+          body: 'Posted during the deletion',
+          imageIds: []
+        })
+      ),
+      aliceViewer,
+      pinId
+    );
+
+    const [posted] = await notesOf(pinId);
+
+    expect(await deletionNoticesOn(posted?.id ?? 0)).toEqual([
+      { notifierId: ids.alice, recipientId: ids.carol }
+    ]);
+  });
+
+  it('keeps a second notice of the same deletion out of the database', async () => {
+    const notice = {
+      key: 'note_deleted',
+      notifiableType: 'Note',
+      notifiableId: ids.shoyuNote,
+      notifierType: 'User',
+      notifierId: ids.alice,
+      recipientType: 'User',
+      recipientId: ids.bob,
+      createdAt: currentTimestamp(),
+      updatedAt: currentTimestamp()
+    };
+
+    await db().insert(notifications).values(notice);
+
+    try {
+      const error = await db()
+        .insert(notifications)
+        .values(notice)
+        .catch((failure: unknown) => failure);
+
+      expect(
+        constraintViolated(
+          error,
+          'UNIQUE',
+          notifications.notifiableId,
+          notifications.notifierId,
+          notifications.recipientId
+        )
+      ).toBe(true);
+      await db()
+        .insert(notifications)
+        .values({ ...notice, key: 'liked' });
+      await db()
+        .insert(notifications)
+        .values({ ...notice, key: 'liked' });
+    } finally {
+      await db()
+        .delete(notifications)
+        .where(
+          and(
+            eq(notifications.notifiableId, ids.shoyuNote),
+            eq(notifications.notifierId, ids.alice),
+            eq(notifications.recipientId, ids.bob)
+          )
+        );
+    }
+  });
+});
 
 describe('restorePin', () => {
   it('answers 404 without publishing when the restorer loses the map after the read', async () => {
@@ -407,7 +505,7 @@ describe('restorePin', () => {
     try {
       await expect(
         restorePin(
-          interruptedBeforeFirstBatch(() =>
+          interruptedBeforeBatch(1, () =>
             db()
               .delete(coauthorships)
               .where(
@@ -459,7 +557,7 @@ describe('restoreNote', () => {
 
     await expect(
       restoreNote(
-        interruptedBeforeFirstBatch(() =>
+        interruptedBeforeBatch(1, () =>
           db()
             .update(pins)
             .set({ status: 'deleted' })

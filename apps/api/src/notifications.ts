@@ -40,8 +40,10 @@ import {
   mapRevisionImages,
   maps,
   noteRevisionImages,
+  noteRevisions,
   notes,
   notifications,
+  pinRevisions,
   pins,
   users,
   votes
@@ -55,13 +57,15 @@ import {
   noBlockBetween,
   shownTo,
   type Viewer,
-  visible
+  visible,
+  visibleNote
 } from './visibility.ts';
 
 const KEYS: readonly NotificationKey[] = [
   'coauthor_invited',
   'coauthor_joined',
   'liked',
+  'note_deleted',
   'comment',
   'published'
 ];
@@ -87,6 +91,61 @@ function groupKey(row: {
   notifiableId: number | null;
 }): string {
   return JSON.stringify([row.key, row.notifiableType, row.notifiableId]);
+}
+
+function removedNoteNotice(
+  db: Database,
+  shownMaps: SQLWrapper
+): SQL | undefined {
+  return and(
+    eq(notifications.key, 'note_deleted'),
+    eq(notifications.notifiableType, 'Note'),
+    exists(
+      db
+        .select({ id: notes.id })
+        .from(notes)
+        .innerJoin(pins, eq(pins.id, notes.pinId))
+        .where(
+          and(
+            eq(notes.id, notifications.notifiableId),
+            visible(notes.id, 'Note'),
+            visible(pins.id, 'Pin'),
+            inArray(pins.mapId, shownMaps),
+            or(
+              and(
+                eq(notes.status, 'deleted'),
+                exists(
+                  db
+                    .select({ id: noteRevisions.id })
+                    .from(noteRevisions)
+                    .where(
+                      and(
+                        eq(noteRevisions.id, notes.currentRevisionId),
+                        eq(noteRevisions.userId, notifications.notifierId)
+                      )
+                    )
+                )
+              ),
+              and(
+                ne(notes.status, 'deleted'),
+                eq(pins.status, 'deleted'),
+                exists(
+                  db
+                    .select({ id: pinRevisions.id })
+                    .from(pinRevisions)
+                    .where(
+                      and(
+                        eq(pinRevisions.id, pins.currentRevisionId),
+                        eq(pinRevisions.userId, notifications.notifierId)
+                      )
+                    )
+                )
+              )
+            )
+          )
+        )
+    )
+  );
 }
 
 function displayable(db: Database): SQL | undefined {
@@ -135,7 +194,7 @@ function displayable(db: Database): SQL | undefined {
       inArray(comments.commentableId, ids)
     );
 
-  return or(
+  const shownContent = or(
     notifiableIn('Note', shownNotes),
     notifiableIn('Map', shownMaps),
     notifiableIn('Chapter', shownChapters),
@@ -155,6 +214,11 @@ function displayable(db: Database): SQL | undefined {
           )
         )
     )
+  );
+
+  return or(
+    removedNoteNotice(db, shownMaps),
+    and(ne(notifications.key, 'note_deleted'), shownContent)
   );
 }
 
@@ -232,6 +296,7 @@ export function clickAction(
     case 'coauthor_invited':
       return '/coauthorship_invitations';
     case 'liked':
+    case 'note_deleted':
       return linked ? pathTo(linked.type, linked.id) : '';
     default:
       return pathTo(notifiable.type, notifiable.id);
@@ -407,6 +472,57 @@ export function recordNotification(
     .returning({ id: notifications.id });
 }
 
+export function recordNoteDeletions(
+  db: Database,
+  {
+    removed,
+    notifierId,
+    now
+  }: { removed: SQL | undefined; notifierId: number; now: string }
+) {
+  return db.insert(notifications).select(
+    db
+      .select({
+        id: generatedId(),
+        createdAt: selected(now, 'created_at'),
+        key: selected('note_deleted', 'key'),
+        notifiableId: notes.id,
+        notifiableType: selected('Note', 'notifiable_type'),
+        notifierId: selected(notifierId, 'notifier_id'),
+        notifierType: selected('User', 'notifier_type'),
+        read: selected(false, 'read'),
+        recipientId: notes.userId,
+        recipientType: selected('User', 'recipient_type'),
+        updatedAt: selected(now, 'updated_at')
+      })
+      .from(notes)
+      .where(
+        and(
+          removed,
+          visibleNote(),
+          ne(notes.userId, notifierId),
+          noBlockBetween(db, notes.userId, notifierId),
+          notExists(
+            db
+              .select({ id: notifications.id })
+              .from(notifications)
+              .where(
+                and(
+                  eq(notifications.key, 'note_deleted'),
+                  eq(notifications.notifiableType, 'Note'),
+                  eq(notifications.notifiableId, notes.id),
+                  eq(notifications.notifierType, 'User'),
+                  eq(notifications.notifierId, notifierId),
+                  eq(notifications.recipientType, 'User'),
+                  eq(notifications.recipientId, notes.userId)
+                )
+              )
+          )
+        )
+      )
+  );
+}
+
 export function notNotifiedYet(
   db: Database,
   {
@@ -472,6 +588,7 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
       .select({
         id: notes.id,
         pinId: notes.pinId,
+        mapId: pins.mapId,
         status: notes.status,
         imageUrl: firstImageUrl(
           db
@@ -486,6 +603,7 @@ function notifiableQueries(db: Database, refs: readonly NotifiableRef[]) {
         )
       })
       .from(notes)
+      .innerJoin(pins, eq(pins.id, notes.pinId))
       .where(or(inIds(notes.id, idsOf('Note')), commentable('Note', notes.id))),
     db
       .select({
@@ -552,7 +670,7 @@ type CommentRef = {
 };
 
 type NotifiableRows = readonly [
-  (ContentRow & { pinId: number })[],
+  (ContentRow & { pinId: number; mapId: number })[],
   ContentRow[],
   ContentRow[],
   CommentRef[]
@@ -564,7 +682,10 @@ type Shown = {
   linked: NotifiableLink;
 };
 
-type Content = Notifiable & { shownAs: NotifiableLink };
+type Content = Notifiable & {
+  shownAs: NotifiableLink;
+  container: NotifiableLink;
+};
 
 function notifiableResolver([
   noteRows,
@@ -576,12 +697,16 @@ function notifiableResolver([
     (type: string) =>
     (row: ContentRow): [string, Content] => [
       `${type}:${row.id}`,
-      { ...row, shownAs: { type, id: row.id } }
+      { ...row, shownAs: { type, id: row.id }, container: { type, id: row.id } }
     ];
   const contents = new Map<string, Content>([
     ...noteRows.map((row): [string, Content] => [
       `Note:${row.id}`,
-      { ...row, shownAs: { type: 'Pin', id: row.pinId } }
+      {
+        ...row,
+        shownAs: { type: 'Pin', id: row.pinId },
+        container: { type: 'Map', id: row.mapId }
+      }
     ]),
     ...mapRows.map(shownAsItself('Map')),
     ...chapterRows.map(shownAsItself('Chapter'))
@@ -590,7 +715,19 @@ function notifiableResolver([
   const present = (content: Content | undefined): content is Content =>
     content !== undefined && content.status !== 'deleted';
 
-  return (type: string, id: number): Shown | null => {
+  return (key: string, type: string, id: number): Shown | null => {
+    if (key === 'note_deleted') {
+      const content = contents.get(`${type}:${id}`);
+
+      return content
+        ? {
+            imageUrl: content.imageUrl,
+            subject: content.shownAs,
+            linked: content.container
+          }
+        : null;
+    }
+
     if (type !== 'Comment') {
       const content = contents.get(`${type}:${id}`);
 
@@ -631,7 +768,9 @@ function renderNotification(
     return null;
   }
 
-  const shown = notifiableOf(type, id);
+  const shown = notification.key
+    ? notifiableOf(notification.key, type, id)
+    : null;
 
   if (!shown) {
     return null;

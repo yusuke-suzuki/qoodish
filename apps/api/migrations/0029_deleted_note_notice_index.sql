@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `index_notifications_on_deleted_note_and_notifier` ON `notifications` (`notifiable_id`,`notifier_id`,`recipient_id`) WHERE "notifications"."key" = 'note_deleted';

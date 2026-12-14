@@ -889,7 +889,10 @@ export const notifications = sqliteTable(
     index('index_notifications_on_recipient_type_and_recipient_id').on(
       t.recipientType,
       t.recipientId
-    )
+    ),
+    uniqueIndex('index_notifications_on_deleted_note_and_notifier')
+      .on(t.notifiableId, t.notifierId, t.recipientId)
+      .where(sql`${t.key} = 'note_deleted'`)
   ]
 );
 

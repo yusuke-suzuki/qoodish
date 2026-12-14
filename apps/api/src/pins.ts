@@ -80,6 +80,7 @@ import {
   notesOn,
   notesOnQuery
 } from './notes.ts';
+import { recordNoteDeletions } from './notifications.ts';
 import { first } from './routing.ts';
 import { relation, type UserRow, userColumns, userSummary } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
@@ -980,27 +981,53 @@ export function writeNoteOnPin(
   });
 }
 
-export function withdrawNote(
+async function deleteNotifyingWriters(
+  db: Database,
+  {
+    removed,
+    editorId,
+    statements
+  }: {
+    removed: SQL | undefined;
+    editorId: number;
+    statements: readonly BatchItem<'sqlite'>[];
+  }
+): Promise<void> {
+  await db.batch([
+    recordNoteDeletions(db, {
+      removed,
+      notifierId: editorId,
+      now: currentTimestamp()
+    }),
+    ...statements
+  ]);
+}
+
+export async function withdrawNote(
   db: Database,
   read: () => Promise<{ pin: PinRow; note: NoteRow }>,
   editorId: number
 ): Promise<void> {
-  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+  await reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const { note } = await read();
 
-    await runBatch(
-      db,
-      await noteStatusStatements(db, [note], { editorId, status: 'deleted' })
-    );
+    await deleteNotifyingWriters(db, {
+      removed: eq(notes.id, note.id),
+      editorId,
+      statements: await noteStatusStatements(db, [note], {
+        editorId,
+        status: 'deleted'
+      })
+    });
   });
 }
 
-export function discardPin(
+export async function discardPin(
   db: Database,
   viewer: Viewer,
   pinId: number
 ): Promise<void> {
-  return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+  await reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const [found, permitted] = await db.batch([
       db
         .select()
@@ -1019,16 +1046,16 @@ export function discardPin(
     }
 
     const pin = first(found);
-
-    await runBatch(
-      db,
-      await pinRevisionWrites(db, pin, {
+    await deleteNotifyingWriters(db, {
+      removed: eq(notes.pinId, pin.id),
+      editorId: viewer.id,
+      statements: await pinRevisionWrites(db, pin, {
         editorId: viewer.id,
         content: { ...currentPinContent(pin), status: 'deleted' },
         submitted: {},
         pinCondition: clearableOfNotes(db, viewer)
       })
-    );
+    });
   });
 }
 
@@ -1266,11 +1293,20 @@ export async function withdrawNotesOf(
     );
 
   for (const { pin, note } of rows) {
-    await withdrawNote(
-      db,
-      () => ownNoteOnPin(db, userId, { pinId: pin.id, noteId: note.id }),
-      userId
-    );
+    await reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
+      const own = await ownNoteOnPin(db, userId, {
+        pinId: pin.id,
+        noteId: note.id
+      });
+
+      await runBatch(
+        db,
+        await noteStatusStatements(db, [own.note], {
+          editorId: userId,
+          status: 'deleted'
+        })
+      );
+    });
   }
 }
 
