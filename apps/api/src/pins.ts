@@ -86,7 +86,6 @@ import { coordinate, id, imageIds, text } from './validation.ts';
 import {
   isShownTo,
   notedPin,
-  pinShownByNotes,
   postablePinBy,
   reachablePin,
   referenceablePin,
@@ -1035,7 +1034,6 @@ export function discardPin(
 function restorePermitted(db: Database, viewer: Viewer): SQL | undefined {
   return and(
     visible(pins.id, 'Pin'),
-    pinShownByNotes(),
     reachablePin(viewer),
     inMapPermitting(db, viewer, 'delete_pin'),
     clearableOfNotes(db, viewer),

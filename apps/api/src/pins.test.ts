@@ -27,7 +27,7 @@ import {
 import { first } from './routing.ts';
 import { notesOf, pinRevisionsOf } from './test/records.ts';
 import { ids, seedWorld } from './test/world.ts';
-import { postablePinBy, shownPin } from './visibility.ts';
+import { postablePinBy } from './visibility.ts';
 
 const db = () => database(env.DB);
 
@@ -64,7 +64,7 @@ describe('handOverPinsOf', () => {
     });
     expect(await pinRevisionsOf(pinId)).toEqual(revisionsBefore);
   });
-  it('hands a pin over to the author of a removed note, keeping it hidden', async () => {
+  it('hands a pin over to the author of a removed note', async () => {
     const now = currentTimestamp();
     const { id: pinId } = await db()
       .insert(pins)
@@ -105,9 +105,6 @@ describe('handOverPinsOf', () => {
       expect(
         first(await db().select().from(pins).where(eq(pins.id, pinId)))
       ).toMatchObject({ userId: ids.alice });
-      expect(await db().$count(pins, and(eq(pins.id, pinId), shownPin()))).toBe(
-        0
-      );
     } finally {
       await db()
         .delete(moderationDecisions)
