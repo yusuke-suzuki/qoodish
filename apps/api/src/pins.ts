@@ -252,6 +252,7 @@ export type PinParts = {
   deletable: boolean;
   reportable: boolean;
   othersNotesDeletable: boolean;
+  noted: boolean;
 };
 
 export async function loadPins(
@@ -262,6 +263,7 @@ export async function loadPins(
     deletable?: SQL;
     reportable?: SQL;
     othersNotesDeletable?: SQL;
+    noted?: SQL;
     noteIds?: readonly number[];
   }
 ): Promise<PinParts[]> {
@@ -287,7 +289,8 @@ export async function loadPins(
     editablePins,
     deletablePins,
     reportablePins,
-    othersNotesDeletablePins
+    othersNotesDeletablePins,
+    notedPins
   ] = await db.batch([
     db
       .select(userColumns)
@@ -336,7 +339,11 @@ export async function loadPins(
           inArray(pins.id, pinIds),
           options.othersNotesDeletable ?? sql`false`
         )
-      )
+      ),
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .where(and(inArray(pins.id, pinIds), options.noted ?? sql`false`))
   ]);
 
   const authorsById = new Map<number, UserRow>(
@@ -356,6 +363,7 @@ export async function loadPins(
   const othersNotesDeletableIds = new Set(
     othersNotesDeletablePins.map((pin) => pin.id)
   );
+  const notedIds = new Set(notedPins.map((pin) => pin.id));
   const notesByPin = Map.groupBy(
     noteRows.flatMap((note): (NoteParts & { pinId: number })[] => {
       const noteAuthor = authorsById.get(note.authorId);
@@ -406,7 +414,8 @@ export async function loadPins(
         editable: editableIds.has(row.id),
         deletable: deletableIds.has(row.id),
         reportable: reportableIds.has(row.id),
-        othersNotesDeletable: othersNotesDeletableIds.has(row.id)
+        othersNotesDeletable: othersNotesDeletableIds.has(row.id),
+        noted: notedIds.has(row.id)
       }
     ];
   });
@@ -460,6 +469,7 @@ export async function viewerPins(
     deletable: deletablePin(db, viewer),
     reportable: ne(answerableEditor(), viewer.id),
     othersNotesDeletable: othersNotesDeletable(db, viewer),
+    noted: notedPin(),
     noteIds
   });
 
@@ -474,6 +484,7 @@ export async function viewerPins(
     editable: pin.editable,
     deletable: pin.deletable,
     reportable: pin.reportable,
+    has_notes: pin.noted,
     notes: pin.notes
       .filter(
         (note) =>

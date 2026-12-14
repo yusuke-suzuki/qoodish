@@ -51,6 +51,7 @@ export type Pin = PinAttributes & {
   editable: boolean;
   deletable: boolean;
   reportable: boolean;
+  has_notes: boolean;
   notes: Note[];
 };
 
