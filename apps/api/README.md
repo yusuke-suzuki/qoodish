@@ -59,7 +59,7 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 | Like and comment on its notes and chapters              |                          |   ✓    |    ✓     |   ✓    |       |
 
 - A map action outside the viewer's role answers 404, except a change of visibility in a coauthor's update, which answers 403 and writes nothing.
-- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 422. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block hides from them. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
+- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 422. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block or a mute hides from them. A pin's `has_notes` says whether any note is left on it, counting the hidden ones, so that a client can ask before deleting them. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
 - Deleting a pin leaves its notes as they are: they are hidden along with the pin, and come back with it when it is restored.
 - The author is the only role that removes what others wrote on the map: one note at a time, or every note on a pin along with it.
 - Accepting an invitation to a map that was deleted or removed by moderation answers 404; declining it still works.

@@ -1023,6 +1023,35 @@ describe('DELETE /pins/:id', () => {
     await db().delete(blocks).where(eq(blocks.blockerId, ids.carol));
   });
 
+  it('tells whether a pin has notes, even when a mute hides them all', async () => {
+    const noted = await pinBy('alice', true);
+    const own = (await notesOn(noted)).find(
+      ({ userId }) => userId === ids.alice
+    );
+
+    expect(
+      (await send('DELETE', `/pins/${noted}/notes/${own?.id}`, 'alice')).status
+    ).toBe(204);
+
+    const empty = await emptyPinBy('alice');
+
+    await db()
+      .insert(mutes)
+      .values({ muterId: ids.alice, mutedId: ids.carol, createdAt: at(30) });
+
+    try {
+      const [seenNoted, seenEmpty] = await Promise.all(
+        [noted, empty].map((pinId) => get(`/pins/${pinId}`, 'alice'))
+      );
+
+      expect(seenNoted.body.notes).toEqual([]);
+      expect(seenNoted.body.has_notes).toBe(true);
+      expect(seenEmpty.body.has_notes).toBe(false);
+    } finally {
+      await db().delete(mutes).where(eq(mutes.muterId, ids.alice));
+    }
+  });
+
   it('lets the author and the coauthors delete a pin without notes, whoever added it', async () => {
     const byAlice = await emptyPinBy('alice');
 
