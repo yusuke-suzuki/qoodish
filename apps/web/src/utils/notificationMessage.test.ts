@@ -9,7 +9,6 @@ const ja: Record<string, string> = jaMessages;
 
 const NOTIFIED_SUBJECTS: [key: string, notifiableType: string][] = [
   ['coauthor_invited', 'map'],
-  ['liked', 'map'],
   ['liked', 'pin'],
   ['liked', 'comment'],
   ['liked', 'chapter'],
