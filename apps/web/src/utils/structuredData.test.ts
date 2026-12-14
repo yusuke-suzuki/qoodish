@@ -67,6 +67,7 @@ const note = {
   comments: [],
   liked: false,
   editable: false,
+  deletable: false,
   likes_count: 4,
   pin: {
     id: 12,

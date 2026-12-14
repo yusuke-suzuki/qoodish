@@ -93,7 +93,7 @@ describe('GET /maps/:id', () => {
     expect(body).toMatchObject({
       editable: true,
       bookmarkable: false,
-      permissions: ['edit_map']
+      permissions: ['edit_map', 'delete_pin']
     });
   });
 
@@ -104,7 +104,9 @@ describe('GET /maps/:id', () => {
         'change_visibility',
         'delete_map',
         'invite_coauthors',
-        'remove_coauthors'
+        'remove_coauthors',
+        'delete_pin',
+        'delete_others_notes'
       ]
     );
   });
@@ -442,6 +444,13 @@ describe('pins with many tag options', () => {
       longitude: 139.6,
       property_option_ids: optionIds
     });
+
+    await send(
+      'DELETE',
+      `/pins/${created.body.id}/notes/${created.body.notes[0]?.id}`,
+      'alice'
+    );
+
     const discarded = await send('DELETE', `/pins/${created.body.id}`, 'alice');
     const revisions = await pinRevisionsOf(created.body.id);
 

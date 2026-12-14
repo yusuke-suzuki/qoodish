@@ -28,6 +28,7 @@ export type Note = NoteAttributes & {
   author: PostAuthor;
   comments: PinComment[];
   editable: boolean;
+  deletable: boolean;
   liked: boolean;
 };
 

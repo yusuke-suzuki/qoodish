@@ -3,6 +3,7 @@ import type {
   GuestNoteWithPin,
   GuestPin,
   Image,
+  MapPermission,
   MapRef,
   Note,
   NoteWithPin,
@@ -18,6 +19,7 @@ import {
   lt,
   max,
   ne,
+  not,
   notExists,
   notInArray,
   or,
@@ -64,6 +66,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { image, sameIds, unownedImageErrors } from './images.ts';
+import { mapsPermitting } from './map-roles.ts';
 import {
   createNote,
   NOTE_IMAGE_LIMIT,
@@ -82,6 +85,7 @@ import { relation, type UserRow, userColumns, userSummary } from './users.ts';
 import { coordinate, id, imageIds, text } from './validation.ts';
 import {
   isShownTo,
+  notedPin,
   postablePinBy,
   referenceablePin,
   shownTo,
@@ -123,56 +127,29 @@ export function editablePin(viewer: Viewer): SQL | undefined {
   return and(referenceablePin(viewer), postablePinBy(viewer.id));
 }
 
-function onMapOf(db: Database, userId: number): SQL {
-  return inArray(
-    pins.mapId,
-    db.select({ id: maps.id }).from(maps).where(eq(maps.userId, userId))
+function onMapPermitting(
+  db: Database,
+  viewer: Viewer,
+  permission: MapPermission
+): SQL | undefined {
+  return and(
+    referenceablePin(viewer),
+    inArray(
+      pins.mapId,
+      db
+        .select({ id: maps.id })
+        .from(maps)
+        .where(mapsPermitting(viewer.id, permission))
+    )
   );
 }
 
 export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
-  return and(
-    referenceablePin(viewer),
-    or(
-      onMapOf(db, viewer.id),
-      eq(pins.userId, viewer.id),
-      exists(
-        db
-          .select({ id: notes.id })
-          .from(notes)
-          .where(
-            and(
-              eq(notes.pinId, pins.id),
-              eq(notes.userId, viewer.id),
-              eq(notes.status, 'published'),
-              visibleNote()
-            )
-          )
-      )
-    )
-  );
+  return and(onMapPermitting(db, viewer, 'delete_pin'), not(notedPin()));
 }
 
-function clearOfOthersNotes(db: Database, viewer: Viewer): SQL | undefined {
-  return or(
-    onMapOf(db, viewer.id),
-    notExists(
-      db
-        .select({ id: notes.id })
-        .from(notes)
-        .where(
-          and(
-            eq(notes.pinId, pins.id),
-            eq(notes.status, 'published'),
-            ne(notes.userId, viewer.id)
-          )
-        )
-    )
-  );
-}
-
-export function discardablePin(db: Database, viewer: Viewer): SQL | undefined {
-  return and(deletablePin(db, viewer), clearOfOthersNotes(db, viewer));
+function othersNotesDeletable(db: Database, viewer: Viewer): SQL | undefined {
+  return onMapPermitting(db, viewer, 'delete_others_notes');
 }
 
 export async function editablePinOf(
@@ -214,6 +191,28 @@ export async function ownNoteOnPin(
   return { pin, note };
 }
 
+export async function deletableNoteOnPin(
+  db: Database,
+  viewer: Viewer,
+  { pinId, noteId }: { pinId: number; noteId: number }
+): Promise<{ pin: PinRow; note: NoteRow }> {
+  return first(
+    await db
+      .select({ pin: pins, note: notes })
+      .from(notes)
+      .innerJoin(pins, eq(pins.id, notes.pinId))
+      .where(
+        and(
+          eq(pins.id, pinId),
+          eq(pins.status, 'published'),
+          eq(notes.id, noteId),
+          visibleNote(),
+          or(eq(notes.userId, viewer.id), othersNotesDeletable(db, viewer))
+        )
+      )
+  );
+}
+
 type NoteParts = {
   id: number;
   author: UserRow;
@@ -234,6 +233,7 @@ export type PinParts = {
   editable: boolean;
   deletable: boolean;
   reportable: boolean;
+  othersNotesDeletable: boolean;
 };
 
 export async function loadPins(
@@ -243,6 +243,7 @@ export async function loadPins(
     editable?: SQL;
     deletable?: SQL;
     reportable?: SQL;
+    othersNotesDeletable?: SQL;
     noteIds?: readonly number[];
   }
 ): Promise<PinParts[]> {
@@ -267,7 +268,8 @@ export async function loadPins(
     comments,
     editablePins,
     deletablePins,
-    reportablePins
+    reportablePins,
+    othersNotesDeletablePins
   ] = await db.batch([
     db
       .select(userColumns)
@@ -307,7 +309,16 @@ export async function loadPins(
       .select({ id: pins.id })
       .from(pins)
       .leftJoin(pinRevisions, eq(pinRevisions.id, pins.currentRevisionId))
-      .where(and(inArray(pins.id, pinIds), options.reportable ?? sql`false`))
+      .where(and(inArray(pins.id, pinIds), options.reportable ?? sql`false`)),
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .where(
+        and(
+          inArray(pins.id, pinIds),
+          options.othersNotesDeletable ?? sql`false`
+        )
+      )
   ]);
 
   const authorsById = new Map<number, UserRow>(
@@ -324,6 +335,9 @@ export async function loadPins(
   const editableIds = new Set(editablePins.map((pin) => pin.id));
   const deletableIds = new Set(deletablePins.map((pin) => pin.id));
   const reportableIds = new Set(reportablePins.map((pin) => pin.id));
+  const othersNotesDeletableIds = new Set(
+    othersNotesDeletablePins.map((pin) => pin.id)
+  );
   const notesByPin = Map.groupBy(
     noteRows.flatMap((note): (NoteParts & { pinId: number })[] => {
       const noteAuthor = authorsById.get(note.authorId);
@@ -373,7 +387,8 @@ export async function loadPins(
         notes: notesByPin.get(row.id) ?? [],
         editable: editableIds.has(row.id),
         deletable: deletableIds.has(row.id),
-        reportable: reportableIds.has(row.id)
+        reportable: reportableIds.has(row.id),
+        othersNotesDeletable: othersNotesDeletableIds.has(row.id)
       }
     ];
   });
@@ -424,8 +439,9 @@ export async function viewerPins(
     condition: shownTo(viewer, comments.userId),
     viewerId: viewer.id,
     editable: editablePin(viewer),
-    deletable: discardablePin(db, viewer),
+    deletable: deletablePin(db, viewer),
     reportable: ne(answerableEditor(), viewer.id),
+    othersNotesDeletable: othersNotesDeletable(db, viewer),
     noteIds
   });
 
@@ -464,6 +480,7 @@ export async function viewerPins(
             pin_id: row.id
           })),
           editable: note.author.id === viewer.id,
+          deletable: note.author.id === viewer.id || pin.othersNotesDeletable,
           liked: note.likes.liked,
           likes_count: note.likes.likes,
           created_at: note.createdAt,
@@ -952,25 +969,26 @@ export function discardPin(
   pinId: number
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const pin = first(
-      await db
-        .select()
-        .from(pins)
-        .where(and(deletablePin(db, viewer), eq(pins.id, pinId)))
-    );
-    const [published, discardable] = await db.batch([
+    const [found, noted, published] = await db.batch([
       db
         .select()
-        .from(notes)
-        .where(and(eq(notes.pinId, pin.id), eq(notes.status, 'published'))),
+        .from(pins)
+        .where(
+          and(onMapPermitting(db, viewer, 'delete_pin'), eq(pins.id, pinId))
+        ),
       db
         .select({ id: pins.id })
         .from(pins)
-        .where(and(eq(pins.id, pin.id), clearOfOthersNotes(db, viewer)))
+        .where(and(eq(pins.id, pinId), notedPin())),
+      db
+        .select()
+        .from(notes)
+        .where(and(eq(notes.pinId, pinId), eq(notes.status, 'published')))
     ]);
+    const pin = first(found);
 
-    if (discardable.length === 0) {
-      throw new ApiError('Conflict', undefined, ['pin_has_others_notes']);
+    if (noted.length > 0) {
+      throw ApiError.invalid(['pin_has_notes']);
     }
 
     const others = alias(notes, 'others');

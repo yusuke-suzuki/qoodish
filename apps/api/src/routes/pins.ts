@@ -20,6 +20,7 @@ import {
 } from '../middleware/authenticate-user.ts';
 import { newNoteInput, noteInput } from '../notes.ts';
 import {
+  deletableNoteOnPin,
   discardPin,
   editablePinOf,
   ownNoteOnPin,
@@ -181,7 +182,7 @@ app.delete('/:pinId/notes/:noteId', noteParams, async (c) => {
 
   await withdrawNote(
     db,
-    () => ownNoteOnPin(db, viewer.id, params, visibleNote()),
+    () => deletableNoteOnPin(db, viewer, params),
     viewer.id
   );
 
