@@ -373,19 +373,28 @@ export function reviseMap(
   });
 }
 
-export function discardMap(
+function writeMapStatus(
   db: Database,
   read: () => Promise<MapRow>,
-  editorId: number
+  editorId: number,
+  status: MapContent['status']
 ): Promise<void> {
   return reviseUntilCurrent(mapRevisions.mapId, async () => {
     const map = await read();
 
     await writeMapRevision(db, map, {
       editorId,
-      content: { ...currentMapContent(map), status: 'deleted' }
+      content: { ...currentMapContent(map), status }
     });
   });
+}
+
+export function discardMap(
+  db: Database,
+  read: () => Promise<MapRow>,
+  editorId: number
+): Promise<void> {
+  return writeMapStatus(db, read, editorId, 'deleted');
 }
 
 export async function removeCoauthor(
