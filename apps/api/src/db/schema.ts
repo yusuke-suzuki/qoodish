@@ -571,6 +571,7 @@ export const journeyCheckins = sqliteTable(
       .notNull()
       .default('tracked'),
     pinId: integer('pin_id').references(() => pins.id),
+    requestKey: text('request_key'),
     status: text('status').notNull().default('recorded'),
     updatedAt: text('updated_at').notNull()
   },
@@ -578,6 +579,10 @@ export const journeyCheckins = sqliteTable(
     index('index_journey_checkins_on_journey_id_and_pin_id').on(
       t.journeyId,
       t.pinId
+    ),
+    uniqueIndex('index_journey_checkins_on_journey_id_and_request_key').on(
+      t.journeyId,
+      t.requestKey
     ),
     index('index_journey_checkins_on_pin_id').on(t.pinId)
   ]

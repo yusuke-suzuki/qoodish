@@ -389,7 +389,11 @@ const checkinFields = {
 export const milestoneInput = z.object({ pin_id: pinId });
 
 export const newCheckinInput = z
-  .object({ pin_id: pinId, ...checkinFields })
+  .object({
+    pin_id: pinId,
+    request_key: z.uuid({ error: 'checkin_request_key_invalid' }).optional(),
+    ...checkinFields
+  })
   .transform((input) => ({
     ...input,
     origin: checkinOrigin(input.checked_in_at)
@@ -828,13 +832,23 @@ export async function recordCheckin(
   }
 
   const imageIds = changes.image_ids ?? [];
-  const [[journey], [pin], imageOwners] = await db.batch([
+  const requestKey = changes.request_key ?? null;
+  const [[journey], [pin], imageOwners, [recorded]] = await db.batch([
     ownedJourneyQuery(db, owner),
     referenceablePinQuery(db, viewer, pinId),
-    imageOwnersQuery(db, imageIds)
+    imageOwnersQuery(db, imageIds),
+    checkinByRequestKeyQuery(db, owner.journeyId, requestKey)
   ]);
 
-  if (!journey || !pin) {
+  if (!journey) {
+    throw new ApiError('NotFound');
+  }
+
+  if (recorded) {
+    return resentCheckinId(recorded, pinId);
+  }
+
+  if (!pin) {
     throw new ApiError('NotFound');
   }
 
@@ -861,21 +875,64 @@ export async function recordCheckin(
       .where(eq(journeyCheckins.journeyId, journey.id))
   );
 
-  const [inserted] = await db.batch([
-    db
-      .insert(journeyCheckins)
-      .values({
-        ...content,
-        origin: changes.origin,
-        journeyId: journey.id,
-        createdAt: now,
-        updatedAt: now
-      })
-      .returning({ id: journeyCheckins.id }),
-    ...checkinImagesInsertion(db, { checkinId, imageIds, now })
-  ]);
+  return db
+    .batch([
+      db
+        .insert(journeyCheckins)
+        .values({
+          ...content,
+          origin: changes.origin,
+          journeyId: journey.id,
+          requestKey,
+          createdAt: now,
+          updatedAt: now
+        })
+        .returning({ id: journeyCheckins.id }),
+      ...checkinImagesInsertion(db, { checkinId, imageIds, now })
+    ])
+    .then(([rows]) => first(rows).id)
+    .catch(async (error: unknown) => {
+      const [raced] = await checkinByRequestKeyQuery(
+        db,
+        journey.id,
+        requestKey
+      );
 
-  return first(inserted).id;
+      if (!raced) {
+        throw error;
+      }
+
+      return resentCheckinId(raced, pinId);
+    });
+}
+
+function checkinByRequestKeyQuery(
+  db: Database,
+  journeyId: number,
+  requestKey: string | null
+) {
+  return db
+    .select({ id: journeyCheckins.id, pinId: journeyCheckins.pinId })
+    .from(journeyCheckins)
+    .where(
+      requestKey === null
+        ? sql`false`
+        : and(
+            eq(journeyCheckins.journeyId, journeyId),
+            eq(journeyCheckins.requestKey, requestKey)
+          )
+    );
+}
+
+function resentCheckinId(
+  recorded: { id: number; pinId: number | null },
+  pinId: number
+): number {
+  if (recorded.pinId !== null && recorded.pinId !== pinId) {
+    throw ApiError.invalid(['checkin_request_key_reused']);
+  }
+
+  return recorded.id;
 }
 
 export async function recordedCheckin(
