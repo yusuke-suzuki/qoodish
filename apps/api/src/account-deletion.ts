@@ -3,8 +3,7 @@ import {
   type WorkflowEvent,
   type WorkflowStep
 } from 'cloudflare:workers';
-import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/sqlite-core';
+import { and, eq, inArray, ne, not, notInArray, or } from 'drizzle-orm';
 import {
   preferencesOfUserDeletion,
   pushRegistrationsOfUserDeletion
@@ -61,13 +60,14 @@ import {
 import { pinPropertiesDeletion } from './pin-properties.ts';
 import {
   detachPinRevisionsFromUser,
-  handOverPinsOf,
   pinRevisionsDeletion,
   pinsDeletion,
+  pinsHandOverToMapOwners,
   withdrawNotesOf
 } from './pins.ts';
 import { detachReportsFromUser } from './reports.ts';
 import { userDeletion, userRevisionsDeletion } from './users.ts';
+import { visible } from './visibility.ts';
 import { votesByUserDeletion, votesOnDeletion } from './votes.ts';
 
 const IMAGE_DELETION_CONCURRENCY = 6;
@@ -83,30 +83,10 @@ function accountDeletion(
     .select({ id: maps.id })
     .from(maps)
     .where(eq(maps.userId, userId));
-  const otherNotes = alias(notes, 'other_notes');
   const removedPins = db
     .select({ id: pins.id })
     .from(pins)
-    .where(
-      or(
-        and(
-          eq(pins.userId, userId),
-          notExists(
-            db
-              .select({ id: otherNotes.id })
-              .from(otherNotes)
-              .where(
-                and(
-                  eq(otherNotes.pinId, pins.id),
-                  eq(otherNotes.status, 'published'),
-                  ne(otherNotes.userId, userId)
-                )
-              )
-          )
-        ),
-        inArray(pins.mapId, ownedMaps)
-      )
-    );
+    .where(inArray(pins.mapId, ownedMaps));
   const removedNotes = db
     .select({ id: notes.id })
     .from(notes)
@@ -116,6 +96,7 @@ function accountDeletion(
           eq(notes.userId, userId),
           or(
             ne(notes.status, 'published'),
+            not(visible(notes.id, 'Note')),
             notInArray(
               notes.pinId,
               db
@@ -177,6 +158,7 @@ function accountDeletion(
     notificationsOnDeletion(db, 'Note', removedNotes),
     ...notesDeletion(db, removedNotes),
     pinsDeletion(db, removedPins),
+    pinsHandOverToMapOwners(db, userId),
     detachPinRevisionsFromUser(db, userId),
     ...pinPropertiesDeletion(db, removedProperties),
     ...mapRevisionsDeletion(db, ownedMaps),
@@ -222,7 +204,6 @@ async function deleteOwnedRecords(env: Env, userId: number): Promise<void> {
     .map(({ url }) => cloudflareImageId(env, url))
     .filter((imageId) => imageId !== undefined);
 
-  await handOverPinsOf(db, userId);
   await withdrawNotesOf(db, userId);
 
   for (const group of chunks(cloudflareIds, IMAGE_DELETION_CONCURRENCY)) {

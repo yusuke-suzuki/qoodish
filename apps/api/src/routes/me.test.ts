@@ -1986,6 +1986,9 @@ describe('DELETE /me/account', () => {
     cafeOption: 0,
     bobPinLeftToAlice: 0,
     alicePinOnCafe: 0,
+    aliceLonePinOnCafe: 0,
+    alicePinWithRemovedNote: 0,
+    carolPinWithRemovedNotes: 0,
     aliceDeletedPinOnCafe: 0
   };
 
@@ -2159,6 +2162,75 @@ describe('DELETE /me/account', () => {
           updatedAt: at(3)
         }
       ]);
+    const aliceLonePinOnCafe = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.cafe,
+        userId: ids.alice,
+        name: 'Alice alone on Cafe',
+        latitude: 35,
+        longitude: 135.7,
+        ...stamp
+      })
+      .returning({ id: pins.id })
+      .get();
+
+    fixture.aliceLonePinOnCafe = aliceLonePinOnCafe.id;
+    await db()
+      .insert(notes)
+      .values({
+        pinId: aliceLonePinOnCafe.id,
+        userId: ids.alice,
+        body: 'Only Alice',
+        ...stamp
+      });
+    const pinOnCafe = (
+      userId: number,
+      name: string,
+      status: 'published' | 'deleted' = 'published'
+    ) =>
+      db()
+        .insert(pins)
+        .values({
+          mapId: ids.cafe,
+          userId,
+          name,
+          latitude: 35,
+          longitude: 135.7,
+          status,
+          ...stamp
+        })
+        .returning({ id: pins.id })
+        .get();
+    const removedNote = async (pinId: number, userId: number) => {
+      const note = await db()
+        .insert(notes)
+        .values({ pinId, userId, body: 'Removed', ...stamp })
+        .returning({ id: notes.id })
+        .get();
+
+      await db()
+        .insert(moderationDecisions)
+        .values({
+          moderatableType: 'Note',
+          moderatableId: note.id,
+          outcome: 'removed',
+          reason: 'Reviewed',
+          staffMemberId: 1,
+          ...stamp
+        });
+    };
+    const alicePinWithRemovedNote = await pinOnCafe(ids.alice, 'Alice removed');
+    const carolPinWithRemovedNotes = await pinOnCafe(
+      ids.carol,
+      'Carol removed'
+    );
+
+    await removedNote(alicePinWithRemovedNote.id, ids.alice);
+    await removedNote(carolPinWithRemovedNotes.id, ids.alice);
+    await removedNote(carolPinWithRemovedNotes.id, ids.bob);
+    fixture.alicePinWithRemovedNote = alicePinWithRemovedNote.id;
+    fixture.carolPinWithRemovedNotes = carolPinWithRemovedNotes.id;
     const aliceRevisionOfLatte = await db()
       .insert(pinRevisions)
       .values({
@@ -2554,7 +2626,7 @@ describe('DELETE /me/account', () => {
         .select({ userId: pins.userId, status: pins.status })
         .from(pins)
         .where(eq(pins.id, fixture.aliceDeletedPinOnCafe))
-    ).toEqual([{ userId: ids.carol, status: 'deleted' }]);
+    ).toEqual([{ userId: ids.bob, status: 'deleted' }]);
 
     const [pinsOnCafe, notesOnCafe, leftPinRevisions] = await db().batch([
       db()
@@ -2600,13 +2672,60 @@ describe('DELETE /me/account', () => {
           .where(eq(pinRevisions.pinId, fixture.alicePinOnCafe))
       ]);
 
-    expect(handedOver).toEqual({ userId: ids.carol, status: 'published' });
+    expect(handedOver).toEqual({ userId: ids.bob, status: 'published' });
     expect(notesOnHandedOver).toEqual([
       { userId: ids.bob, status: 'deleted' },
       { userId: ids.carol, status: 'published' },
       { userId: ids.bob, status: 'published' }
     ]);
     expect(handedOverRevisions).toEqual([]);
+
+    const [[lonePin], notesOnLonePin] = await db().batch([
+      db()
+        .select({ userId: pins.userId, status: pins.status })
+        .from(pins)
+        .where(eq(pins.id, fixture.aliceLonePinOnCafe)),
+      db()
+        .select({ id: notes.id })
+        .from(notes)
+        .where(eq(notes.pinId, fixture.aliceLonePinOnCafe))
+    ]);
+
+    expect(lonePin).toEqual({ userId: ids.bob, status: 'published' });
+    expect(notesOnLonePin).toEqual([]);
+
+    const removedNotePinIds = [
+      fixture.alicePinWithRemovedNote,
+      fixture.carolPinWithRemovedNotes
+    ];
+    const [pinsWithRemovedNotes, notesOnPinsWithRemovedNotes] =
+      await db().batch([
+        db()
+          .select({ id: pins.id, userId: pins.userId, status: pins.status })
+          .from(pins)
+          .where(inArray(pins.id, removedNotePinIds))
+          .orderBy(pins.id),
+        db()
+          .select({ pinId: notes.pinId, userId: notes.userId })
+          .from(notes)
+          .where(inArray(notes.pinId, removedNotePinIds))
+      ]);
+
+    expect(pinsWithRemovedNotes).toEqual([
+      {
+        id: fixture.alicePinWithRemovedNote,
+        userId: ids.bob,
+        status: 'published'
+      },
+      {
+        id: fixture.carolPinWithRemovedNotes,
+        userId: ids.carol,
+        status: 'published'
+      }
+    ]);
+    expect(notesOnPinsWithRemovedNotes).toEqual([
+      { pinId: fixture.carolPinWithRemovedNotes, userId: ids.bob }
+    ]);
     expect((await send('GET', '/me/profile', 'alice')).status).toBe(401);
   });
 

@@ -1,22 +1,20 @@
 import { env } from 'cloudflare:test';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { currentTimestamp, type Database, database } from './db/client.ts';
 import {
   blocks,
   coauthorships,
-  moderationDecisions,
   notes,
   pinPropertyOptions,
   pins
 } from './db/schema.ts';
-import { createNote } from './notes.ts';
 import {
   createPin,
   discardPin,
   editablePinOf,
-  handOverPinsOf,
   ownNoteOnPin,
+  pinsHandOverToMapOwners,
   restoreNote,
   restorePin,
   reviseNoteOnPin,
@@ -41,75 +39,61 @@ beforeAll(async () => {
   await seedWorld(env.DB);
 });
 
-describe('handOverPinsOf', () => {
-  it('hands a pin over to the earliest other note author, leaving its revisions alone', async () => {
-    const { id: pinId } = await pinOnRamen(ids.carol);
+describe('pinsHandOverToMapOwners', () => {
+  it("hands the user's pins on others' maps to the map owner, notes or not, leaving their revisions alone", async () => {
+    const { id: lonePinId } = await pinOnRamen(ids.carol);
+    const { id: sharedPinId } = await pinOnRamen(ids.carol);
 
-    await createNote(db(), {
-      pinId,
-      authorId: ids.alice,
-      body: 'Heir note',
-      imageIds: [ids.aliceImage]
+    const now = currentTimestamp();
+
+    await db().insert(notes).values({
+      pinId: sharedPinId,
+      userId: ids.bob,
+      body: 'Bob writes too',
+      createdAt: now,
+      updatedAt: now
     });
 
-    const revisionsBefore = await pinRevisionsOf(pinId);
+    await reviseSharedPin(
+      db(),
+      () =>
+        editablePinOf(
+          db(),
+          {
+            id: ids.carol,
+            blocking: new Set(),
+            blockedBy: new Set(),
+            muting: new Set()
+          },
+          sharedPinId
+        ),
+      {
+        editorId: ids.carol,
+        changes: {
+          name: 'Renamed by Carol',
+          imageIds: undefined,
+          propertyOptionIds: undefined
+        }
+      }
+    );
 
-    await handOverPinsOf(db(), ids.carol);
+    const revisionsBefore = await pinRevisionsOf(sharedPinId);
+
+    expect(revisionsBefore).toHaveLength(1);
+
+    await pinsHandOverToMapOwners(db(), ids.carol);
 
     expect(
-      first(await db().select().from(pins).where(eq(pins.id, pinId)))
-    ).toMatchObject({
-      userId: ids.alice,
-      currentRevisionId: null
-    });
-    expect(await pinRevisionsOf(pinId)).toEqual(revisionsBefore);
-  });
-  it('hands a pin over to the author of a removed note', async () => {
-    const now = currentTimestamp();
-    const { id: pinId } = await db()
-      .insert(pins)
-      .values({
-        mapId: ids.ramen,
-        userId: ids.carol,
-        name: 'Carol pin with a removed note',
-        latitude: 35,
-        longitude: 139,
-        createdAt: now,
-        updatedAt: now
-      })
-      .returning({ id: pins.id })
-      .get();
-
-    await createNote(db(), {
-      pinId,
-      authorId: ids.alice,
-      body: 'Removed later',
-      imageIds: []
-    });
-
-    const [decision] = await db()
-      .insert(moderationDecisions)
-      .values({
-        moderatableType: 'Note',
-        moderatableId: (await publishedNoteBy(pinId, ids.alice))?.id ?? 0,
-        outcome: 'removed',
-        reason: 'Reviewed',
-        staffMemberId: 1,
-        createdAt: now
-      })
-      .returning({ id: moderationDecisions.id });
-
-    try {
-      await handOverPinsOf(db(), ids.carol);
-
-      expect(
-        first(await db().select().from(pins).where(eq(pins.id, pinId)))
-      ).toMatchObject({ userId: ids.alice });
-    } finally {
       await db()
-        .delete(moderationDecisions)
-        .where(eq(moderationDecisions.id, decision?.id ?? 0));
-    }
+        .select({ id: pins.id, userId: pins.userId, status: pins.status })
+        .from(pins)
+        .where(inArray(pins.id, [lonePinId, sharedPinId]))
+        .orderBy(asc(pins.id))
+    ).toEqual([
+      { id: lonePinId, userId: ids.alice, status: 'published' },
+      { id: sharedPinId, userId: ids.alice, status: 'published' }
+    ]);
+    expect(await pinRevisionsOf(sharedPinId)).toEqual(revisionsBefore);
   });
 });
 
