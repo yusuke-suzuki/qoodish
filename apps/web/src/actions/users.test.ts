@@ -94,6 +94,7 @@ describe('updatePreferences', () => {
       web_push: {
         liked: true,
         coauthor_invited: false,
+        coauthor_joined: true,
         comment: true,
         published: false
       }
@@ -116,6 +117,7 @@ describe('updatePreferences', () => {
         web_push: {
           liked: false,
           coauthor_invited: false,
+          coauthor_joined: false,
           comment: false,
           published: false
         }

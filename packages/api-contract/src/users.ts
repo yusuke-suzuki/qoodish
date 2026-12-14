@@ -22,6 +22,7 @@ export type ChapterAuthor = GuestChapterAuthor & ViewerRelation;
 
 export type WebPushPreferences = {
   coauthor_invited: boolean;
+  coauthor_joined?: boolean;
   liked: boolean;
   comment: boolean;
   published: boolean;

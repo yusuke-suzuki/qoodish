@@ -213,6 +213,7 @@
   "push disabled": "プッシュ通知が無効化されました",
   "push for liked": "投稿に「いいね！」されたとき",
   "push for invited": "共著者に招かれたとき",
+  "push for joined": "共著者への招待が承諾されたとき",
   "push for comment": "投稿にコメントされたとき",
   "push for published": "地図からチャプターが公開されたとき",
   "push update success": "プッシュ通知設定を更新しました",
