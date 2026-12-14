@@ -136,24 +136,8 @@ export function notedPin(): SQL {
   );
 }
 
-export function pinShownByNotes(): SQL | undefined {
-  return or(
-    notedPin(),
-    notExists(
-      qb
-        .select({ id: notes.id })
-        .from(notes)
-        .where(and(eq(notes.pinId, pins.id), eq(notes.status, 'published')))
-    )
-  );
-}
-
 export function shownPin(): SQL | undefined {
-  return and(
-    eq(pins.status, 'published'),
-    visible(pins.id, 'Pin'),
-    pinShownByNotes()
-  );
+  return and(eq(pins.status, 'published'), visible(pins.id, 'Pin'));
 }
 
 export function publicPin(): SQL | undefined {

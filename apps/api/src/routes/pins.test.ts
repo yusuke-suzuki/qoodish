@@ -1171,7 +1171,7 @@ describe('restoring deleted pins and notes', () => {
     );
   });
 
-  it('answers 404 for a pin whose notes were all removed while it was deleted', async () => {
+  it('restores a pin whose notes were all removed while it was deleted', async () => {
     const { pinId, aliceNote, carolNote } = await sharedPin();
 
     await send('DELETE', `/pins/${pinId}`, 'alice');
@@ -1189,11 +1189,9 @@ describe('restoring deleted pins and notes', () => {
       );
 
     expect((await send('POST', `/pins/${pinId}/restore`, 'alice')).status).toBe(
-      404
+      200
     );
-    expect((await pinRevisionsOf(pinId)).at(-1)).toMatchObject({
-      status: 'deleted'
-    });
+    expect((await get(`/pins/${pinId}`, 'alice')).body.notes).toEqual([]);
   });
 
   it('leaves deleted a note that was deleted before its pin', async () => {
@@ -1325,9 +1323,11 @@ describe('notes removed by moderation', () => {
         .status
     ).toBe(404);
     expect((await notesOf(pinId))[0]?.status).toBe('published');
+    await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'carol');
+    expect((await send('DELETE', `/pins/${pinId}`, 'carol')).status).toBe(204);
   });
 
-  it('hides a pin without a shown note until a later decision keeps one', async () => {
+  it('keeps a pin shown when its only note is removed', async () => {
     const { body } = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
       name: 'Lonely Ramen',
       comment: 'Only Alice',
@@ -1339,16 +1339,10 @@ describe('notes removed by moderation', () => {
 
     await decide(noteId, 'removed');
 
-    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(404);
-    expect((await get(`/guest/pins/${pinId}`)).status).toBe(404);
-    expect(
-      (await send('PATCH', `/pins/${pinId}`, 'carol', { name: 'Renamed' }))
-        .status
-    ).toBe(404);
+    const shown = await get(`/pins/${pinId}`, 'carol');
 
-    await decide(noteId, 'kept');
-
-    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
+    expect(shown.status).toBe(200);
+    expect(shown.body.notes).toEqual([]);
     expect((await get(`/guest/pins/${pinId}`)).status).toBe(200);
   });
 });
