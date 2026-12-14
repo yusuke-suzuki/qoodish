@@ -16,11 +16,9 @@ import {
   eq,
   exists,
   inArray,
-  lt,
   max,
   ne,
   not,
-  notExists,
   notInArray,
   or,
   type SQL,
@@ -28,7 +26,6 @@ import {
   sql
 } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { alias } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import {
   type CommentRow,
@@ -1144,103 +1141,16 @@ export function restoreNote(
   });
 }
 
-function heldPinsCondition(db: Database, userId: number): SQL | undefined {
-  return and(
-    eq(pins.userId, userId),
-    notInArray(
-      pins.mapId,
-      db.select({ id: maps.id }).from(maps).where(eq(maps.userId, userId))
-    )
-  );
-}
-
-export async function handOverPinsOf(
-  db: Database,
-  userId: number
-): Promise<void> {
-  const heldPins = await db
-    .select({ id: pins.id })
-    .from(pins)
-    .where(heldPinsCondition(db, userId));
-
-  const earlier = alias(notes, 'earlier');
-
-  for (const { id: pinId } of heldPins) {
-    await reviseUntilCurrent(
-      [...PIN_REVISION_PARENTS, pins.userId],
-      async () => {
-        const [pin] = await db
-          .select()
-          .from(pins)
-          .where(and(eq(pins.id, pinId), heldPinsCondition(db, userId)));
-        const [heir] = await db
-          .select()
-          .from(notes)
-          .where(
-            and(
-              eq(notes.pinId, pinId),
-              eq(notes.status, 'published'),
-              ne(notes.userId, userId)
-            )
-          )
-          .orderBy(asc(notes.createdAt), asc(notes.id))
-          .limit(1);
-
-        if (!pin || !heir) {
-          return;
-        }
-
-        const heirId = scalar(
-          db
-            .select({ id: notes.userId })
-            .from(notes)
-            .where(
-              and(
-                eq(notes.id, heir.id),
-                eq(notes.status, 'published'),
-                sql`${notes.currentRevisionId} IS ${heir.currentRevisionId}`,
-                notExists(
-                  db
-                    .select({ id: earlier.id })
-                    .from(earlier)
-                    .where(
-                      and(
-                        eq(earlier.pinId, pin.id),
-                        eq(earlier.status, 'published'),
-                        ne(earlier.userId, userId),
-                        or(
-                          lt(earlier.createdAt, heir.createdAt),
-                          and(
-                            eq(earlier.createdAt, heir.createdAt),
-                            lt(earlier.id, heir.id)
-                          )
-                        )
-                      )
-                    )
-                ),
-                exists(
-                  db
-                    .select({ id: pins.id })
-                    .from(pins)
-                    .where(
-                      and(
-                        eq(pins.id, pin.id),
-                        eq(pins.userId, userId),
-                        sql`${pins.currentRevisionId} IS ${pin.currentRevisionId}`
-                      )
-                    )
-                )
-              )
-            )
-        );
-
-        await db
-          .update(pins)
-          .set({ userId: heirId })
-          .where(eq(pins.id, pin.id));
-      }
-    );
-  }
+export function pinsHandOverToMapOwners(db: Database, userId: number) {
+  return db
+    .update(pins)
+    .set({
+      userId: sql`(${db
+        .select({ id: maps.userId })
+        .from(maps)
+        .where(eq(maps.id, pins.mapId))})`
+    })
+    .where(eq(pins.userId, userId));
 }
 
 export async function withdrawNotesOf(
@@ -1254,7 +1164,7 @@ export async function withdrawNotesOf(
     .where(
       and(
         eq(notes.userId, userId),
-        eq(notes.status, 'published'),
+        visibleNote(),
         eq(pins.status, 'published'),
         notInArray(
           pins.mapId,
