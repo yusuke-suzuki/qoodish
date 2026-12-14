@@ -3,6 +3,7 @@ import { asc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chunks, database } from '../../db/client.ts';
 import {
+  chapters,
   comments,
   moderationDecisions,
   notes,
@@ -12,7 +13,14 @@ import {
 import { get, idsOf, send } from '../../test/client.ts';
 import { dave, seedMe } from '../../test/me.ts';
 import { bob, carol, variants } from '../../test/serialized.ts';
-import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
+import {
+  at,
+  CHAPTER_CONTENT,
+  IMAGE_BASE,
+  ids,
+  MAP_FEATURES,
+  seedWorld
+} from '../../test/world.ts';
 
 beforeAll(async () => {
   await seedWorld(env.DB);
@@ -228,6 +236,117 @@ describe('GET /v2/me/notifications', () => {
       ]);
     } finally {
       await db.delete(notifications).where(gt(notifications.id, 100));
+    }
+  });
+
+  it('leaves out notifications on removed content and on content of a gone map', async () => {
+    const db = database(env.DB);
+    const stamp = { createdAt: at(12), updatedAt: at(12) };
+    const [removedPinNote] = await db
+      .insert(notes)
+      .values({
+        pinId: ids.removedPin,
+        userId: ids.alice,
+        body: 'On a removed pin',
+        ...stamp
+      })
+      .returning({ id: notes.id });
+    const created: { pinId: number; noteId: number; chapterId: number }[] = [];
+
+    for (const mapId of [ids.deletedMap, ids.removedMap]) {
+      const [pin] = await db
+        .insert(pins)
+        .values({
+          mapId,
+          userId: ids.alice,
+          name: 'On a gone map',
+          latitude: 35,
+          longitude: 139,
+          ...stamp
+        })
+        .returning({ id: pins.id });
+      const [note] = await db
+        .insert(notes)
+        .values({
+          pinId: pin?.id ?? 0,
+          userId: ids.alice,
+          body: 'On a gone map',
+          ...stamp
+        })
+        .returning({ id: notes.id });
+      const [chapter] = await db
+        .insert(chapters)
+        .values({
+          mapId,
+          userId: ids.alice,
+          title: 'On a gone map',
+          content: JSON.stringify(CHAPTER_CONTENT),
+          mapFeatures: JSON.stringify(MAP_FEATURES),
+          status: 'published',
+          ...stamp
+        })
+        .returning({ id: chapters.id });
+
+      created.push({
+        pinId: pin?.id ?? 0,
+        noteId: note?.id ?? 0,
+        chapterId: chapter?.id ?? 0
+      });
+    }
+
+    const hidden: [string, number][] = [
+      ['Map', ids.removedMap],
+      ['Note', removedPinNote?.id ?? 0],
+      ['Comment', ids.removedPinComment],
+      ['Comment', ids.removedChapterComment],
+      ...created.flatMap(({ noteId, chapterId }): [string, number][] => [
+        ['Note', noteId],
+        ['Chapter', chapterId]
+      ])
+    ];
+
+    await db.insert(notifications).values(
+      hidden.map(([notifiableType, notifiableId], index) => ({
+        id: 201 + index,
+        key: 'comment',
+        notifiableType,
+        notifiableId,
+        notifierType: 'User',
+        notifierId: ids.bob,
+        recipientType: 'User',
+        recipientId: ids.alice,
+        read: false,
+        createdAt: at(12, index),
+        updatedAt: at(12, index)
+      }))
+    );
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([
+        10, 6, 5, 4, 3
+      ]);
+    } finally {
+      await db.delete(notifications).where(gt(notifications.id, 200));
+      await db.delete(chapters).where(
+        inArray(
+          chapters.id,
+          created.map(({ chapterId }) => chapterId)
+        )
+      );
+      await db
+        .delete(notes)
+        .where(
+          inArray(notes.id, [
+            removedPinNote?.id ?? 0,
+            ...created.map(({ noteId }) => noteId)
+          ])
+        );
+      await db.delete(pins).where(
+        inArray(
+          pins.id,
+          created.map(({ pinId }) => pinId)
+        )
+      );
     }
   });
 });
