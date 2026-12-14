@@ -136,19 +136,23 @@ export function notedPin(): SQL {
   );
 }
 
+export function pinShownByNotes(): SQL | undefined {
+  return or(
+    notedPin(),
+    notExists(
+      qb
+        .select({ id: notes.id })
+        .from(notes)
+        .where(and(eq(notes.pinId, pins.id), eq(notes.status, 'published')))
+    )
+  );
+}
+
 export function shownPin(): SQL | undefined {
   return and(
     eq(pins.status, 'published'),
     visible(pins.id, 'Pin'),
-    or(
-      notedPin(),
-      notExists(
-        qb
-          .select({ id: notes.id })
-          .from(notes)
-          .where(and(eq(notes.pinId, pins.id), eq(notes.status, 'published')))
-      )
-    )
+    pinShownByNotes()
   );
 }
 
@@ -254,12 +258,15 @@ export function recommendableMap(viewer: Viewer): SQL | undefined {
   );
 }
 
-export function referenceablePin(viewer: Viewer): SQL | undefined {
+export function reachablePin(viewer: Viewer): SQL | undefined {
   return and(
-    shownPin(),
     onMap(pins.mapId, referenceableMap(viewer)),
     notBlocking(viewer, pins.userId)
   );
+}
+
+export function referenceablePin(viewer: Viewer): SQL | undefined {
+  return and(shownPin(), reachablePin(viewer));
 }
 
 export function feedPin(viewer: Viewer): SQL | undefined {
