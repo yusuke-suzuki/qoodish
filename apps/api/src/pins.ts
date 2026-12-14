@@ -127,25 +127,40 @@ export function editablePin(viewer: Viewer): SQL | undefined {
   return and(referenceablePin(viewer), postablePinBy(viewer.id));
 }
 
+function inMapPermitting(
+  db: Database,
+  viewer: Viewer,
+  permission: MapPermission
+): SQL {
+  return inArray(
+    pins.mapId,
+    db
+      .select({ id: maps.id })
+      .from(maps)
+      .where(mapsPermitting(viewer.id, permission))
+  );
+}
+
 function onMapPermitting(
   db: Database,
   viewer: Viewer,
   permission: MapPermission
 ): SQL | undefined {
-  return and(
-    referenceablePin(viewer),
-    inArray(
-      pins.mapId,
-      db
-        .select({ id: maps.id })
-        .from(maps)
-        .where(mapsPermitting(viewer.id, permission))
-    )
+  return and(referenceablePin(viewer), inMapPermitting(db, viewer, permission));
+}
+
+function clearableOfNotes(db: Database, viewer: Viewer): SQL | undefined {
+  return or(
+    not(notedPin()),
+    inMapPermitting(db, viewer, 'delete_pins_with_notes')
   );
 }
 
 export function deletablePin(db: Database, viewer: Viewer): SQL | undefined {
-  return and(onMapPermitting(db, viewer, 'delete_pin'), not(notedPin()));
+  return and(
+    onMapPermitting(db, viewer, 'delete_pin'),
+    clearableOfNotes(db, viewer)
+  );
 }
 
 function othersNotesDeletable(db: Database, viewer: Viewer): SQL | undefined {
@@ -969,61 +984,40 @@ export function discardPin(
   pinId: number
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
-    const [found, noted, published] = await db.batch([
+    const [found, permitted] = await db.batch([
       db
         .select()
         .from(pins)
-        .where(
-          and(onMapPermitting(db, viewer, 'delete_pin'), eq(pins.id, pinId))
-        ),
+        .where(and(deletablePin(db, viewer), eq(pins.id, pinId))),
       db
         .select({ id: pins.id })
         .from(pins)
-        .where(and(eq(pins.id, pinId), notedPin())),
-      db
-        .select()
-        .from(notes)
-        .where(and(eq(notes.pinId, pinId), eq(notes.status, 'published')))
+        .where(
+          and(onMapPermitting(db, viewer, 'delete_pin'), eq(pins.id, pinId))
+        )
     ]);
-    const pin = first(found);
 
-    if (noted.length > 0) {
+    if (found.length === 0 && permitted.length > 0) {
       throw ApiError.invalid(['pin_has_notes']);
     }
 
-    const others = alias(notes, 'others');
-    const noUnreadNotes = notExists(
-      db
-        .select({ id: others.id })
-        .from(others)
-        .where(
-          and(
-            eq(others.pinId, pin.id),
-            eq(others.status, 'published'),
-            notInArray(others.id, idList(published.map(({ id }) => id)))
-          )
-        )
-    );
+    const pin = first(found);
 
-    await runBatch(db, [
-      ...(await noteDiscardStatements(db, published, {
-        editorId: viewer.id,
-        condition: noUnreadNotes
-      })),
-      ...(await pinRevisionWrites(db, pin, {
+    await runBatch(
+      db,
+      await pinRevisionWrites(db, pin, {
         editorId: viewer.id,
         content: { ...currentPinContent(pin), status: 'deleted' },
         submitted: {},
-        pinCondition: noUnreadNotes
-      }))
-    ]);
+        pinCondition: clearableOfNotes(db, viewer)
+      })
+    );
   });
 }
 
 function heldPinsCondition(db: Database, userId: number): SQL | undefined {
   return and(
     eq(pins.userId, userId),
-    eq(pins.status, 'published'),
     notInArray(
       pins.mapId,
       db.select({ id: maps.id }).from(maps).where(eq(maps.userId, userId))

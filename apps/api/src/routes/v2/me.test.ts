@@ -334,6 +334,43 @@ describe('notifications on a note', () => {
   });
 });
 
+describe('notifications on a note whose pin was deleted', () => {
+  it('leaves them out, as the note is hidden with its pin', async () => {
+    const db = database(env.DB);
+    const [hiddenNote] = await db
+      .insert(notes)
+      .values({
+        pinId: ids.deletedPin,
+        userId: ids.alice,
+        body: 'Hidden with its pin',
+        createdAt: at(13),
+        updatedAt: at(13)
+      })
+      .returning({ id: notes.id });
+
+    await db.insert(notifications).values({
+      id: 301,
+      key: 'liked',
+      notifiableType: 'Note',
+      notifiableId: hiddenNote?.id ?? 0,
+      notifierType: 'User',
+      notifierId: ids.bob,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(13),
+      updatedAt: at(13)
+    });
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).not.toContain(301);
+    } finally {
+      await db.delete(notifications).where(eq(notifications.id, 301));
+      await db.delete(notes).where(eq(notes.id, hiddenNote?.id ?? 0));
+    }
+  });
+});
+
 describe('GET /v2/me/pins', () => {
   it('lists once each pin the viewer wrote notes on and may see, newest note first', async () => {
     const before = await idsOf('/v2/me/pins', 'alice');

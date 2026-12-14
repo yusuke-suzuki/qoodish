@@ -951,7 +951,7 @@ describe('DELETE /pins/:id', () => {
     return pinId;
   }
 
-  it('refuses to delete a pin that still has notes, whoever asks', async () => {
+  it('refuses a coauthor a pin that still has notes', async () => {
     const pinId = await pinBy('carol', true);
 
     expect(
@@ -962,27 +962,47 @@ describe('DELETE /pins/:id', () => {
           )
         )
       ).map(({ body }) => body.deletable)
-    ).toEqual([false, false]);
+    ).toEqual([true, false]);
 
-    for (const user of ['alice', 'carol'] as const) {
-      const refused = await send(
-        'DELETE',
-        `/pins/${pinId}`,
-        user,
-        undefined,
-        'ja'
-      );
+    const refused = await send(
+      'DELETE',
+      `/pins/${pinId}`,
+      'carol',
+      undefined,
+      'ja'
+    );
 
-      expect(refused.status).toBe(422);
-      expect(refused.body.detail).toBe(
-        'ノートが残っているため、このピンは削除できません。'
-      );
-    }
+    expect(refused.status).toBe(422);
+    expect(refused.body.detail).toBe(
+      'ノートが残っているため、このピンは削除できません。'
+    );
+    expect((await get(`/pins/${pinId}`, 'carol')).status).toBe(200);
+  });
 
+  it('lets the author delete a pin with its notes, even those a block hides from them', async () => {
+    const pinId = await pinBy('alice', true);
+
+    await db()
+      .insert(blocks)
+      .values({
+        blockerId: ids.carol,
+        blockedId: ids.alice,
+        createdAt: at(30)
+      });
+
+    const seen = await get(`/pins/${pinId}`, 'alice');
+
+    expect(seen.status).toBe(200);
+    expect(seen.body.notes).toHaveLength(1);
+    expect(seen.body.deletable).toBe(true);
+    expect((await send('DELETE', `/pins/${pinId}`, 'alice')).status).toBe(204);
+    expect((await get(`/pins/${pinId}`, 'alice')).status).toBe(404);
     expect((await notesOn(pinId)).map(({ status }) => status)).toEqual([
       'published',
       'published'
     ]);
+
+    await db().delete(blocks).where(eq(blocks.blockerId, ids.carol));
   });
 
   it('lets the author and the coauthors delete a pin without notes, whoever added it', async () => {
