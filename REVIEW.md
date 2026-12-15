@@ -44,6 +44,7 @@ These apply to `apps/web/src/dictionaries` and `apps/api/src/i18n`.
 
 - Privacy and permissions: every path that shows, publishes, restores or notifies about content checks visibility, blocks and membership again at that moment, not only when the content was first created.
 - A change spanning several rows is one `db.batch`; a call to another service follows the Workflow and Queue rules in `apps/api/CLAUDE.md`.
+- A refusal answers 409 when the request conflicts with the current state of what it acts on, and 422 when its content cannot be processed, as MDN defines them and `apps/api/CLAUDE.md` describes.
 - An integrity rule is backed by a constraint in `src/db/schema.ts`.
 - A list does not query per record, and no statement binds more than 100 parameters.
 - The HTTP contract stays compatible with the deployed `apps/web` and `apps/admin`; a breaking change goes under `/v2`.
