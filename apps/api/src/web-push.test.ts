@@ -24,7 +24,7 @@ import {
 } from './db/schema.ts';
 import worker from './index.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from './test/world.ts';
-import type { WebPushMessage } from './web-push.ts';
+import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
 const FCM_URL = `https://fcm.googleapis.com/v1/projects/${env.GOOGLE_PROJECT_ID}/messages:send`;
 const ACCESS_TOKEN = 'fcm-access-token';
@@ -363,6 +363,30 @@ async function registrationIdsOf(userId: number, names: string[]) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('enqueueWebPush', () => {
+  it('sends at most 100 messages a batch and keeps on when one fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sendBatch = vi
+      .spyOn(env.WEB_PUSH_QUEUE, 'sendBatch')
+      .mockRejectedValueOnce(new Error('Queue unavailable'));
+    const recorded = Array.from({ length: 201 }, (_, index) => ({
+      id: index + 1
+    }));
+
+    await enqueueWebPush(env.WEB_PUSH_QUEUE, recorded);
+
+    expect(
+      sendBatch.mock.calls.map(([messages]) =>
+        [...messages].map(({ body }) => body.notificationId)
+      )
+    ).toEqual([
+      recorded.slice(0, 100).map(({ id }) => id),
+      recorded.slice(100, 200).map(({ id }) => id),
+      [201]
+    ]);
+  });
 });
 
 describe('deliverWebPush', () => {
