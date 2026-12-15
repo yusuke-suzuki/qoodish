@@ -1698,6 +1698,82 @@ describe('journey writes', () => {
     });
   });
 
+  it('records an automatic checkin at its arrival, within the journey period', async () => {
+    const pin = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Shio Ramen',
+      comment: 'Light',
+      latitude: 35.2,
+      longitude: 139.2
+    });
+    const arrive = (journeyId: number, body: Record<string, unknown>) =>
+      send('POST', `/me/journeys/${journeyId}/checkins`, 'alice', {
+        pin_id: journeyId === 1 ? pin.body.id : feedPin(0),
+        ...body
+      });
+    const shifted = (time: string, minutes: number) =>
+      new Date(Date.parse(time) + minutes * 60 * 1000).toISOString();
+    const recorded = async (
+      journeyId: number,
+      body: Record<string, unknown>
+    ) => {
+      const response = await arrive(journeyId, body);
+
+      expect(response.status).toBe(200);
+      expect(response.body.origin).toBe('tracked');
+      await db()
+        .delete(journeyCheckins)
+        .where(eq(journeyCheckins.id, response.body.id));
+
+      return Date.parse(response.body.checked_in_at);
+    };
+    const journey = await journeyRow(1);
+    const startedAt = journey?.startedAt ?? '';
+    const finishedAt = journey?.finishedAt ?? '';
+    const during = new Date(
+      (Date.parse(startedAt) + Date.parse(finishedAt)) / 2
+    ).toISOString();
+
+    expect(
+      await arrive(1, { arrived_at: during, checked_in_at: during })
+    ).toEqual(
+      invalid(
+        'An automatic checkin takes its arrival time, not a checkin time.'
+      )
+    );
+    expect(await arrive(1, { arrived_at: 'yesterday' })).toEqual(
+      invalid('The arrival time is not a valid time.')
+    );
+
+    expect(await recorded(1, { arrived_at: during })).toBe(Date.parse(during));
+    expect(await recorded(1, { arrived_at: shifted(startedAt, -1) })).toBe(
+      Date.parse(startedAt)
+    );
+    expect(await recorded(1, { arrived_at: shifted(finishedAt, 1) })).toBe(
+      Date.parse(finishedAt)
+    );
+
+    for (const arrivedAt of [shifted(startedAt, -6), shifted(finishedAt, 6)]) {
+      expect(await arrive(1, { arrived_at: arrivedAt })).toEqual(
+        invalid('The checkin time is outside the journey period.')
+      );
+    }
+
+    const sent = Date.now();
+
+    expect(
+      await recorded(cafeJourney, {
+        arrived_at: new Date(sent + 60 * 1000).toISOString()
+      })
+    ).toBeLessThanOrEqual(Date.now());
+    expect(
+      await recorded(cafeJourney, { arrived_at: null })
+    ).toBeGreaterThanOrEqual(sent - 1000);
+
+    expect((await send('DELETE', `/pins/${pin.body.id}`, 'alice')).status).toBe(
+      204
+    );
+  });
+
   it('updates a checkin in place, only when it changes', async () => {
     const path = `/me/journeys/1/checkins/${retroactiveCheckin}`;
     const revised = await send('PUT', path, 'alice', {

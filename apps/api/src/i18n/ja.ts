@@ -77,6 +77,9 @@ export const ja: Messages = {
   checkin_request_key_reused:
     'このチェックインのリクエストキーは、別の場所のチェックインに使われています。',
   checkin_time_invalid: 'チェックイン時刻が正しくありません。',
+  checkin_arrival_invalid: '到着時刻が正しくありません。',
+  checkin_arrival_with_time:
+    '自動チェックインには、チェックイン時刻ではなく到着時刻を指定してください。',
   checkin_time_outside_journey_period: 'チェックイン時刻が旅の期間外です。',
 
   chapter_title_required: 'チャプターのタイトルを入力してください。',
