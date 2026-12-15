@@ -15,6 +15,7 @@ import {
   pinPropertyOptions,
   pins
 } from './db/schema.ts';
+import { createNote } from './notes.ts';
 import {
   createPin,
   discardPin,
