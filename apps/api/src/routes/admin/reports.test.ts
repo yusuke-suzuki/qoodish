@@ -789,21 +789,36 @@ describe('POST /admin/reports/:report_id/decision', () => {
     });
   });
 
-  it('answers 422 with every reason a decision is refused', async () => {
+  it('answers every reason a decision is refused, with 409 for the state of its target', async () => {
     await file([report(108, 'Pin', 998, ids.bob, at(21))]);
 
     const before = await decisionCount();
     const sendBatch = vi.spyOn(env.MAIL_QUEUE, 'sendBatch');
-    const detailOf = async (
+    const refusalOf = async (
       reportId: number,
       body: unknown,
       language?: string
     ) => {
       const res = await decide(reportId, body, language);
 
-      expect(res.status).toBe(422);
-      expect(res.body.title).toBe('UnprocessableContent');
-      return res.body.detail;
+      return {
+        status: res.status,
+        title: res.body.title,
+        detail: res.body.detail
+      };
+    };
+    const detailOf = async (
+      reportId: number,
+      body: unknown,
+      language?: string
+    ) => {
+      const refusal = await refusalOf(reportId, body, language);
+
+      expect(refusal).toMatchObject({
+        status: 422,
+        title: 'UnprocessableContent'
+      });
+      return refusal.detail;
     };
 
     expect(
@@ -820,17 +835,23 @@ describe('POST /admin/reports/:report_id/decision', () => {
     ).toBe(
       '対象の種類がアカウントか手帳の場合は、非表示にできません。「対象を維持する」を選んでください。'
     );
-    expect(await detailOf(108, { outcome: 'kept', reason: 'x' })).toBe(
-      'Target is gone. Choose "Close because the content is gone" instead.'
-    );
+    expect(await refusalOf(108, { outcome: 'kept', reason: 'x' })).toEqual({
+      status: 409,
+      title: 'Conflict',
+      detail:
+        'Target is gone. Choose "Close because the content is gone" instead.'
+    });
     expect(
-      await detailOf(REPORTS.shoyuByBob, {
+      await refusalOf(REPORTS.shoyuByBob, {
         outcome: 'unavailable',
         reason: 'x'
       })
-    ).toBe(
-      'Target is still there. Choose "Keep the content" or "Remove the content" instead.'
-    );
+    ).toEqual({
+      status: 409,
+      title: 'Conflict',
+      detail:
+        'Target is still there. Choose "Keep the content" or "Remove the content" instead.'
+    });
     expect(
       await detailOf(REPORTS.shoyuByBob, { outcome: 'deleted' }, 'ja')
     ).toBe('対応結果を選択してください。理由を入力してください。');

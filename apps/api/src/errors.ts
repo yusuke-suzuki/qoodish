@@ -23,6 +23,25 @@ const DEFAULT_MESSAGE_KEYS: Record<ErrorTitle, MessageKey> = {
   InternalServerError: 'error_500'
 };
 
+const STATE_CONFLICTS: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  'decision_target_gone',
+  'decision_target_present',
+  'duplicate_bookmark',
+  'duplicate_chapter_for_journey',
+  'duplicate_coauthor',
+  'duplicate_journal_bookmark',
+  'duplicate_map_name',
+  'duplicate_milestone',
+  'duplicate_pending_invitation',
+  'duplicate_pending_report',
+  'duplicate_unfinished_journey',
+  'invitation_invitee_already_author',
+  'journey_already_finished',
+  'journey_not_started',
+  'pin_has_notes',
+  'tracked_checkin_pin_fixed'
+]);
+
 const STATUSES: Record<ErrorTitle, ContentfulStatusCode> = {
   BadRequest: 400,
   Unauthorized: 401,
@@ -62,7 +81,13 @@ export class ApiError extends HTTPException {
   }
 
   static refused(messageKeys: readonly MessageKey[]): ApiError {
-    return new ApiError('UnprocessableContent', undefined, messageKeys);
+    const title =
+      messageKeys.length > 0 &&
+      messageKeys.every((key) => STATE_CONFLICTS.has(key))
+        ? 'Conflict'
+        : 'UnprocessableContent';
+
+    return new ApiError(title, undefined, messageKeys);
   }
 
   body(locale: Locale): { title: ErrorTitle; detail: string } {

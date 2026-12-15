@@ -11,6 +11,10 @@ const invalid = (detail: string) => ({
   status: 422,
   body: { title: 'UnprocessableContent', detail }
 });
+const conflict = (detail: string) => ({
+  status: 409,
+  body: { title: 'Conflict', detail }
+});
 
 describe('GET /v2/maps', () => {
   it('counts the pins the viewer can see on each map listed by v1', async () => {
@@ -63,7 +67,7 @@ describe('POST /v2/maps/:mapId/journeys', () => {
       body: { map_id: ids.ramen, started_at: null, finished_at: null }
     });
     expect(await create({})).toEqual(
-      invalid('An unfinished journey already exists on this map.')
+      conflict('An unfinished journey already exists on this map.')
     );
 
     const past = await create({

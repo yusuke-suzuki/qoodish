@@ -1208,7 +1208,7 @@ describe('DELETE /me/chapters/:id', () => {
     expect(again).toMatchObject({ status: 200, body: { journey_id: 1 } });
     expect(
       await send('POST', `${path}/restore`, 'alice', undefined, 'ja')
-    ).toMatchObject({ status: 422 });
+    ).toMatchObject({ status: 409 });
     expect(
       (await send('DELETE', `/me/chapters/${again.body.id}`, 'alice')).status
     ).toBe(204);
@@ -1257,6 +1257,10 @@ describe('journey writes', () => {
   const invalid = (detail: string) => ({
     status: 422,
     body: { title: 'UnprocessableContent', detail }
+  });
+  const conflict = (detail: string) => ({
+    status: 409,
+    body: { title: 'Conflict', detail }
   });
 
   async function newJourney(uid: string, mapId: number): Promise<number> {
@@ -1448,7 +1452,7 @@ describe('journey writes', () => {
       send('POST', `/me/journeys/${journeyId}/milestones`, uid, body);
 
     expect(await add({ pin_id: feedPin(1) })).toEqual(
-      invalid('The pin is already added as a milestone.')
+      conflict('The pin is already added as a milestone.')
     );
     expect(await add({ pin_id: ids.secretPin })).toEqual(
       invalid('The pin does not belong to the map of the journey.')
@@ -1463,7 +1467,7 @@ describe('journey writes', () => {
     expect(await milestonesOf(cafeJourney)).toHaveLength(2);
   });
 
-  it('answers 422 to the loser of two concurrent milestones at one pin', async () => {
+  it('answers 409 to the loser of two concurrent milestones at one pin', async () => {
     const responses = await Promise.all(
       [0, 1].map(() =>
         send('POST', `/me/journeys/${cafeJourney}/milestones`, 'alice', {
@@ -1474,10 +1478,10 @@ describe('journey writes', () => {
     const added = responses.find((response) => response.status === 200);
 
     expect(responses.map((response) => response.status).sort()).toEqual([
-      200, 422
+      200, 409
     ]);
-    expect(responses.find((response) => response.status === 422)).toEqual(
-      invalid('The pin is already added as a milestone.')
+    expect(responses.find((response) => response.status === 409)).toEqual(
+      conflict('The pin is already added as a milestone.')
     );
     expect(
       (
@@ -1495,7 +1499,7 @@ describe('journey writes', () => {
       send('POST', `/me/journeys/${cafeJourney}/checkins`, uid, body);
 
     expect(await checkIn({ pin_id: feedPin(0) })).toEqual(
-      invalid('The journey has not started yet.')
+      conflict('The journey has not started yet.')
     );
     await send('POST', `/me/journeys/${cafeJourney}/start`, 'alice');
 
@@ -1892,7 +1896,7 @@ describe('journey writes', () => {
     const before = await checkinRow(feedCheckin);
 
     expect(await send('PUT', path, 'alice', { pin_id: feedPin(1) })).toEqual(
-      invalid('The pin of an automatic checkin cannot be changed.')
+      conflict('The pin of an automatic checkin cannot be changed.')
     );
     expect(
       await send('PATCH', path, 'alice', { pin_id: feedPin(0) })
@@ -2005,7 +2009,7 @@ describe('journey writes', () => {
 
   it('rejects a second unfinished journey on a map', async () => {
     expect(await send('POST', `/maps/${ids.cafe}/journeys`, 'alice')).toEqual(
-      invalid('An unfinished journey already exists on this map.')
+      conflict('An unfinished journey already exists on this map.')
     );
   });
 

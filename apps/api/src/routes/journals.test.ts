@@ -22,7 +22,7 @@ describe('POST/DELETE /journals/:journalId/bookmark', () => {
       body: { id: ALICE_JOURNAL, bookmarking: true }
     });
     expect(duplicate).toMatchObject({
-      status: 422,
+      status: 409,
       body: { detail: 'The journal is already bookmarked.' }
     });
     expect(removed.body).toMatchObject({ bookmarking: false });

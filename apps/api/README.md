@@ -59,7 +59,7 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 | Like and comment on its notes and chapters              |                          |   ✓    |    ✓     |   ✓    |       |
 
 - A map action outside the viewer's role answers 404, except a change of visibility in a coauthor's update, which answers 403 and writes nothing.
-- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 422. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block or a mute hides from them. A pin's `has_notes` says whether any note is left on it, counting the hidden ones, so that a client can ask before deleting them. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
+- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 409. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block or a mute hides from them. A pin's `has_notes` says whether any note is left on it, counting the hidden ones, so that a client can ask before deleting them. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
 - Deleting a pin leaves its notes as they are: they are hidden along with the pin, and come back with it when it is restored.
 - The author is the only role that removes what others wrote on the map: one note at a time, or every note on a pin along with it.
 - Accepting an invitation to a map that was deleted or removed by moderation answers 404; declining it still works.
@@ -91,7 +91,7 @@ Deleting content keeps it, so that the deletion can be undone. `POST …/restore
 | Tag group or tag | Anyone who may edit the map                                             |
 
 - Restoring something that is not deleted, that the viewer did not delete, or that they could no longer delete answers 404.
-- A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 422. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
+- A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 409. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
 - Restoring a map brings back its pins, and restoring a pin the notes it hid; a pin or a note deleted on its own before stays deleted.
 
 ### Staff
