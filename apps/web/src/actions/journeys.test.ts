@@ -163,6 +163,31 @@ describe('deleteJourney', () => {
   });
 });
 
+describe('restoreJourney', () => {
+  it('brings the journey back and returns it', async () => {
+    const { restoreJourney } = await actions();
+    respondWith(journey);
+
+    assert.deepEqual(await restoreJourney(11), {
+      success: true,
+      data: journey
+    });
+    assert.deepEqual(apiRequests(), [
+      { path: '/me/journeys/11/restore', method: 'POST', body: undefined }
+    ]);
+  });
+
+  it('reports the API error', async () => {
+    const { restoreJourney } = await actions();
+    failWith('Conflict', 409);
+
+    assert.deepEqual(await restoreJourney(11), {
+      success: false,
+      error: 'Conflict'
+    });
+  });
+});
+
 describe('addMilestone', () => {
   it('adds the pin as a milestone and returns it', async () => {
     const { addMilestone } = await actions();

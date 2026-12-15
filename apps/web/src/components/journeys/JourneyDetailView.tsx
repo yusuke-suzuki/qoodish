@@ -60,6 +60,7 @@ import {
   finishJourney,
   removeCheckin,
   restoreCheckin,
+  restoreJourney,
   updateCheckin
 } from '../../actions/journeys.ts';
 import AuthContext from '../../context/AuthContext.ts';
@@ -408,9 +409,9 @@ export default function JourneyDetailView({
       return;
     }
 
-    enqueueSnackbar(dictionary['delete journey success'], {
-      variant: 'success'
-    });
+    showUndo(dictionary['delete journey success'], () =>
+      restoreJourney(journey.id)
+    );
     setDeleteOpen(false);
     router.replace(`/${lang}/journeys`);
   };
