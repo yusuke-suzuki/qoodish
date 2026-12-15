@@ -86,7 +86,7 @@ async function assertMapBookmarkable(
   ];
 
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.refused(errors);
   }
 
   return map;
@@ -196,7 +196,7 @@ async function assertJournalBookmarkable(
   ];
 
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.refused(errors);
   }
 }
 

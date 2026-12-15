@@ -223,7 +223,7 @@ export async function recordComment(
   await enqueueWebPush(webPush, notified);
 
   if (!comment) {
-    throw ApiError.invalid(['comment_blocked_interaction']);
+    throw ApiError.refused(['comment_blocked_interaction']);
   }
 
   return comment.id;

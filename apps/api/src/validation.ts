@@ -17,7 +17,7 @@ function rejection(issues: readonly z.core.$ZodIssue[]): ApiError {
   const keys = issues.map((issue) => issue.message);
 
   if (keys.length > 0 && keys.every(isMessageKey)) {
-    return ApiError.invalid([...new Set(keys)]);
+    return ApiError.refused([...new Set(keys)]);
   }
 
   return new ApiError('BadRequest');

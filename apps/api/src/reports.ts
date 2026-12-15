@@ -392,7 +392,7 @@ export async function fileReport(
   }
 
   if (content.authorId === viewer.id) {
-    throw ApiError.invalid(['report_own_content']);
+    throw ApiError.refused(['report_own_content']);
   }
 
   const now = currentTimestamp();
@@ -431,7 +431,7 @@ export async function fileReport(
     .returning({ id: reports.id, createdAt: reports.createdAt });
 
   if (report === undefined) {
-    throw ApiError.invalid(['duplicate_pending_report']);
+    throw ApiError.refused(['duplicate_pending_report']);
   }
 
   await enqueueMails(queue, [

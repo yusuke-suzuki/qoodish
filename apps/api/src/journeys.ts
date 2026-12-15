@@ -505,7 +505,7 @@ export async function createJourney(
     .returning({ id: journeys.id });
 
   if (!created) {
-    throw ApiError.invalid(['duplicate_unfinished_journey']);
+    throw ApiError.refused(['duplicate_unfinished_journey']);
   }
 
   return created.id;
@@ -684,7 +684,7 @@ function spotOf(pin: PinRow): CheckinSpot {
 
 function assertValid(errors: readonly MessageKey[]): void {
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.refused(errors);
   }
 }
 
@@ -749,7 +749,7 @@ export async function addMilestone(
       )
       .limit(1);
 
-    throw ApiError.invalid([
+    throw ApiError.refused([
       duplicate ? 'duplicate_milestone' : 'journey_already_finished'
     ]);
   }
@@ -968,7 +968,7 @@ function resentCheckinId(
   pinId: number
 ): number {
   if (recorded.pinId !== null && recorded.pinId !== pinId) {
-    throw ApiError.invalid(['checkin_request_key_reused']);
+    throw ApiError.refused(['checkin_request_key_reused']);
   }
 
   return recorded.id;
@@ -1135,7 +1135,7 @@ async function revisedSpot(
   }
 
   if (checkin.origin === 'tracked') {
-    throw ApiError.invalid(['tracked_checkin_pin_fixed']);
+    throw ApiError.refused(['tracked_checkin_pin_fixed']);
   }
 
   const [pin] = await referenceablePinQuery(db, viewer, pinId);

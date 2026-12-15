@@ -113,7 +113,7 @@ export async function findStaffMember(
 
 function refuseSelfChange(actor: ActingStaffMember, memberId: number): void {
   if (actor.id === memberId) {
-    throw ApiError.invalid(['staff_self_change']);
+    throw ApiError.refused(['staff_self_change']);
   }
 }
 

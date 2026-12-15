@@ -237,7 +237,7 @@ export async function inviteCoauthor(
   const errors = await invitationErrors();
 
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.refused(errors);
   }
 
   const now = currentTimestamp();
@@ -305,7 +305,7 @@ export async function inviteCoauthor(
   const refused = await invitationErrors();
 
   if (refused.length > 0) {
-    throw ApiError.invalid(refused);
+    throw ApiError.refused(refused);
   }
 
   throw new ApiError('NotFound');

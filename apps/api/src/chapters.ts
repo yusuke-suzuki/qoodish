@@ -549,7 +549,7 @@ export async function createChapter(
   }
 ): Promise<number> {
   if (journey && journey.mapId !== mapId) {
-    throw ApiError.invalid(['chapter_journey_mismatch']);
+    throw ApiError.refused(['chapter_journey_mismatch']);
   }
 
   const now = currentTimestamp();
@@ -594,7 +594,7 @@ export async function createChapter(
     return first(created).id;
   } catch (error) {
     if (constraintViolated(error, 'UNIQUE', chapters.journeyId)) {
-      throw ApiError.invalid(['duplicate_chapter_for_journey']);
+      throw ApiError.refused(['duplicate_chapter_for_journey']);
     }
 
     throw error;
@@ -680,7 +680,7 @@ async function writeChapterRevision(
     );
 
     if (imageErrors.length > 0) {
-      throw ApiError.invalid(imageErrors);
+      throw ApiError.refused(imageErrors);
     }
   }
 
@@ -784,7 +784,7 @@ export async function reviseChapter(
         status === 'published' && current.status !== 'published';
 
       if (publishing && !(await mapReadableBy(db, editor, chapter.mapId))) {
-        throw ApiError.invalid(['chapter_map_not_specified']);
+        throw ApiError.refused(['chapter_map_not_specified']);
       }
 
       return writeChapterRevision(db, chapter, {
@@ -856,7 +856,7 @@ export async function restoreChapter(
       });
     } catch (error) {
       if (constraintViolated(error, 'UNIQUE', chapters.journeyId)) {
-        throw ApiError.invalid(['duplicate_chapter_for_journey']);
+        throw ApiError.refused(['duplicate_chapter_for_journey']);
       }
 
       throw error;

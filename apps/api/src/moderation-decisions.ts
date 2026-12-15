@@ -136,7 +136,7 @@ export async function decideReport(
   const refused = refusals(type, target, outcome, reason);
 
   if (refused.length > 0 || outcome === undefined || reason === undefined) {
-    throw ApiError.invalid(refused);
+    throw ApiError.refused(refused);
   }
 
   const reviewed =

@@ -682,7 +682,7 @@ async function propertyOptionErrors(
 
 function assertErrorless(errors: readonly MessageKey[]): void {
   if (errors.length > 0) {
-    throw ApiError.invalid([...errors]);
+    throw ApiError.refused([...errors]);
   }
 }
 
@@ -1038,7 +1038,7 @@ export async function discardPin(
     ]);
 
     if (found.length === 0 && permitted.length > 0) {
-      throw ApiError.invalid(['pin_has_notes']);
+      throw ApiError.refused(['pin_has_notes']);
     }
 
     const pin = first(found);
