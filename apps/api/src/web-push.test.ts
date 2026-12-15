@@ -193,6 +193,17 @@ beforeAll(async () => {
       ...stamp
     })
     .returning({ id: comments.id });
+  await db()
+    .insert(comments)
+    .values(
+      [ids.alice, ids.carol].map((userId) => ({
+        commentableType: 'Note',
+        commentableId: ids.shoyuNote,
+        userId,
+        body: 'Also on the note',
+        ...stamp
+      }))
+    );
 
   await db()
     .insert(votes)
