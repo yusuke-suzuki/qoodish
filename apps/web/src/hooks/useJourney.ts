@@ -347,17 +347,26 @@ export default function useJourney({
     return mutateCheckin(checkin, { note });
   };
 
-  const performCheckin = async (pin: Pin, reachedAt: number) => {
+  const performCheckin = async (
+    pin: Pin,
+    reachedAt: number,
+    { resend = false }: { resend?: boolean } = {}
+  ) => {
     const current = journeyRef.current;
 
     if (!current) {
       return;
     }
 
-    const arrival = beginCheckin(checkinsRef.current, pin.id, () => ({
-      requestKey: crypto.randomUUID(),
-      arrivedAt: new Date(reachedAt).toISOString()
-    }));
+    const arrival = beginCheckin(
+      checkinsRef.current,
+      pin.id,
+      () => ({
+        requestKey: crypto.randomUUID(),
+        arrivedAt: new Date(reachedAt).toISOString()
+      }),
+      { now: Date.now(), resend }
+    );
 
     if (!arrival) {
       return;
@@ -395,7 +404,8 @@ export default function useJourney({
     const { reportFailure } = settleCheckin(
       checkinsRef.current,
       pin.id,
-      outcome
+      outcome,
+      Date.now()
     );
 
     if (!data) {
@@ -428,7 +438,7 @@ export default function useJourney({
       const pin = pinsRef.current.find((candidate) => candidate.id === pinId);
 
       if (pin) {
-        performCheckin(pin, Date.now());
+        performCheckin(pin, Date.now(), { resend: true });
       }
     }
   });
