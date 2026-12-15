@@ -371,7 +371,7 @@ export async function createNote(
   const imageErrors = await unownedImageErrors(db, imageIds, authorId);
 
   if (imageErrors.length > 0) {
-    throw ApiError.invalid(imageErrors);
+    throw ApiError.refused(imageErrors);
   }
 
   await db.batch(
@@ -423,7 +423,7 @@ export async function noteRevisionWrites(
   );
 
   if (imageErrors.length > 0) {
-    throw ApiError.invalid(imageErrors);
+    throw ApiError.refused(imageErrors);
   }
 
   return noteRevisionStatements(db, {

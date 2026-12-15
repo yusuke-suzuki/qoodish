@@ -102,7 +102,7 @@ async function createAccount(
   { uid, name: claimedName, email, locale }: SignInClaims
 ): Promise<number> {
   if (claimedName === undefined || blank(claimedName)) {
-    throw ApiError.invalid(['user_name_required']);
+    throw ApiError.refused(['user_name_required']);
   }
 
   const name = [...claimedName.trim()]
@@ -224,7 +224,7 @@ async function writeProfile(
       .where(eq(images.id, imageId));
 
     if (image?.userId !== userId) {
-      throw ApiError.invalid(['image_not_owned']);
+      throw ApiError.refused(['image_not_owned']);
     }
   }
 

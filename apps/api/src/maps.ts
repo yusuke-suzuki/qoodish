@@ -242,7 +242,7 @@ export async function createMap(
   ];
 
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.refused(errors);
   }
 
   const now = currentTimestamp();
@@ -315,7 +315,7 @@ async function writeMapRevision(
   const errors = await unownedImageErrors(db, imageIds ?? [], editorId);
 
   if (errors.length > 0) {
-    throw ApiError.invalid(errors);
+    throw ApiError.refused(errors);
   }
 
   const now = currentTimestamp();

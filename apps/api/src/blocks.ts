@@ -16,7 +16,7 @@ export async function blockUser(
   { blockerId, blockedId }: { blockerId: number; blockedId: number }
 ): Promise<void> {
   if (blockerId === blockedId) {
-    throw ApiError.invalid(['block_self']);
+    throw ApiError.refused(['block_self']);
   }
 
   const now = currentTimestamp();

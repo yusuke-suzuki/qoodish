@@ -61,7 +61,7 @@ export class ApiError extends HTTPException {
     return title ? new ApiError(title) : undefined;
   }
 
-  static invalid(messageKeys: readonly MessageKey[]): ApiError {
+  static refused(messageKeys: readonly MessageKey[]): ApiError {
     return new ApiError('UnprocessableContent', undefined, messageKeys);
   }
 

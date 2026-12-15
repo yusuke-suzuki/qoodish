@@ -127,7 +127,7 @@ export async function like(
   await enqueueWebPush(webPush, notified);
 
   if (unblocked.length === 0) {
-    throw ApiError.invalid(['like_blocked_interaction']);
+    throw ApiError.refused(['like_blocked_interaction']);
   }
 }
 

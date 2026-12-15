@@ -13,7 +13,7 @@ export async function muteUser(
   { muterId, mutedId }: { muterId: number; mutedId: number }
 ): Promise<void> {
   if (muterId === mutedId) {
-    throw ApiError.invalid(['mute_self']);
+    throw ApiError.refused(['mute_self']);
   }
 
   await db
