@@ -50,6 +50,12 @@ const DeleteMapDialog = ({ map, open, onClose, onDeleted }: Props) => {
       open={open}
       title={dictionary['sure to delete map']}
       description={dictionary['delete map detail']}
+      items={[
+        dictionary.pins,
+        dictionary.notes,
+        dictionary.comments,
+        dictionary.tags
+      ]}
       confirmLabel={dictionary.delete}
       confirmColor="error"
       onClose={onClose}

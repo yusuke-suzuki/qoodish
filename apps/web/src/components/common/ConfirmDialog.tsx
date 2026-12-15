@@ -8,6 +8,7 @@ type Props = {
   open: boolean;
   title: string;
   description: string;
+  items?: string[];
   confirmLabel: string;
   confirmColor?: ButtonProps['color'];
   onClose: () => void;
@@ -18,6 +19,7 @@ function ConfirmDialog({
   open,
   title,
   description,
+  items,
   confirmLabel,
   confirmColor = 'secondary',
   onClose,
@@ -50,6 +52,13 @@ function ConfirmDialog({
       }}
     >
       <DialogContentText>{description}</DialogContentText>
+      {items && (
+        <DialogContentText component="ul">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </DialogContentText>
+      )}
     </AppDialog>
   );
 }
