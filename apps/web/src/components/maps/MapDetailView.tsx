@@ -385,12 +385,27 @@ export default function MapDetailView({
     router.refresh();
   };
 
+  // router.refresh() does nothing while a navigation is pending, so the markers
+  // are refreshed once the route has moved on, wherever the user went meanwhile.
+  const refreshAfterRouteFrom = useRef<{ pinId: string | null } | null>(null);
+
+  useEffect(() => {
+    const pending = refreshAfterRouteFrom.current;
+
+    if (pending && routedPinId !== pending.pinId) {
+      refreshAfterRouteFrom.current = null;
+      router.refresh();
+    }
+  }, [routedPinId, router]);
+
   const handlePinCreated = (pin: Pin | null) => {
-    if (pin) {
-      handleMarkerClick(pin);
+    if (!pin) {
+      router.refresh();
+      return;
     }
 
-    router.refresh();
+    refreshAfterRouteFrom.current = { pinId: routedPinId };
+    handleMarkerClick(pin);
   };
 
   const [pinDetailsAlign, setPinDetailsAlign] = useState<PopupAlign>('fit');
