@@ -1,5 +1,5 @@
 import { env, introspectWorkflow } from 'cloudflare:test';
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, notExists, or } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DELETE_ACCOUNT_URL } from '../auth/identity-platform.ts';
 import { GOOGLE_TOKEN_URL } from '../auth/service-account.ts';
@@ -14,11 +14,14 @@ import {
   journalBookmarks,
   journalRevisions,
   journals,
-  journeyCheckinImages,
   journeyCheckins,
+  journeyDeletions,
+  journeyRestorations,
   journeys,
   mapRevisions,
   maps,
+  milestoneDeletions,
+  milestoneRestorations,
   milestones,
   moderationDecisions,
   notes,
@@ -1292,7 +1295,32 @@ describe('journey writes', () => {
     return db()
       .select({ pinId: milestones.pinId, position: milestones.position })
       .from(milestones)
-      .where(eq(milestones.journeyId, journeyId))
+      .where(
+        and(
+          eq(milestones.journeyId, journeyId),
+          notExists(
+            db()
+              .select({ id: milestoneDeletions.id })
+              .from(milestoneDeletions)
+              .where(
+                and(
+                  eq(milestoneDeletions.milestoneId, milestones.id),
+                  notExists(
+                    db()
+                      .select({ id: milestoneRestorations.id })
+                      .from(milestoneRestorations)
+                      .where(
+                        eq(
+                          milestoneRestorations.milestoneDeletionId,
+                          milestoneDeletions.id
+                        )
+                      )
+                  )
+                )
+              )
+          )
+        )
+      )
       .orderBy(asc(milestones.position));
   }
 
@@ -1417,25 +1445,27 @@ describe('journey writes', () => {
       }
     });
     expect((await add(String(feedPin(1)))).status).toBe(200);
-    expect(
-      (
-        await send(
-          'DELETE',
-          `/me/journeys/${cafeJourney}/milestones/${first.body.id}`,
-          'alice'
-        )
-      ).status
-    ).toBe(204);
-    expect(
-      (
-        await send(
-          'DELETE',
-          `/me/journeys/${cafeJourney}/milestones/${first.body.id}`,
-          'alice'
-        )
-      ).status
-    ).toBe(404);
-    expect((await add(feedPin(2))).status).toBe(200);
+    const milestonePath = (id: number) =>
+      `/me/journeys/${cafeJourney}/milestones/${id}`;
+    const remove = async (id: number, uid = 'alice') =>
+      (await send('DELETE', milestonePath(id), uid)).status;
+    const restore = (id: number, uid = 'alice') =>
+      send('POST', `${milestonePath(id)}/restore`, uid);
+
+    expect(await remove(first.body.id)).toBe(204);
+    expect(await remove(first.body.id)).toBe(404);
+    expect((await restore(first.body.id, 'bob')).status).toBe(404);
+    expect(await restore(first.body.id)).toEqual(first);
+    expect((await restore(first.body.id)).status).toBe(404);
+    expect(await milestonesOf(cafeJourney)).toEqual([
+      { pinId: feedPin(0), position: 1 },
+      { pinId: feedPin(1), position: 2 }
+    ]);
+    expect(await remove(first.body.id)).toBe(204);
+
+    const second = await add(feedPin(2));
+
+    expect(second.status).toBe(200);
     expect(await milestonesOf(cafeJourney)).toEqual([
       { pinId: feedPin(1), position: 2 },
       { pinId: feedPin(2), position: 3 }
@@ -1445,6 +1475,22 @@ describe('journey writes', () => {
         (milestone: { pin_id: number }) => milestone.pin_id
       )
     ).toEqual([feedPin(1), feedPin(2)]);
+    expect(
+      (await get('/me/journeys', 'alice')).body.find(
+        ({ id }: { id: number }) => id === cafeJourney
+      )
+    ).toMatchObject({ milestones_count: 2 });
+
+    expect(await remove(second.body.id)).toBe(204);
+
+    const readded = await add(feedPin(2));
+
+    expect(readded).toEqual(second);
+    expect((await restore(second.body.id)).status).toBe(404);
+    expect(await milestonesOf(cafeJourney)).toEqual([
+      { pinId: feedPin(1), position: 2 },
+      { pinId: feedPin(2), position: 4 }
+    ]);
   });
 
   it('rejects a milestone that is duplicated, off the map or out of reach', async () => {
@@ -2013,43 +2059,128 @@ describe('journey writes', () => {
     );
   });
 
-  it('destroys a journey with its milestones and checkins, detaching its chapter', async () => {
-    const checkinIds = (
-      await db()
-        .select({ id: journeyCheckins.id })
-        .from(journeyCheckins)
-        .where(eq(journeyCheckins.journeyId, 1))
-    ).map((row) => row.id);
+  it('deletes a journey until the traveller restores it', async () => {
+    const before = await get('/me/journeys/1', 'alice');
+    const chapterJourney = async () =>
+      (await get(`/me/chapters/${ids.noodleStory}`, 'alice')).body.journey_id;
+    const listed = async () =>
+      (await get('/me/journeys', 'alice')).body.map(
+        ({ id }: { id: number }) => id
+      );
 
-    expect(checkinIds).toHaveLength(5);
+    expect(before.status).toBe(200);
+    expect(await chapterJourney()).toBe(1);
     expect((await send('DELETE', '/me/journeys/1', 'bob')).status).toBe(404);
     expect((await send('DELETE', '/me/journeys/1', 'alice')).status).toBe(204);
     expect((await send('DELETE', '/me/journeys/1', 'alice')).status).toBe(404);
     expect((await get('/me/journeys/1', 'alice')).status).toBe(404);
-    expect(await journeyRow(1)).toBeUndefined();
-    expect(await milestonesOf(1)).toEqual([]);
+    expect(await listed()).not.toContain(1);
+    expect(await chapterJourney()).toBeNull();
+    expect(
+      (
+        await send(
+          'POST',
+          `/me/journeys/1/checkins/${feedCheckin}/restore`,
+          'alice'
+        )
+      ).status
+    ).toBe(404);
+    expect(await journeyRow(1)).toBeDefined();
     expect(
       await db()
-        .select()
-        .from(journeyCheckins)
-        .where(eq(journeyCheckins.journeyId, 1))
-    ).toEqual([]);
+        .select({ journeyId: journeyDeletions.journeyId })
+        .from(journeyDeletions)
+    ).toEqual([{ journeyId: 1 }]);
+
+    expect((await send('POST', '/me/journeys/1/restore', 'bob')).status).toBe(
+      404
+    );
+    expect(await send('POST', '/me/journeys/1/restore', 'alice')).toEqual({
+      status: 200,
+      body: { ...before.body, updated_at: expect.any(String) }
+    });
+    expect((await send('POST', '/me/journeys/1/restore', 'alice')).status).toBe(
+      404
+    );
+    expect(await listed()).toContain(1);
+    expect(await chapterJourney()).toBe(1);
     expect(
       await db()
-        .select()
-        .from(journeyCheckinImages)
-        .where(inArray(journeyCheckinImages.journeyCheckinId, checkinIds))
-    ).toEqual([]);
-    expect(
-      await db()
-        .select({ journeyId: chapters.journeyId })
-        .from(chapters)
-        .where(eq(chapters.id, ids.noodleStory))
-    ).toEqual([{ journeyId: null }]);
+        .select({ journeyDeletionId: journeyRestorations.journeyDeletionId })
+        .from(journeyRestorations)
+    ).toHaveLength(1);
     expect(
       await db().select().from(images).where(eq(images.id, checkinImage))
     ).toHaveLength(1);
+  });
+
+  it('restores an unfinished journey only while no other is unfinished on its map', async () => {
+    const path = `/me/journeys/${cafeJourney}`;
+
+    expect((await send('DELETE', path, 'alice')).status).toBe(204);
+
+    const replacement = await send(
+      'POST',
+      `/maps/${ids.cafe}/journeys`,
+      'alice'
+    );
+
+    expect(replacement.status).toBe(200);
+    expect(await send('POST', `${path}/restore`, 'alice')).toEqual(
+      conflict('An unfinished journey already exists on this map.')
+    );
+    expect(
+      (await send('DELETE', `/me/journeys/${replacement.body.id}`, 'alice'))
+        .status
+    ).toBe(204);
+    expect((await send('POST', `${path}/restore`, 'alice')).status).toBe(200);
     expect(await milestonesOf(cafeJourney)).toHaveLength(2);
+  });
+
+  it('restores neither a journey on a map nor a milestone of a pin the traveller can no longer read', async () => {
+    const [journey] = await db()
+      .insert(journeys)
+      .values({
+        userId: ids.alice,
+        mapId: ids.removedMap,
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning();
+    const [milestone] = await db()
+      .insert(milestones)
+      .values({
+        journeyId: cafeJourney,
+        pinId: ids.removedPin,
+        name: 'Removed',
+        latitude: 35.6,
+        longitude: 139.6,
+        position: 99,
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning();
+
+    await db()
+      .insert(journeyDeletions)
+      .values({ journeyId: journey?.id ?? 0, createdAt: at(31) });
+    await db()
+      .insert(milestoneDeletions)
+      .values({ milestoneId: milestone?.id ?? 0, createdAt: at(31) });
+
+    expect(
+      (await send('POST', `/me/journeys/${journey?.id}/restore`, 'alice'))
+        .status
+    ).toBe(404);
+    expect(
+      (
+        await send(
+          'POST',
+          `/me/journeys/${cafeJourney}/milestones/${milestone?.id}/restore`,
+          'alice'
+        )
+      ).status
+    ).toBe(404);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   bookmarks,
   chapters,
   coauthorships,
+  journeyDeletions,
   journeys,
   mapRevisionImages,
   mapRevisions,
@@ -1172,6 +1173,7 @@ describe('POST /maps/:mapId/chapters', () => {
   const ramenJourney = 1;
   const secretJourney = 2;
   const racedJourney = 3;
+  const deletedJourney = 4;
 
   beforeAll(async () => {
     await db()
@@ -1197,8 +1199,18 @@ describe('POST /maps/:mapId/chapters', () => {
           mapId: ids.secret,
           createdAt: at(4),
           updatedAt: at(4)
+        },
+        {
+          id: deletedJourney,
+          userId: ids.alice,
+          mapId: ids.ramen,
+          createdAt: at(4),
+          updatedAt: at(4)
         }
       ]);
+    await db()
+      .insert(journeyDeletions)
+      .values({ journeyId: deletedJourney, createdAt: at(5) });
   });
 
   it('records a draft with its first revision on a map of someone else', async () => {
@@ -1303,7 +1315,7 @@ describe('POST /maps/:mapId/chapters', () => {
     expect(recorded).toHaveLength(1);
   });
 
-  it('answers 422 for a journey on another map and 404 for one of someone else', async () => {
+  it('answers 422 for a journey on another map and 404 for one of someone else or deleted', async () => {
     const chapter = { title: 'A journey', content: CHAPTER_CONTENT };
 
     expect(
@@ -1331,6 +1343,14 @@ describe('POST /maps/:mapId/chapters', () => {
         await send('POST', `/maps/${ids.ramen}/chapters`, 'alice', {
           ...chapter,
           journey_id: 'first'
+        })
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await send('POST', `/maps/${ids.ramen}/chapters`, 'alice', {
+          ...chapter,
+          journey_id: deletedJourney
         })
       ).status
     ).toBe(404);

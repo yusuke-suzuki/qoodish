@@ -68,6 +68,8 @@ import {
   recordedCheckin,
   removeMilestone,
   restoreCheckin,
+  restoreJourney,
+  restoreMilestone,
   reviseCheckin,
   startJourney
 } from '../journeys.ts';
@@ -406,6 +408,16 @@ app.delete('/journeys/:id', idParams, async (c) => {
   return c.body(null, 204);
 });
 
+app.post('/journeys/:id/restore', idParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const owner = { userId: viewer.id, journeyId: c.req.valid('param').id };
+
+  await restoreJourney(db, viewer, owner.journeyId);
+
+  return c.json<Journey>(await ownJourneyDetail(db, c.env, owner));
+});
+
 app.post('/journeys/:id/start', idParams, async (c) => {
   const db = c.get('db');
   const owner = {
@@ -462,6 +474,22 @@ app.delete(
     });
 
     return c.body(null, 204);
+  }
+);
+
+app.post(
+  '/journeys/:journeyId/milestones/:id/restore',
+  journeyChildParams,
+  async (c) => {
+    const { journeyId, id: milestoneId } = c.req.valid('param');
+
+    return c.json<Milestone>(
+      await restoreMilestone(c.get('db'), c.get('viewer'), {
+        userId: c.get('viewer').id,
+        journeyId,
+        milestoneId
+      })
+    );
   }
 );
 

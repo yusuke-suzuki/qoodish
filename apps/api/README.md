@@ -80,18 +80,22 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 
 Deleting content keeps it, so that the deletion can be undone. `POST …/restore` on the content's own path brings it back as it was before the deletion.
 
-| Content          | Who may restore it                                                      |
-| ---------------- | ----------------------------------------------------------------------- |
-| Map              | Whoever deleted it, while they may still delete it                      |
-| Pin              | Whoever deleted it, while they may still delete it                      |
-| Note             | Whoever deleted it, while they may still delete it and can read its pin |
-| Comment          | Whoever deleted it, while they may still delete it                      |
-| Chapter          | Its author                                                              |
-| Checkin          | The traveller of its journey                                            |
-| Tag group or tag | Anyone who may edit the map                                             |
+| Content          | Who may restore it                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| Map              | Whoever deleted it, while they may still delete it                                                |
+| Pin              | Whoever deleted it, while they may still delete it                                                |
+| Note             | Whoever deleted it, while they may still delete it and can read its pin                           |
+| Comment          | Whoever deleted it, while they may still delete it                                                |
+| Chapter          | Its author                                                                                        |
+| Journey          | Its traveller, while they can still read the map of an unfinished journey                         |
+| Milestone        | The traveller of its journey, while the journey is unfinished and its pin can still be referenced |
+| Checkin          | The traveller of its journey                                                                      |
+| Tag group or tag | Anyone who may edit the map                                                                       |
 
 - Restoring something that is not deleted, that the viewer did not delete, or that they could no longer delete answers 404.
 - A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 409. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
+- A journey comes back with its milestones, checkins and the link from its chapter, which its deletion only hid. Restoring an unfinished journey answers 409 while another unfinished journey exists on its map.
+- Adding a deleted milestone's pin to the journey again restores that milestone at the end of the plan, with the pin's current name and position.
 - Restoring a map brings back its pins, and restoring a pin the notes it hid; a pin or a note deleted on its own before stays deleted.
 
 ### Staff
@@ -163,6 +167,8 @@ erDiagram
   journey_checkins ||..o{ journey_checkin_images : "journey_checkin_id"
   journeys ||..o{ journey_checkins : "journey_id"
   pins |o..o{ journey_checkins : "pin_id"
+  journeys ||..o{ journey_deletions : "journey_id"
+  journey_deletions ||..o| journey_restorations : "journey_deletion_id"
   maps |o..o{ journeys : "map_id"
   users ||..o{ journeys : "user_id"
   images ||..o{ map_revision_images : "image_id"
@@ -171,6 +177,8 @@ erDiagram
   users |o..o{ map_revisions : "user_id"
   map_revisions |o..o{ maps : "current_revision_id"
   users ||..o{ maps : "user_id"
+  milestones ||..o{ milestone_deletions : "milestone_id"
+  milestone_deletions ||..o| milestone_restorations : "milestone_deletion_id"
   journeys ||..o{ milestones : "journey_id"
   pins |o..o{ milestones : "pin_id"
   staff_members |o..o{ moderation_decisions : "staff_member_id"
@@ -342,6 +350,16 @@ erDiagram
     text status
     text updated_at
   }
+  journey_deletions {
+    integer id PK
+    text created_at
+    integer journey_id FK
+  }
+  journey_restorations {
+    integer id PK
+    text created_at
+    integer journey_deletion_id FK, UK
+  }
   journeys {
     integer id PK
     text created_at
@@ -388,6 +406,16 @@ erDiagram
     text status
     text updated_at
     integer user_id FK
+  }
+  milestone_deletions {
+    integer id PK
+    text created_at
+    integer milestone_id FK
+  }
+  milestone_restorations {
+    integer id PK
+    text created_at
+    integer milestone_deletion_id FK, UK
   }
   milestones {
     integer id PK

@@ -211,6 +211,13 @@
       "when": 1797307413797,
       "tag": "0029_deleted_note_notice_index",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797381979655,
+      "tag": "0030_journey_deletions",
+      "breakpoints": true
     }
   ]
 }

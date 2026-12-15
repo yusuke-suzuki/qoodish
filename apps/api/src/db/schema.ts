@@ -609,6 +609,62 @@ export const journeyCheckinImages = sqliteTable(
   ]
 );
 
+export const journeyDeletions = sqliteTable(
+  'journey_deletions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    journeyId: integer('journey_id')
+      .notNull()
+      .references(() => journeys.id, { onDelete: 'cascade' })
+  },
+  (t) => [index('index_journey_deletions_on_journey_id').on(t.journeyId)]
+);
+
+export const journeyRestorations = sqliteTable(
+  'journey_restorations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    journeyDeletionId: integer('journey_deletion_id')
+      .notNull()
+      .references(() => journeyDeletions.id, { onDelete: 'cascade' })
+  },
+  (t) => [
+    uniqueIndex('index_journey_restorations_on_journey_deletion_id').on(
+      t.journeyDeletionId
+    )
+  ]
+);
+
+export const milestoneDeletions = sqliteTable(
+  'milestone_deletions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    milestoneId: integer('milestone_id')
+      .notNull()
+      .references(() => milestones.id, { onDelete: 'cascade' })
+  },
+  (t) => [index('index_milestone_deletions_on_milestone_id').on(t.milestoneId)]
+);
+
+export const milestoneRestorations = sqliteTable(
+  'milestone_restorations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    milestoneDeletionId: integer('milestone_deletion_id')
+      .notNull()
+      .references(() => milestoneDeletions.id, { onDelete: 'cascade' })
+  },
+  (t) => [
+    uniqueIndex('index_milestone_restorations_on_milestone_deletion_id').on(
+      t.milestoneDeletionId
+    )
+  ]
+);
+
 export const journals = sqliteTable(
   'journals',
   {

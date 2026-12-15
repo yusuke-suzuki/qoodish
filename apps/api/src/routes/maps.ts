@@ -26,7 +26,7 @@ import { type Database, inIds, scalar, uniqueIds } from '../db/client.ts';
 import { chapters, journeys, mapRevisions, maps, pins } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import { ApiError } from '../errors.ts';
-import { createJourney, journeyDetail } from '../journeys.ts';
+import { createJourney, journeyDetail, liveJourney } from '../journeys.ts';
 import { mapsPermitting, publishedMapPermitting } from '../map-roles.ts';
 import {
   createMap,
@@ -219,7 +219,8 @@ app.post(
         .where(
           and(
             inIds(journeys.id, uniqueIds([journeyId])),
-            eq(journeys.userId, viewer.id)
+            eq(journeys.userId, viewer.id),
+            liveJourney()
           )
         )
     ]);
