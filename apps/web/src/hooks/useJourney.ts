@@ -746,27 +746,27 @@ export default function useJourney({
     commitJourney(next);
   };
 
-  const removeCheckin = async (target: JourneyCheckin) => {
+  const removeCheckin = async (target: JourneyCheckin): Promise<boolean> => {
     const current = journeyRef.current;
 
     if (!uid || !current) {
-      return;
+      return false;
     }
 
     const { success, error } = await removeCheckinAction(current.id, target.id);
 
     if (!success) {
       onError(error);
-      return;
+      return false;
     }
 
     const latest = journeyRef.current;
 
-    if (!latest || latest.id !== current.id) {
-      return;
+    if (latest?.id === current.id) {
+      commitJourney(withoutCheckin(latest, target.id));
     }
 
-    commitJourney(withoutCheckin(latest, target.id));
+    return true;
   };
 
   const end = async (): Promise<FinishedJourney | null> => {

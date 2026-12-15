@@ -9,6 +9,7 @@ import type {
   Chapter,
   Coauthor,
   Journey,
+  JourneyCheckin,
   Pin,
   PinProperty,
   Profile
@@ -130,6 +131,14 @@ export default function MapDetailView({
     onPaused: handlePaused,
     onError: handleJourneyError
   });
+
+  const handleRemoveCheckin = async (checkin: JourneyCheckin) => {
+    if (await removeCheckin(checkin)) {
+      enqueueSnackbar(dictionary['delete checkin success'], {
+        variant: 'success'
+      });
+    }
+  };
 
   const [progressOpen, setProgressOpen] = useState(false);
   const [startDialogOpen, setStartDialogOpen] = useState(false);
@@ -552,7 +561,7 @@ export default function MapDetailView({
                 pins={pins}
                 paused={paused}
                 onRemoveMilestone={removeMilestone}
-                onRemoveCheckin={removeCheckin}
+                onRemoveCheckin={handleRemoveCheckin}
                 onAttachImage={attachCheckinImage}
                 onRemoveImage={removeCheckinImage}
                 onSaveNote={updateCheckinNote}
