@@ -79,6 +79,9 @@ export const en = {
   checkin_request_key_reused:
     'The checkin request key has already been used for another place.',
   checkin_time_invalid: 'The checkin time is not a valid time.',
+  checkin_arrival_invalid: 'The arrival time is not a valid time.',
+  checkin_arrival_with_time:
+    'An automatic checkin takes its arrival time, not a checkin time.',
   checkin_time_outside_journey_period:
     'The checkin time is outside the journey period.',
 

@@ -397,7 +397,12 @@ export const newCheckinInput = z
   .object({
     pin_id: pinId,
     request_key: z.uuid({ error: 'checkin_request_key_invalid' }).optional(),
+    arrived_at: timestamp('checkin_arrival_invalid').nullable().optional(),
     ...checkinFields
+  })
+  .refine((input) => input.arrived_at == null || input.checked_in_at == null, {
+    error: 'checkin_arrival_with_time',
+    path: ['arrived_at']
   })
   .transform((input) => ({
     ...input,
@@ -803,6 +808,31 @@ function assertWithinPeriod(
   assertValid(periodErrors(journey, checkedInAt));
 }
 
+function withinClockSkew(from: string, to: string): boolean {
+  return Math.abs(Date.parse(to) - Date.parse(from)) <= CLIENT_CLOCK_SKEW_MS;
+}
+
+function arrivalWithinPeriod(
+  journey: JourneyRecord,
+  arrivedAt: string,
+  now: string
+): string {
+  const earliest = journey.startedAt;
+  const latest = journey.finishedAt ?? now;
+
+  if (
+    earliest !== null &&
+    arrivedAt < earliest &&
+    withinClockSkew(arrivedAt, earliest)
+  ) {
+    return earliest;
+  }
+
+  return arrivedAt > latest && withinClockSkew(latest, arrivedAt)
+    ? latest
+    : arrivedAt;
+}
+
 function checkinImagesInsertion(
   db: Database,
   {
@@ -858,7 +888,11 @@ export async function recordCheckin(
   }
 
   const now = currentTimestamp();
-  const checkedInAt = changes.checked_in_at ?? now;
+  const checkedInAt =
+    changes.checked_in_at ??
+    (changes.arrived_at == null
+      ? now
+      : arrivalWithinPeriod(journey, changes.arrived_at, now));
   const editorId = viewer.id;
 
   assertValid([
