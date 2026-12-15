@@ -31,6 +31,15 @@ import {
 } from '../actions/journeys.ts';
 import AuthContext from '../context/AuthContext.ts';
 import {
+  automaticCheckins,
+  beginCheckin,
+  type CheckinOutcome,
+  forgetCheckins,
+  releaseGoneCheckins,
+  settleCheckin,
+  unansweredArrivals
+} from '../utils/automaticCheckins.ts';
+import {
   deletePaused,
   loadPaused,
   savePaused
@@ -92,8 +101,6 @@ const TRAIL_SAVE_INTERVAL_MS = 15000;
 
 export type PauseReason = 'permission' | 'inactivity';
 
-type Arrival = { requestKey: string; arrivedAt: string };
-
 type Args = {
   map: AppMap;
   pins: Pin[];
@@ -143,10 +150,7 @@ export default function useJourney({
   const sampleIntervalRef = useRef(MOVING_SAMPLE_MIN_INTERVAL_MS);
   const lastPositionAtRef = useRef<number | null>(null);
 
-  const pendingCheckinsRef = useRef(new Set<number>());
-  const failedCheckinsRef = useRef(new Set<number>());
-  const goneCheckinsRef = useRef(new Set<number>());
-  const arrivalsRef = useRef(new Map<number, Arrival>());
+  const checkinsRef = useRef(automaticCheckins());
 
   // resume and start hand a fix to processPosition after awaiting the device,
   // which can take the best part of a minute; a router refresh landing in that
@@ -158,7 +162,7 @@ export default function useJourney({
 
   useLayoutEffect(() => {
     pinsRef.current = pins;
-    goneCheckinsRef.current.clear();
+    releaseGoneCheckins(checkinsRef.current);
   }, [pins]);
 
   const remainingRef = useRef<RemainingSpots | null>(null);
@@ -169,10 +173,7 @@ export default function useJourney({
 
   const commitJourney = (next: Journey | null) => {
     if (next?.id !== journeyRef.current?.id) {
-      pendingCheckinsRef.current.clear();
-      failedCheckinsRef.current.clear();
-      goneCheckinsRef.current.clear();
-      arrivalsRef.current.clear();
+      forgetCheckins(checkinsRef.current);
     }
 
     journeyRef.current = next;
@@ -349,23 +350,20 @@ export default function useJourney({
   const performCheckin = async (pin: Pin, reachedAt: number) => {
     const current = journeyRef.current;
 
-    if (
-      !current ||
-      pendingCheckinsRef.current.has(pin.id) ||
-      goneCheckinsRef.current.has(pin.id)
-    ) {
+    if (!current) {
       return;
     }
 
-    pendingCheckinsRef.current.add(pin.id);
-    departuresRef.current = withoutDeparture(departuresRef.current, pin.id);
-
-    const arrival = arrivalsRef.current.get(pin.id) ?? {
+    const arrival = beginCheckin(checkinsRef.current, pin.id, () => ({
       requestKey: crypto.randomUUID(),
       arrivedAt: new Date(reachedAt).toISOString()
-    };
+    }));
 
-    arrivalsRef.current.set(pin.id, arrival);
+    if (!arrival) {
+      return;
+    }
+
+    departuresRef.current = withoutDeparture(departuresRef.current, pin.id);
 
     const result = await retryUnconfirmed(
       () =>
@@ -386,28 +384,27 @@ export default function useJourney({
       return;
     }
 
-    pendingCheckinsRef.current.delete(pin.id);
-
-    if (!result.unconfirmed) {
-      arrivalsRef.current.delete(pin.id);
-    }
-
     const data = result.success ? result.data : null;
+    const outcome: CheckinOutcome = data
+      ? 'recorded'
+      : result.unconfirmed
+        ? 'unconfirmed'
+        : 'gone' in result && result.gone
+          ? 'gone'
+          : 'refused';
+    const { reportFailure } = settleCheckin(
+      checkinsRef.current,
+      pin.id,
+      outcome
+    );
 
     if (!data) {
-      if ('gone' in result && result.gone) {
-        goneCheckinsRef.current.add(pin.id);
-      }
-
-      if (!failedCheckinsRef.current.has(pin.id)) {
-        failedCheckinsRef.current.add(pin.id);
+      if (reportFailure) {
         onCheckinFailed(pin);
       }
 
       return;
     }
-
-    failedCheckinsRef.current.delete(pin.id);
 
     commitJourney({ ...latest, checkins: [...latest.checkins, data] });
 
@@ -423,13 +420,15 @@ export default function useJourney({
       return;
     }
 
-    for (const [pinId, arrival] of arrivalsRef.current) {
+    const pinIds = unansweredArrivals(checkinsRef.current, (pinId) =>
+      pinsRef.current.some((pin) => pin.id === pinId)
+    );
+
+    for (const pinId of pinIds) {
       const pin = pinsRef.current.find((candidate) => candidate.id === pinId);
 
       if (pin) {
-        performCheckin(pin, Date.parse(arrival.arrivedAt));
-      } else {
-        arrivalsRef.current.delete(pinId);
+        performCheckin(pin, Date.now());
       }
     }
   });
