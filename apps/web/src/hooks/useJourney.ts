@@ -92,6 +92,8 @@ const TRAIL_SAVE_INTERVAL_MS = 15000;
 
 export type PauseReason = 'permission' | 'inactivity';
 
+type Arrival = { requestKey: string; arrivedAt: string };
+
 type Args = {
   map: AppMap;
   pins: Pin[];
@@ -143,7 +145,7 @@ export default function useJourney({
 
   const pendingCheckinsRef = useRef(new Set<number>());
   const failedCheckinsRef = useRef(new Set<number>());
-  const checkinKeysRef = useRef(new Map<number, string>());
+  const arrivalsRef = useRef(new Map<number, Arrival>());
 
   // resume and start hand a fix to processPosition after awaiting the device,
   // which can take the best part of a minute; a router refresh landing in that
@@ -167,7 +169,7 @@ export default function useJourney({
     if (next?.id !== journeyRef.current?.id) {
       pendingCheckinsRef.current.clear();
       failedCheckinsRef.current.clear();
-      checkinKeysRef.current.clear();
+      arrivalsRef.current.clear();
     }
 
     journeyRef.current = next;
@@ -341,7 +343,7 @@ export default function useJourney({
     return mutateCheckin(checkin, { note });
   };
 
-  const performCheckin = async (pin: Pin) => {
+  const performCheckin = async (pin: Pin, reachedAt: number) => {
     const current = journeyRef.current;
 
     if (!current || pendingCheckinsRef.current.has(pin.id)) {
@@ -351,14 +353,16 @@ export default function useJourney({
     pendingCheckinsRef.current.add(pin.id);
     departuresRef.current = withoutDeparture(departuresRef.current, pin.id);
 
-    const requestKey =
-      checkinKeysRef.current.get(pin.id) ?? crypto.randomUUID();
+    const arrival = arrivalsRef.current.get(pin.id) ?? {
+      requestKey: crypto.randomUUID(),
+      arrivedAt: new Date(reachedAt).toISOString()
+    };
 
-    checkinKeysRef.current.set(pin.id, requestKey);
+    arrivalsRef.current.set(pin.id, arrival);
 
     const result = await retryUnconfirmed(
       () =>
-        addCheckin(current.id, pin.id, { requestKey }).catch(() => ({
+        addCheckin(current.id, pin.id, arrival).catch(() => ({
           success: false,
           data: null,
           unconfirmed: true
@@ -378,7 +382,7 @@ export default function useJourney({
     pendingCheckinsRef.current.delete(pin.id);
 
     if (!result.unconfirmed) {
-      checkinKeysRef.current.delete(pin.id);
+      arrivalsRef.current.delete(pin.id);
     }
 
     const data = result.success ? result.data : null;
@@ -474,7 +478,7 @@ export default function useJourney({
     );
 
     for (const pin of decision.reached) {
-      performCheckin(pin);
+      performCheckin(pin, fix.timestamp);
     }
   };
 
