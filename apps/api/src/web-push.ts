@@ -50,6 +50,7 @@ const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const FCM_TIMEOUT_MS = 10_000;
 const FCM_CONCURRENCY = 6;
 const REDELIVERY_DELAY_SECONDS = 60;
+const QUEUE_BATCH_LIMIT = 100;
 
 const fcmError = z.object({
   error: z.object({
@@ -74,12 +75,14 @@ export async function enqueueWebPush(
     return;
   }
 
-  try {
-    await queue.sendBatch(
-      recorded.map(({ id }) => ({ body: { notificationId: id } }))
-    );
-  } catch (error) {
-    console.error('Failed to enqueue web push', error);
+  for (const batch of chunks(recorded, QUEUE_BATCH_LIMIT)) {
+    try {
+      await queue.sendBatch(
+        batch.map(({ id }) => ({ body: { notificationId: id } }))
+      );
+    } catch (error) {
+      console.error('Failed to enqueue web push', error);
+    }
   }
 }
 
