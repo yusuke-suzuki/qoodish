@@ -242,6 +242,36 @@ describe('removeMilestone', () => {
   });
 });
 
+describe('restoreMilestone', () => {
+  it('brings the milestone back and returns it', async () => {
+    const { restoreMilestone } = await actions();
+    const milestone = { id: 30, pin_id: 3 };
+    respondWith(milestone);
+
+    assert.deepEqual(await restoreMilestone(11, 30), {
+      success: true,
+      data: milestone
+    });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/me/journeys/11/milestones/30/restore',
+        method: 'POST',
+        body: undefined
+      }
+    ]);
+  });
+
+  it('reports the API error', async () => {
+    const { restoreMilestone } = await actions();
+    failWith('Not found', 404);
+
+    assert.deepEqual(await restoreMilestone(11, 30), {
+      success: false,
+      error: 'Not found'
+    });
+  });
+});
+
 describe('addCheckin', () => {
   it('checks in at the pin now when no time is given', async () => {
     const { addCheckin } = await actions();

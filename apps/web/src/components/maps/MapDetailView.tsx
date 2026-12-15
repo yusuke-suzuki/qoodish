@@ -10,6 +10,7 @@ import type {
   Coauthor,
   Journey,
   JourneyCheckin,
+  Milestone,
   Pin,
   PinProperty,
   Profile
@@ -18,6 +19,7 @@ import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
+import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
@@ -115,7 +117,9 @@ export default function MapDetailView({
     pause,
     resume,
     removeMilestone,
+    restoreMilestone,
     removeCheckin,
+    restoreCheckin,
     attachCheckinImage,
     removeCheckinImage,
     updateCheckinNote
@@ -132,12 +136,69 @@ export default function MapDetailView({
     onError: handleJourneyError
   });
 
-  const handleRemoveCheckin = async (checkin: JourneyCheckin) => {
-    if (await removeCheckin(checkin)) {
-      enqueueSnackbar(dictionary['delete checkin success'], {
-        variant: 'success'
-      });
+  const showUndo = useUndoSnackbar();
+  const removingRef = useRef(new Set<string>());
+
+  const handleRemoveItem = async ({
+    milestone,
+    checkin
+  }: {
+    milestone: Milestone | undefined;
+    checkin: JourneyCheckin | undefined;
+  }) => {
+    const keys = [
+      milestone ? `milestone:${milestone.id}` : null,
+      checkin ? `checkin:${checkin.id}` : null
+    ].filter((key) => key !== null);
+
+    if (keys.some((key) => removingRef.current.has(key))) {
+      return;
     }
+
+    for (const key of keys) {
+      removingRef.current.add(key);
+    }
+
+    const [removedMilestone, checkinJourneyId] = await Promise.all([
+      milestone ? removeMilestone(milestone) : null,
+      checkin ? removeCheckin(checkin) : null
+    ]).finally(() => {
+      for (const key of keys) {
+        removingRef.current.delete(key);
+      }
+    });
+
+    if (!removedMilestone && checkinJourneyId === null) {
+      return;
+    }
+
+    const message =
+      checkinJourneyId !== null || !removedMilestone
+        ? dictionary['delete checkin success']
+        : dictionary['removed from milestones'].replace(
+            '{name}',
+            removedMilestone.milestone.name
+          );
+
+    showUndo(
+      message,
+      async () => {
+        if (removedMilestone) {
+          const { success, error } = await restoreMilestone(removedMilestone);
+
+          if (!success) {
+            return { success, error };
+          }
+        }
+
+        if (checkin && checkinJourneyId !== null) {
+          return restoreCheckin(checkinJourneyId, checkin);
+        }
+
+        return { success: true };
+      },
+      () => {}
+    );
   };
 
   const [progressOpen, setProgressOpen] = useState(false);
@@ -575,8 +636,7 @@ export default function MapDetailView({
                 journey={journey}
                 pins={pins}
                 paused={paused}
-                onRemoveMilestone={removeMilestone}
-                onRemoveCheckin={handleRemoveCheckin}
+                onRemoveItem={handleRemoveItem}
                 onAttachImage={attachCheckinImage}
                 onRemoveImage={removeCheckinImage}
                 onSaveNote={updateCheckinNote}

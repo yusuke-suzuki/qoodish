@@ -1,4 +1,10 @@
-import type { Image, Journey, JourneyCheckin, Pin } from '../../types/index.ts';
+import type {
+  Image,
+  Journey,
+  JourneyCheckin,
+  Milestone,
+  Pin
+} from '../../types/index.ts';
 
 export const INACTIVITY_PAUSE_MS = 8 * 60 * 60 * 1000;
 
@@ -99,6 +105,30 @@ export function withReplacedCheckin(
     checkins: journey.checkins.map((checkin) =>
       checkin.id === next.id ? next : checkin
     )
+  };
+}
+
+export function withCheckin(
+  journey: Journey,
+  checkin: JourneyCheckin
+): Journey {
+  const rest = withoutCheckin(journey, checkin.id);
+
+  return { ...rest, checkins: [...rest.checkins, checkin] };
+}
+
+export function withMilestoneAt(
+  journey: Journey,
+  milestone: Milestone,
+  index: number
+): Journey {
+  const milestones = journey.milestones.filter(
+    (existing) => existing.id !== milestone.id
+  );
+
+  return {
+    ...journey,
+    milestones: milestones.toSpliced(index, 0, milestone)
   };
 }
 
