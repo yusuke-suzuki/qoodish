@@ -268,6 +268,21 @@ describe('addCheckin', () => {
     });
   });
 
+  it('sends the arrival that dates an automatic check-in', async () => {
+    const { addCheckin } = await actions();
+
+    await addCheckin(11, 3, {
+      arrivedAt: '2026-05-01T09:00:00.000Z',
+      requestKey: 'key-1'
+    });
+
+    assert.deepEqual(apiRequests()[0].body, {
+      pin_id: 3,
+      arrived_at: '2026-05-01T09:00:00.000Z',
+      request_key: 'key-1'
+    });
+  });
+
   it('reports the API error', async () => {
     const { addCheckin } = await actions();
     failWith('Too far away', 422);
