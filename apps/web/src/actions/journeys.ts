@@ -158,7 +158,9 @@ export async function addCheckin(
     imageIds?: number[];
     requestKey?: string;
   } = {}
-): Promise<ActionResult<JourneyCheckin> & { unconfirmed?: boolean }> {
+): Promise<
+  ActionResult<JourneyCheckin> & { unconfirmed?: boolean; gone?: boolean }
+> {
   const { data, error, status } = await apiFetch<JourneyCheckin>(
     `/me/journeys/${journeyId}/checkins`,
     {
@@ -174,8 +176,12 @@ export async function addCheckin(
   );
 
   if (error) {
-    return status === 0 || status >= 500
-      ? { success: false, error, unconfirmed: true }
+    if (status === 0 || status >= 500) {
+      return { success: false, error, unconfirmed: true };
+    }
+
+    return status === 404
+      ? { success: false, error, gone: true }
       : { success: false, error };
   }
 

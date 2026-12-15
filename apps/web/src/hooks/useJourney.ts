@@ -145,6 +145,7 @@ export default function useJourney({
 
   const pendingCheckinsRef = useRef(new Set<number>());
   const failedCheckinsRef = useRef(new Set<number>());
+  const goneCheckinsRef = useRef(new Set<number>());
   const arrivalsRef = useRef(new Map<number, Arrival>());
 
   // resume and start hand a fix to processPosition after awaiting the device,
@@ -157,6 +158,7 @@ export default function useJourney({
 
   useLayoutEffect(() => {
     pinsRef.current = pins;
+    goneCheckinsRef.current.clear();
   }, [pins]);
 
   const remainingRef = useRef<RemainingSpots | null>(null);
@@ -169,6 +171,7 @@ export default function useJourney({
     if (next?.id !== journeyRef.current?.id) {
       pendingCheckinsRef.current.clear();
       failedCheckinsRef.current.clear();
+      goneCheckinsRef.current.clear();
       arrivalsRef.current.clear();
     }
 
@@ -346,7 +349,11 @@ export default function useJourney({
   const performCheckin = async (pin: Pin, reachedAt: number) => {
     const current = journeyRef.current;
 
-    if (!current || pendingCheckinsRef.current.has(pin.id)) {
+    if (
+      !current ||
+      pendingCheckinsRef.current.has(pin.id) ||
+      goneCheckinsRef.current.has(pin.id)
+    ) {
       return;
     }
 
@@ -388,6 +395,10 @@ export default function useJourney({
     const data = result.success ? result.data : null;
 
     if (!data) {
+      if ('gone' in result && result.gone) {
+        goneCheckinsRef.current.add(pin.id);
+      }
+
       if (!failedCheckinsRef.current.has(pin.id)) {
         failedCheckinsRef.current.add(pin.id);
         onCheckinFailed(pin);

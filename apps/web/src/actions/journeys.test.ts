@@ -293,6 +293,17 @@ describe('addCheckin', () => {
     });
   });
 
+  it('flags a missing pin or journey as gone', async () => {
+    const { addCheckin } = await actions();
+    failWith('Not found', 404);
+
+    assert.deepEqual(await addCheckin(11, 3), {
+      success: false,
+      error: 'Not found',
+      gone: true
+    });
+  });
+
   it('flags a request that never got an answer as unconfirmed', async () => {
     const { addCheckin } = await actions();
     failWith('Network error', 0);
