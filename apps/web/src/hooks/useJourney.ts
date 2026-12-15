@@ -26,6 +26,9 @@ import {
   initJourney,
   removeCheckin as removeCheckinAction,
   removeMilestone as removeMilestoneAction,
+  restoreCheckin as restoreCheckinAction,
+  restoreJourney,
+  restoreMilestone as restoreMilestoneAction,
   startJourney,
   updateCheckin
 } from '../actions/journeys.ts';
@@ -52,7 +55,9 @@ import {
   isRecording,
   type RemainingSpots,
   remainingSpots,
+  withCheckin,
   withDepartures,
+  withMilestoneAt,
   withoutCheckin,
   withoutDeparture,
   withReplacedCheckin
@@ -100,6 +105,21 @@ const SAMPLE_TIMEOUT_MS = 30000;
 const TRAIL_SAVE_INTERVAL_MS = 15000;
 
 export type PauseReason = 'permission' | 'inactivity';
+
+export type RemovedMilestone = {
+  journeyId: number;
+  milestone: Milestone;
+  index: number;
+  journeyDeleted: boolean;
+};
+
+type ActionResult<T> = {
+  success: boolean;
+  data?: T | null;
+  error?: string;
+};
+
+const unanswered: ActionResult<never> = { success: false };
 
 type Args = {
   map: AppMap;
@@ -765,27 +785,38 @@ export default function useJourney({
     return false;
   };
 
-  const removeMilestone = async (milestone: Milestone) => {
+  const removeMilestone = async (
+    milestone: Milestone
+  ): Promise<RemovedMilestone | null> => {
     const current = journeyRef.current;
 
     if (!uid || !current) {
-      return;
+      return null;
     }
 
     const { success, error } = await removeMilestoneAction(
       current.id,
       milestone.id
-    );
+    ).catch(() => unanswered);
 
     if (!success) {
       onError(error);
-      return;
+      return null;
     }
 
+    const index = current.milestones.findIndex(
+      (existing) => existing.id === milestone.id
+    );
+    const removed = {
+      journeyId: current.id,
+      milestone,
+      index: index < 0 ? current.milestones.length : index,
+      journeyDeleted: false
+    };
     const latest = journeyRef.current;
 
     if (!latest || latest.id !== current.id) {
-      return;
+      return removed;
     }
 
     const next = {
@@ -802,7 +833,7 @@ export default function useJourney({
 
       if (deleted) {
         commitJourney(null);
-        return;
+        return { ...removed, journeyDeleted: true };
       }
 
       // Clearing a journey the server still holds would strand it: the next
@@ -811,20 +842,70 @@ export default function useJourney({
     }
 
     commitJourney(next);
+    return removed;
   };
 
-  const removeCheckin = async (target: JourneyCheckin): Promise<boolean> => {
+  const restoreMilestone = async ({
+    journeyId,
+    milestone,
+    index,
+    journeyDeleted
+  }: RemovedMilestone): Promise<ActionResult<Milestone>> => {
+    if (journeyDeleted) {
+      const revived = await restoreJourney(journeyId).catch(() => unanswered);
+
+      if (!revived.success || !revived.data) {
+        return { success: false, error: revived.error };
+      }
+
+      if (!journeyRef.current) {
+        commitJourney(revived.data);
+      }
+    }
+
+    const result = await restoreMilestoneAction(journeyId, milestone.id).catch(
+      () => unanswered
+    );
+    const latest = journeyRef.current;
+
+    if (!result.success || !result.data) {
+      if (journeyDeleted) {
+        const { success: deleted } = await deleteJourney(journeyId).catch(
+          () => unanswered
+        );
+
+        if (deleted && journeyRef.current?.id === journeyId) {
+          commitJourney(null);
+        }
+      }
+
+      return result;
+    }
+
+    if (latest?.id === journeyId) {
+      commitJourney(withMilestoneAt(latest, result.data, index));
+    }
+
+    return result;
+  };
+
+  const removeCheckin = async (
+    target: JourneyCheckin
+  ): Promise<number | null> => {
     const current = journeyRef.current;
 
     if (!uid || !current) {
-      return false;
+      return null;
     }
 
-    const { success, error } = await removeCheckinAction(current.id, target.id);
+    const { success, error } = await removeCheckinAction(
+      current.id,
+      target.id
+    ).catch(() => unanswered);
 
     if (!success) {
       onError(error);
-      return false;
+      return null;
     }
 
     const latest = journeyRef.current;
@@ -833,7 +914,23 @@ export default function useJourney({
       commitJourney(withoutCheckin(latest, target.id));
     }
 
-    return true;
+    return current.id;
+  };
+
+  const restoreCheckin = async (
+    journeyId: number,
+    checkin: JourneyCheckin
+  ): Promise<ActionResult<JourneyCheckin>> => {
+    const result = await restoreCheckinAction(journeyId, checkin.id).catch(
+      () => unanswered
+    );
+    const latest = journeyRef.current;
+
+    if (result.success && result.data && latest?.id === journeyId) {
+      commitJourney(withCheckin(latest, result.data));
+    }
+
+    return result;
   };
 
   const end = async (): Promise<FinishedJourney | null> => {
@@ -883,7 +980,9 @@ export default function useJourney({
     pause,
     resume,
     removeMilestone,
+    restoreMilestone,
     removeCheckin,
+    restoreCheckin,
     attachCheckinImage,
     removeCheckinImage,
     updateCheckinNote

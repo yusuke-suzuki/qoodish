@@ -159,6 +159,22 @@ export async function removeMilestone(
   return { success: true };
 }
 
+export async function restoreMilestone(
+  journeyId: number,
+  milestoneId: number
+): Promise<ActionResult<Milestone>> {
+  const { data, error } = await apiFetch<Milestone>(
+    `/me/journeys/${journeyId}/milestones/${milestoneId}/restore`,
+    { method: 'POST' }
+  );
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  return { success: true, data };
+}
+
 export async function addCheckin(
   journeyId: number,
   pinId: number,

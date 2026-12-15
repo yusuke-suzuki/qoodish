@@ -33,7 +33,6 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';
 import BottomSheet from '../common/BottomSheet.tsx';
-import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
@@ -192,8 +191,10 @@ type Props = {
   journey: Journey | null;
   pins: Pin[];
   paused: boolean;
-  onRemoveMilestone: (milestone: Milestone) => void | Promise<void>;
-  onRemoveCheckin: (checkin: JourneyCheckin) => void | Promise<void>;
+  onRemoveItem: (item: {
+    milestone: Milestone | undefined;
+    checkin: JourneyCheckin | undefined;
+  }) => void;
   onAttachImage: (checkin: JourneyCheckin, image: Image) => Promise<void>;
   onRemoveImage: (checkin: JourneyCheckin, imageId: number) => Promise<boolean>;
   onSaveNote: (
@@ -213,8 +214,7 @@ function JourneyProgressSheet({
   journey,
   pins,
   paused,
-  onRemoveMilestone,
-  onRemoveCheckin,
+  onRemoveItem,
   onAttachImage,
   onRemoveImage,
   onSaveNote,
@@ -296,35 +296,6 @@ function JourneyProgressSheet({
     }
   };
 
-  const [pendingRemoval, setPendingRemoval] = useState<TimelineItem | null>(
-    null
-  );
-
-  const removeItem = async (item: TimelineItem) => {
-    await Promise.all([
-      item.milestone && onRemoveMilestone(item.milestone),
-      item.checkin && onRemoveCheckin(item.checkin)
-    ]);
-  };
-
-  const handleRemoveItem = (item: TimelineItem) => {
-    if (item.checkin) {
-      setPendingRemoval(item);
-      return;
-    }
-
-    removeItem(item);
-  };
-
-  const handleRemovalConfirm = async () => {
-    if (!pendingRemoval) {
-      return;
-    }
-
-    await removeItem(pendingRemoval);
-    setPendingRemoval(null);
-  };
-
   const formatTime = (value: string) => formatLocal(value, TIME_OPTIONS);
 
   return (
@@ -368,7 +339,7 @@ function JourneyProgressSheet({
             timeLabel={
               item.checkin ? formatTime(item.checkin.checked_in_at) : null
             }
-            onRemove={() => handleRemoveItem(item)}
+            onRemove={() => onRemoveItem(item)}
             onAttachImage={onAttachImage}
             onRemoveImage={onRemoveImage}
             onSaveNote={onSaveNote}
@@ -424,13 +395,6 @@ function JourneyProgressSheet({
           </Button>
         )}
       </Box>
-
-      <ConfirmDeleteDialog
-        open={Boolean(pendingRemoval)}
-        onClose={() => setPendingRemoval(null)}
-        onConfirm={handleRemovalConfirm}
-        title={dictionary['sure to delete checkin']}
-      />
     </BottomSheet>
   );
 }

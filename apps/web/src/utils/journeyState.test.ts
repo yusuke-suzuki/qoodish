@@ -15,7 +15,9 @@ import {
   isInactive,
   isRecording,
   remainingSpots,
+  withCheckin,
   withDepartures,
+  withMilestoneAt,
   withoutCheckin,
   withoutDeparture,
   withReplacedCheckin
@@ -262,6 +264,56 @@ describe('withoutCheckin', () => {
     const result = withoutCheckin(buildJourney([first, second]), 1);
 
     assert.deepEqual(result.checkins, [second]);
+  });
+});
+
+describe('withCheckin', () => {
+  it('adds the check-in once, even when it is already there', () => {
+    const first = buildCheckin(1, '2026-08-01T01:00:00Z');
+    const second = buildCheckin(2, '2026-08-01T02:00:00Z');
+
+    assert.deepEqual(withCheckin(buildJourney([first]), second).checkins, [
+      first,
+      second
+    ]);
+    assert.deepEqual(
+      withCheckin(buildJourney([first, second]), first).checkins,
+      [second, first]
+    );
+  });
+});
+
+describe('withMilestoneAt', () => {
+  const milestone = (id: number) => ({ id, pin_id: id * 100 }) as Milestone;
+
+  it('puts the milestone back where it was', () => {
+    const journey = {
+      ...plannedJourney,
+      milestones: [milestone(1), milestone(3)]
+    };
+
+    assert.deepEqual(withMilestoneAt(journey, milestone(2), 1).milestones, [
+      milestone(1),
+      milestone(2),
+      milestone(3)
+    ]);
+  });
+
+  it('appends it when the list has since grown shorter', () => {
+    const journey = { ...plannedJourney, milestones: [milestone(1)] };
+
+    assert.deepEqual(withMilestoneAt(journey, milestone(2), 4).milestones, [
+      milestone(1),
+      milestone(2)
+    ]);
+  });
+
+  it('does not list a milestone twice', () => {
+    const journey = { ...plannedJourney, milestones: [milestone(1)] };
+
+    assert.deepEqual(withMilestoneAt(journey, milestone(1), 0).milestones, [
+      milestone(1)
+    ]);
   });
 });
 
