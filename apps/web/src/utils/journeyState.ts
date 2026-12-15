@@ -6,12 +6,15 @@ import type {
   Pin
 } from '../../types/index.ts';
 
+const NONE_DISMISSED: ReadonlySet<number> = new Set();
+
 export const INACTIVITY_PAUSE_MS = 8 * 60 * 60 * 1000;
 
 export type RemainingSpots = {
   pins: Pin[];
   checkins: JourneyCheckin[];
   departures: ReadonlySet<number>;
+  dismissed: ReadonlySet<number>;
   spots: Pin[];
   lingering: Pin[];
 };
@@ -20,18 +23,23 @@ export function remainingSpots(
   previous: RemainingSpots | null,
   pins: Pin[],
   checkins: JourneyCheckin[],
-  departures: ReadonlySet<number>
+  departures: ReadonlySet<number>,
+  dismissed: ReadonlySet<number> = NONE_DISMISSED
 ): RemainingSpots {
   if (
     previous &&
     previous.pins === pins &&
     previous.checkins === checkins &&
-    previous.departures === departures
+    previous.departures === departures &&
+    previous.dismissed === dismissed
   ) {
     return previous;
   }
 
-  const visitedIds = new Set(checkins.map((checkin) => checkin.pin_id));
+  const visitedIds = new Set<number | null>([
+    ...checkins.map((checkin) => checkin.pin_id),
+    ...dismissed
+  ]);
   const spots: Pin[] = [];
   const lingering: Pin[] = [];
 
@@ -43,7 +51,7 @@ export function remainingSpots(
     }
   }
 
-  return { pins, checkins, departures, spots, lingering };
+  return { pins, checkins, departures, dismissed, spots, lingering };
 }
 
 export function withDepartures(

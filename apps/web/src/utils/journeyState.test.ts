@@ -80,6 +80,31 @@ describe('remainingSpots', () => {
     );
   });
 
+  it('keeps a pin whose check-in was removed until the traveller leaves', () => {
+    const pins = [buildPin(100), buildPin(200)];
+
+    const result = remainingSpots(null, pins, [], new Set(), new Set([200]));
+
+    assert.deepEqual(
+      result.spots.map((pin) => pin.id),
+      [100]
+    );
+    assert.deepEqual(
+      result.lingering.map((pin) => pin.id),
+      [200]
+    );
+    assert.deepEqual(
+      remainingSpots(
+        result,
+        pins,
+        [],
+        new Set([200]),
+        new Set([200])
+      ).spots.map((pin) => pin.id),
+      [100, 200]
+    );
+  });
+
   it('recomputes once a new check-in list arrives', () => {
     const pins = [buildPin(100), buildPin(200)];
     const previous = remainingSpots(null, pins, [], noDepartures);
