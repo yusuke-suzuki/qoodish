@@ -107,6 +107,21 @@ export async function deleteJourney(journeyId: number): Promise<ActionResult> {
   return { success: true };
 }
 
+export async function restoreJourney(
+  journeyId: number
+): Promise<ActionResult<Journey>> {
+  const { data, error } = await apiFetch<Journey>(
+    `/me/journeys/${journeyId}/restore`,
+    { method: 'POST' }
+  );
+
+  if (error) {
+    return { success: false, error };
+  }
+
+  return { success: true, data };
+}
+
 export async function addMilestone(
   journeyId: number,
   pinId: number

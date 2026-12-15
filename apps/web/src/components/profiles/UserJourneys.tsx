@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { type MouseEvent, useState } from 'react';
 import type { JourneySummary } from '../../../types/index.ts';
-import { deleteJourney } from '../../actions/journeys.ts';
+import { deleteJourney, restoreJourney } from '../../actions/journeys.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
@@ -27,6 +28,7 @@ function UserJourneys({
 }) {
   const dictionary = useDictionary();
   const router = useRouter();
+  const showUndo = useUndoSnackbar();
 
   const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set());
   const [importOpen, setImportOpen] = useState(false);
@@ -66,9 +68,18 @@ function UserJourneys({
     }
 
     setDeletedIds((current) => new Set(current).add(target.id));
-    enqueueSnackbar(dictionary['delete journey success'], {
-      variant: 'success'
-    });
+    showUndo(
+      dictionary['delete journey success'],
+      () => restoreJourney(target.id),
+      () => {
+        setDeletedIds((current) => {
+          const next = new Set(current);
+          next.delete(target.id);
+          return next;
+        });
+        router.refresh();
+      }
+    );
     setDeleteTarget(null);
     router.refresh();
   };
