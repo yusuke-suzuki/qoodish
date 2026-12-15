@@ -51,7 +51,6 @@ function PushNotificationsCardContent({
     preferences?.published ?? false
   );
   const [prevPreferences, setPrevPreferences] = useState(preferences);
-  const offersCoauthorJoined = preferences?.coauthor_joined !== undefined;
 
   if (preferences !== prevPreferences) {
     setPrevPreferences(preferences);
@@ -59,7 +58,7 @@ function PushNotificationsCardContent({
     if (preferences) {
       setLikedEnabled(preferences.liked);
       setCoauthorInvitedEnabled(preferences.coauthor_invited);
-      setCoauthorJoinedEnabled(preferences.coauthor_joined ?? true);
+      setCoauthorJoinedEnabled(preferences.coauthor_joined);
       setCommentEnabled(preferences.comment);
       setPublishedEnabled(preferences.published);
     }
@@ -106,9 +105,7 @@ function PushNotificationsCardContent({
         web_push: {
           liked: likedEnabled,
           coauthor_invited: coauthorInvitedEnabled,
-          ...(offersCoauthorJoined && {
-            coauthor_joined: coauthorJoinedEnabled
-          }),
+          coauthor_joined: coauthorJoinedEnabled,
           comment: commentEnabled,
           published: publishedEnabled
         }
@@ -198,21 +195,19 @@ function PushNotificationsCardContent({
               }
               label={dictionary['push for invited']}
             />
-            {offersCoauthorJoined && (
-              <FormControlLabel
-                control={
-                  <Switch
-                    color="secondary"
-                    checked={coauthorJoinedEnabled}
-                    onChange={(
-                      _event: ChangeEvent<HTMLInputElement>,
-                      checked: boolean
-                    ) => setCoauthorJoinedEnabled(checked)}
-                  />
-                }
-                label={dictionary['push for joined']}
-              />
-            )}
+            <FormControlLabel
+              control={
+                <Switch
+                  color="secondary"
+                  checked={coauthorJoinedEnabled}
+                  onChange={(
+                    _event: ChangeEvent<HTMLInputElement>,
+                    checked: boolean
+                  ) => setCoauthorJoinedEnabled(checked)}
+                />
+              }
+              label={dictionary['push for joined']}
+            />
             <FormControlLabel
               control={
                 <Switch
