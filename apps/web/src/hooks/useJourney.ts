@@ -187,6 +187,7 @@ export default function useJourney({
 
   const remainingRef = useRef<RemainingSpots | null>(null);
   const departuresRef = useRef<ReadonlySet<number>>(new Set());
+  const dismissedRef = useRef<ReadonlySet<number>>(new Set());
 
   const trailSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trailDirtyRef = useRef(false);
@@ -194,6 +195,7 @@ export default function useJourney({
   const commitJourney = (next: Journey | null) => {
     if (next?.id !== journeyRef.current?.id) {
       forgetCheckins(checkinsRef.current);
+      dismissedRef.current = new Set();
     }
 
     journeyRef.current = next;
@@ -494,7 +496,8 @@ export default function useJourney({
       remainingRef.current,
       pinsRef.current,
       current.checkins,
-      departuresRef.current
+      departuresRef.current,
+      dismissedRef.current
     );
 
     departuresRef.current = withDepartures(
@@ -505,7 +508,8 @@ export default function useJourney({
       remaining,
       pinsRef.current,
       current.checkins,
-      departuresRef.current
+      departuresRef.current,
+      dismissedRef.current
     );
 
     const decision = trackPosition(
@@ -911,6 +915,14 @@ export default function useJourney({
     const latest = journeyRef.current;
 
     if (latest?.id === current.id) {
+      if (target.pin_id !== null) {
+        dismissedRef.current = new Set(dismissedRef.current).add(target.pin_id);
+        departuresRef.current = withoutDeparture(
+          departuresRef.current,
+          target.pin_id
+        );
+      }
+
       commitJourney(withoutCheckin(latest, target.id));
     }
 
