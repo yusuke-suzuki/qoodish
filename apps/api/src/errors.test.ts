@@ -14,4 +14,12 @@ describe('ApiError', () => {
       detail: 'Map name is duplicated.'
     });
   });
+
+  it('answers 409 to a refusal for the current state alone and 422 otherwise', () => {
+    expect(ApiError.refused(['duplicate_map_name']).status).toBe(409);
+    expect(ApiError.refused(['user_name_required']).status).toBe(422);
+    expect(
+      ApiError.refused(['duplicate_map_name', 'image_not_owned']).status
+    ).toBe(422);
+  });
 });

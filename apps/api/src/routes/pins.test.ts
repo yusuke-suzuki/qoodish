@@ -990,7 +990,7 @@ describe('DELETE /pins/:id', () => {
       'ja'
     );
 
-    expect(refused.status).toBe(422);
+    expect(refused.status).toBe(409);
     expect(refused.body.detail).toBe(
       'ノートが残っているため、このピンは削除できません。'
     );

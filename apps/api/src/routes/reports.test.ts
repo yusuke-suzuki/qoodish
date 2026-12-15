@@ -316,9 +316,9 @@ describe('POST /reports', () => {
         'ja'
       )
     ).toEqual({
-      status: 422,
+      status: 409,
       body: {
-        title: 'UnprocessableContent',
+        title: 'Conflict',
         detail:
           '対象はすでに報告を受け付けており、確認が完了するまで再度報告することはできません。'
       }

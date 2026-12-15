@@ -238,7 +238,7 @@ describe('POST/DELETE /maps/:mapId/bookmark', () => {
       body: { id: ids.cafe, bookmarking: true }
     });
     expect(duplicate).toMatchObject({
-      status: 422,
+      status: 409,
       body: { detail: 'The map is already bookmarked.' }
     });
   });
@@ -604,7 +604,7 @@ describe('POST /maps', () => {
     );
   });
 
-  it('answers 422 for a duplicated name, an image of someone else and too many images', async () => {
+  it('refuses a duplicated name with 409, and an image of someone else or too many images with 422', async () => {
     const duplicate = await send('POST', '/maps', 'alice', {
       name: 'Tokyo Ramen',
       description: 'Again'
@@ -622,7 +622,7 @@ describe('POST /maps', () => {
     const blank = await send('POST', '/maps', 'alice', {});
 
     expect(duplicate).toMatchObject({
-      status: 422,
+      status: 409,
       body: { detail: 'Map name is duplicated.' }
     });
     expect(foreign.body.detail).toBe('The image was not uploaded by you.');
@@ -671,13 +671,13 @@ describe('POST /maps/:mapId/coauthorship_invitations', () => {
     expect(invited).toEqual([{ notifierId: ids.alice, recipientId: ids.bob }]);
   });
 
-  it('answers 422 for a pending invitation, the author or a coauthor', async () => {
+  it('answers 409 for a pending invitation, the author or a coauthor', async () => {
     const pending = await invite(ids.ramen, 'alice', ids.bob);
     const author = await invite(ids.ramen, 'alice', ids.alice);
     const coauthor = await invite(ids.ramen, 'alice', ids.carol);
 
     expect(pending).toMatchObject({
-      status: 422,
+      status: 409,
       body: { detail: 'A pending invitation already exists for this user.' }
     });
     expect(author.body.detail).toBe(
@@ -1272,7 +1272,7 @@ describe('POST /maps/:mapId/chapters', () => {
       journal: { id: 1, title: "Alice's journal" }
     });
     expect(repeated).toMatchObject({
-      status: 422,
+      status: 409,
       body: { detail: 'A chapter has already been created for this journey.' }
     });
   });
@@ -1298,7 +1298,7 @@ describe('POST /maps/:mapId/chapters', () => {
         .sort()
     ).toEqual([
       [200, racedJourney],
-      [422, 'A chapter has already been created for this journey.']
+      [409, 'A chapter has already been created for this journey.']
     ]);
     expect(recorded).toHaveLength(1);
   });
@@ -1446,9 +1446,9 @@ describe('POST /maps/:mapId/journeys', () => {
 
   it('rejects a second unfinished journey on the same map until it finishes', async () => {
     expect(await send('POST', path, 'carol')).toEqual({
-      status: 422,
+      status: 409,
       body: {
-        title: 'UnprocessableContent',
+        title: 'Conflict',
         detail: 'An unfinished journey already exists on this map.'
       }
     });
