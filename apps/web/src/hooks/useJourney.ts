@@ -418,6 +418,30 @@ export default function useJourney({
     onCheckin(pin);
   };
 
+  const resendArrivals = useEffectEvent(() => {
+    if (!uid) {
+      return;
+    }
+
+    for (const [pinId, arrival] of arrivalsRef.current) {
+      const pin = pinsRef.current.find((candidate) => candidate.id === pinId);
+
+      if (pin) {
+        performCheckin(pin, Date.parse(arrival.arrivedAt));
+      } else {
+        arrivalsRef.current.delete(pinId);
+      }
+    }
+  });
+
+  useEffect(() => {
+    const resend = () => resendArrivals();
+
+    window.addEventListener('online', resend);
+
+    return () => window.removeEventListener('online', resend);
+  }, []);
+
   const processPosition = (position: GeolocationPosition) => {
     onPosition(position);
 
