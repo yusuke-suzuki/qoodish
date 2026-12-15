@@ -44,6 +44,7 @@ import {
   coauthorships,
   comments,
   images,
+  journeys,
   maps,
   users
 } from './db/schema.ts';
@@ -55,6 +56,7 @@ import {
   sameIds,
   unownedImages
 } from './images.ts';
+import { liveJourney } from './journeys.ts';
 import { firstImageUrls } from './maps.ts';
 import { notNotifiedYet, recordNotification } from './notifications.ts';
 import { first, present } from './routing.ts';
@@ -104,6 +106,18 @@ function mapRefsQuery(db: Database, rows: readonly ChapterRow[]) {
     .where(inIds(maps.id, uniqueIds(rows.map((row) => row.mapId))));
 }
 
+function liveJourneysQuery(db: Database, rows: readonly ChapterRow[]) {
+  return db
+    .select({ id: journeys.id })
+    .from(journeys)
+    .where(
+      and(
+        inIds(journeys.id, uniqueIds(rows.map((row) => row.journeyId))),
+        liveJourney()
+      )
+    );
+}
+
 function revisionImageUrl(
   urls: Map<number, string>,
   revisionId: number | null
@@ -113,6 +127,7 @@ function revisionImageUrl(
 
 export type ChapterParts = {
   row: ChapterRow;
+  journeyId: number | null;
   author: UserRow;
   map: MapRef | null;
   journal: JournalRef | null;
@@ -130,18 +145,18 @@ export async function loadChapters(
   }
 
   const userIds = uniqueIds(rows.map((row) => row.userId));
-  const [authors, journalRefs, mapRefs, revisionImages, likes] = await db.batch(
-    [
+  const [authors, journalRefs, mapRefs, liveJourneys, revisionImages, likes] =
+    await db.batch([
       usersQuery(db, userIds),
       journalsQuery(db, userIds),
       mapRefsQuery(db, rows),
+      liveJourneysQuery(db, rows),
       chapterImagesQuery(
         db,
         uniqueIds(rows.map((row) => row.currentRevisionId))
       ),
       likesQuery(db, 'Chapter', idList(rows.map((row) => row.id)), viewerId)
-    ]
-  );
+    ]);
 
   const authorsById = new Map<number, UserRow>(
     authors.map((author) => [author.id, author])
@@ -150,6 +165,7 @@ export async function loadChapters(
     journalRefs.map((journal) => [journal.userId, journal])
   );
   const mapsById = new Map(mapRefs.map((map) => [map.id, map]));
+  const liveJourneyIds = new Set(liveJourneys.map((journey) => journey.id));
   const imageUrls = firstImageUrls(revisionImages);
   const likesOf = likesByVotable(likes);
 
@@ -166,6 +182,12 @@ export async function loadChapters(
     return [
       {
         row,
+        journeyId:
+          row.status !== 'deleted' &&
+          row.journeyId !== null &&
+          liveJourneyIds.has(row.journeyId)
+            ? row.journeyId
+            : null,
         author,
         map: map
           ? { id: map.id, name: map.name, private: map.private as boolean }
@@ -178,11 +200,11 @@ export async function loadChapters(
   });
 }
 
-export function chapterAttributes(row: ChapterRow) {
+export function chapterAttributes(row: ChapterRow, journeyId: number | null) {
   return {
     id: row.id,
     map_id: row.mapId,
-    journey_id: row.status === 'deleted' ? null : row.journeyId,
+    journey_id: journeyId,
     title: row.title,
     status: row.status as ChapterStatus,
     content: JSON.parse(row.content) as ChapterContent,
@@ -196,22 +218,23 @@ export async function guestChapters(
 ): Promise<GuestChapter[]> {
   const parts = await loadChapters(db, rows);
 
-  return parts.flatMap(({ row, author, map, journal, imageUrl, likes }) =>
-    map
-      ? [
-          {
-            ...chapterAttributes(row),
-            map_id: map.id,
-            ...primaryImage(imageUrl),
-            author: chapterAuthor(author),
-            map,
-            journal,
-            likes_count: likes.likes,
-            created_at: row.createdAt,
-            updated_at: row.updatedAt
-          }
-        ]
-      : []
+  return parts.flatMap(
+    ({ row, journeyId, author, map, journal, imageUrl, likes }) =>
+      map
+        ? [
+            {
+              ...chapterAttributes(row, journeyId),
+              map_id: map.id,
+              ...primaryImage(imageUrl),
+              author: chapterAuthor(author),
+              map,
+              journal,
+              likes_count: likes.likes,
+              created_at: row.createdAt,
+              updated_at: row.updatedAt
+            }
+          ]
+        : []
   );
 }
 
@@ -256,18 +279,20 @@ export async function viewerChapters(
 ): Promise<Chapter[]> {
   const parts = await loadChapters(db, rows, viewer.id);
 
-  return parts.map(({ row, author, map, journal, imageUrl, likes }) => ({
-    ...chapterAttributes(row),
-    ...primaryImage(imageUrl),
-    author: { ...chapterAuthor(author), ...relation(viewer, author.id) },
-    map,
-    journal,
-    editable: row.userId === viewer.id,
-    liked: likes.liked,
-    likes_count: likes.likes,
-    created_at: row.createdAt,
-    updated_at: row.updatedAt
-  }));
+  return parts.map(
+    ({ row, journeyId, author, map, journal, imageUrl, likes }) => ({
+      ...chapterAttributes(row, journeyId),
+      ...primaryImage(imageUrl),
+      author: { ...chapterAuthor(author), ...relation(viewer, author.id) },
+      map,
+      journal,
+      editable: row.userId === viewer.id,
+      liked: likes.liked,
+      likes_count: likes.likes,
+      created_at: row.createdAt,
+      updated_at: row.updatedAt
+    })
+  );
 }
 
 export async function viewerChapterDetails(

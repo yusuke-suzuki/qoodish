@@ -13,12 +13,14 @@ import {
   asc,
   desc,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
   max,
   ne,
   notExists,
+  or,
   type SQL,
   type SQLWrapper,
   sql
@@ -40,9 +42,14 @@ import {
   images,
   journeyCheckinImages,
   journeyCheckins,
+  journeyDeletions,
+  journeyRestorations,
   journeys,
   maps,
-  milestones
+  milestoneDeletions,
+  milestoneRestorations,
+  milestones,
+  pins
 } from './db/schema.ts';
 import {
   decryptAttribute,
@@ -63,7 +70,11 @@ import { first, present } from './routing.ts';
 import { characters, withoutCarriageReturns } from './text.ts';
 import { parseTimestamp } from './timestamps.ts';
 import { imageIds, optionalId } from './validation.ts';
-import type { Viewer } from './visibility.ts';
+import {
+  referenceableMap,
+  referenceablePin,
+  type Viewer
+} from './visibility.ts';
 
 const ENCODED_PATH_LIMIT = 1_000_000;
 const CHECKIN_NOTE_LIMIT = 500;
@@ -131,6 +142,53 @@ function mapRef(row: JourneyRow): MapRef | null {
 }
 
 const recorded = ne(journeyCheckins.status, 'deleted');
+
+function unrestoredJourneyDeletion(journeyId: SQLWrapper) {
+  return qb
+    .select({ id: journeyDeletions.id })
+    .from(journeyDeletions)
+    .where(
+      and(
+        eq(journeyDeletions.journeyId, journeyId),
+        notExists(
+          qb
+            .select({ id: journeyRestorations.id })
+            .from(journeyRestorations)
+            .where(
+              eq(journeyRestorations.journeyDeletionId, journeyDeletions.id)
+            )
+        )
+      )
+    );
+}
+
+export function liveJourney(): SQL {
+  return notExists(unrestoredJourneyDeletion(journeys.id));
+}
+
+function unrestoredMilestoneDeletion(milestoneId: SQLWrapper) {
+  return qb
+    .select({ id: milestoneDeletions.id })
+    .from(milestoneDeletions)
+    .where(
+      and(
+        eq(milestoneDeletions.milestoneId, milestoneId),
+        notExists(
+          qb
+            .select({ id: milestoneRestorations.id })
+            .from(milestoneRestorations)
+            .where(
+              eq(
+                milestoneRestorations.milestoneDeletionId,
+                milestoneDeletions.id
+              )
+            )
+        )
+      )
+    );
+}
+
+const liveMilestone = notExists(unrestoredMilestoneDeletion(milestones.id));
 
 function milestoneOf(milestone: typeof milestones.$inferSelect): Milestone {
   return {
@@ -219,7 +277,7 @@ export async function journeySummaries(
   db: Database,
   userId: number
 ): Promise<JourneySummary[]> {
-  const ownJourneys = eq(journeys.userId, userId);
+  const ownJourneys = and(eq(journeys.userId, userId), liveJourney());
   const ownCheckins = and(
     inArray(
       journeyCheckins.journeyId,
@@ -234,7 +292,10 @@ export async function journeySummaries(
         chapterTitle: chapters.title,
         chapterStatus: chapters.status,
         milestonesCount: db
-          .$count(milestones, eq(milestones.journeyId, journeys.id))
+          .$count(
+            milestones,
+            and(eq(milestones.journeyId, journeys.id), liveMilestone)
+          )
           .as('milestones_count'),
         checkinsCount: db
           .$count(
@@ -306,7 +367,7 @@ export async function journeyDetail(
     db
       .select()
       .from(milestones)
-      .where(eq(milestones.journeyId, row.id))
+      .where(and(eq(milestones.journeyId, row.id), liveMilestone))
       .orderBy(asc(milestones.position)),
     db
       .select()
@@ -431,7 +492,8 @@ function unfinishedJourneyOf(userId: number, mapId: SQLWrapper) {
       and(
         eq(journeys.userId, userId),
         eq(journeys.mapId, mapId),
-        isNull(journeys.finishedAt)
+        isNull(journeys.finishedAt),
+        liveJourney()
       )
     );
 }
@@ -518,6 +580,7 @@ export function ownedJourney(
   return and(
     eq(journeys.id, journeyId),
     eq(journeys.userId, userId),
+    liveJourney(),
     condition
   );
 }
@@ -654,19 +717,109 @@ export async function destroyJourney(
   db: Database,
   owner: JourneyOwner
 ): Promise<void> {
-  const journeyIds = db
-    .select({ id: journeys.id })
-    .from(journeys)
-    .where(ownedJourney(owner));
-  const results = await db.batch([
-    ...journeyDependentsDeletion(db, journeyIds),
+  first(
+    await db
+      .insert(journeyDeletions)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            createdAt: selected(currentTimestamp(), 'created_at'),
+            journeyId: journeys.id
+          })
+          .from(journeys)
+          .where(ownedJourney(owner))
+      )
+      .returning({ id: journeyDeletions.id })
+  );
+}
+
+export async function restoreJourney(
+  db: Database,
+  viewer: Viewer,
+  journeyId: number
+): Promise<void> {
+  const userId = viewer.id;
+  const deleted = and(
+    eq(journeys.id, journeyId),
+    eq(journeys.userId, userId),
+    eq(journeyDeletions.journeyId, journeys.id),
+    notExists(
+      qb
+        .select({ id: journeyRestorations.id })
+        .from(journeyRestorations)
+        .where(eq(journeyRestorations.journeyDeletionId, journeyDeletions.id))
+    )
+  );
+  const deletedJourneyQuery = () =>
     db
-      .delete(journeys)
-      .where(ownedJourney(owner))
-      .returning({ id: journeys.id })
+      .select({
+        deletionId: journeyDeletions.id,
+        mapId: journeys.mapId,
+        finishedAt: journeys.finishedAt
+      })
+      .from(journeyDeletions)
+      .innerJoin(journeys, eq(journeys.id, journeyDeletions.journeyId))
+      .where(deleted);
+  const journey = first(await deletedJourneyQuery());
+  const unfinishedOnMap = journey.finishedAt === null && journey.mapId !== null;
+  const readableMapIds = db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(referenceableMap(viewer));
+
+  if (unfinishedOnMap) {
+    first(
+      await db
+        .select({ id: maps.id })
+        .from(maps)
+        .where(
+          and(eq(maps.id, journey.mapId ?? 0), inArray(maps.id, readableMapIds))
+        )
+    );
+  }
+
+  const noOtherUnfinished = unfinishedOnMap
+    ? and(
+        inArray(journeys.mapId, readableMapIds),
+        notExists(unfinishedJourneyOf(userId, sql`${journey.mapId}`))
+      )
+    : undefined;
+  const [restored] = await db
+    .insert(journeyRestorations)
+    .select(
+      db
+        .select({
+          id: generatedId(),
+          createdAt: selected(currentTimestamp(), 'created_at'),
+          journeyDeletionId: journeyDeletions.id
+        })
+        .from(journeyDeletions)
+        .innerJoin(journeys, eq(journeys.id, journeyDeletions.journeyId))
+        .where(and(deleted, noOtherUnfinished))
+    )
+    .onConflictDoNothing()
+    .returning({ id: journeyRestorations.id });
+
+  if (restored) {
+    return;
+  }
+
+  const [[stillDeleted], [otherUnfinished]] = await db.batch([
+    deletedJourneyQuery(),
+    db
+      .select({ id: journeys.id })
+      .from(journeys)
+      .where(
+        inArray(journeys.id, unfinishedJourneyOf(userId, sql`${journey.mapId}`))
+      )
   ]);
 
-  first(results[results.length - 1] as { id: number }[]);
+  if (!stillDeleted || !unfinishedOnMap || !otherUnfinished) {
+    throw new ApiError('NotFound');
+  }
+
+  throw ApiError.refused(['duplicate_unfinished_journey']);
 }
 
 function pinErrors(journey: JourneyRecord, pin: PinRow): MessageKey[] {
@@ -709,45 +862,121 @@ export async function addMilestone(
   assertValid(pinErrors(journey, pin));
 
   const now = currentTimestamp();
-  const [added] = await db
-    .insert(milestones)
-    .select(
-      db
-        .select({
-          id: generatedId(),
-          createdAt: selected(now, 'created_at'),
-          journeyId: journeys.id,
-          latitude: selected(pin.latitude, 'latitude'),
-          longitude: selected(pin.longitude, 'longitude'),
-          name: selected(pin.name, 'name'),
-          pinId: selected(pin.id, 'pin_id'),
-          position: sql<number>`${scalar(
-            qb
-              .select({
-                position:
-                  sql<number>`coalesce(max(${milestones.position}), 0) + 1`.as(
-                    'position'
+  const unfinished = and(
+    eq(journeys.id, journey.id),
+    unfinishedJourney,
+    liveJourney()
+  );
+  const unfinishedJourneyIds = db
+    .select({ id: journeys.id })
+    .from(journeys)
+    .where(unfinished);
+  const samePin = and(
+    eq(milestones.journeyId, journey.id),
+    eq(milestones.pinId, pin.id)
+  );
+  const spot = {
+    latitude: pin.latitude,
+    longitude: pin.longitude,
+    name: pin.name
+  };
+  const nextPosition = sql<number>`${scalar(
+    qb
+      .select({
+        position: sql<number>`coalesce(max(${milestones.position}), 0) + 1`.as(
+          'position'
+        )
+      })
+      .from(milestones)
+      .where(eq(milestones.journeyId, journey.id))
+  )}`;
+  const [[revived], , [added]] = await db.batch([
+    db
+      .update(milestones)
+      .set({ ...spot, position: nextPosition, updatedAt: now })
+      .where(
+        and(
+          samePin,
+          exists(unrestoredMilestoneDeletion(milestones.id)),
+          inArray(milestones.journeyId, unfinishedJourneyIds)
+        )
+      )
+      .returning(),
+    db
+      .insert(milestoneRestorations)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            createdAt: selected(now, 'created_at'),
+            milestoneDeletionId: milestoneDeletions.id
+          })
+          .from(milestoneDeletions)
+          .innerJoin(
+            milestones,
+            eq(milestones.id, milestoneDeletions.milestoneId)
+          )
+          .where(
+            and(
+              samePin,
+              inArray(milestones.journeyId, unfinishedJourneyIds),
+              notExists(
+                qb
+                  .select({ id: milestoneRestorations.id })
+                  .from(milestoneRestorations)
+                  .where(
+                    eq(
+                      milestoneRestorations.milestoneDeletionId,
+                      milestoneDeletions.id
+                    )
                   )
-              })
-              .from(milestones)
-              .where(eq(milestones.journeyId, journey.id))
-          )}`.as('position'),
-          updatedAt: selected(now, 'updated_at')
-        })
-        .from(journeys)
-        .where(and(eq(journeys.id, journey.id), unfinishedJourney))
-    )
-    .onConflictDoNothing()
-    .returning();
+              )
+            )
+          )
+      )
+      .onConflictDoNothing(),
+    db
+      .insert(milestones)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            createdAt: selected(now, 'created_at'),
+            journeyId: journeys.id,
+            latitude: selected(spot.latitude, 'latitude'),
+            longitude: selected(spot.longitude, 'longitude'),
+            name: selected(spot.name, 'name'),
+            pinId: selected(pin.id, 'pin_id'),
+            position: nextPosition.as('position'),
+            updatedAt: selected(now, 'updated_at')
+          })
+          .from(journeys)
+          .where(unfinished)
+      )
+      .onConflictDoNothing()
+      .returning()
+  ]);
+
+  if (revived) {
+    return milestoneOf(revived);
+  }
 
   if (!added) {
-    const [duplicate] = await db
-      .select({ id: milestones.id })
-      .from(milestones)
-      .where(
-        and(eq(milestones.journeyId, journey.id), eq(milestones.pinId, pin.id))
-      )
-      .limit(1);
+    const [[liveRow], [duplicate]] = await db.batch([
+      db
+        .select({ id: journeys.id })
+        .from(journeys)
+        .where(and(eq(journeys.id, journey.id), liveJourney())),
+      db
+        .select({ id: milestones.id })
+        .from(milestones)
+        .where(and(samePin, liveMilestone))
+        .limit(1)
+    ]);
+
+    if (!liveRow) {
+      throw new ApiError('NotFound');
+    }
 
     throw ApiError.refused([
       duplicate ? 'duplicate_milestone' : 'journey_already_finished'
@@ -757,31 +986,102 @@ export async function addMilestone(
   return milestoneOf(added);
 }
 
+type MilestoneOwner = {
+  userId: number;
+  journeyId: number;
+  milestoneId: number;
+};
+
+function ownedMilestone(
+  db: Database,
+  { userId, journeyId, milestoneId }: MilestoneOwner
+): SQL | undefined {
+  return and(
+    eq(milestones.id, milestoneId),
+    inArray(
+      milestones.journeyId,
+      db
+        .select({ id: journeys.id })
+        .from(journeys)
+        .where(ownedJourney({ userId, journeyId }, unfinishedJourney))
+    )
+  );
+}
+
 export async function removeMilestone(
   db: Database,
-  {
-    userId,
-    journeyId,
-    milestoneId
-  }: { userId: number; journeyId: number; milestoneId: number }
+  owner: MilestoneOwner
 ): Promise<void> {
-  const removed = await db
-    .delete(milestones)
-    .where(
-      and(
-        eq(milestones.id, milestoneId),
-        inArray(
-          milestones.journeyId,
-          db
-            .select({ id: journeys.id })
-            .from(journeys)
-            .where(ownedJourney({ userId, journeyId }, unfinishedJourney))
-        )
+  first(
+    await db
+      .insert(milestoneDeletions)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            createdAt: selected(currentTimestamp(), 'created_at'),
+            milestoneId: milestones.id
+          })
+          .from(milestones)
+          .where(and(ownedMilestone(db, owner), liveMilestone))
       )
-    )
-    .returning({ id: milestones.id });
+      .returning({ id: milestoneDeletions.id })
+  );
+}
 
-  first(removed);
+export async function restoreMilestone(
+  db: Database,
+  viewer: Viewer,
+  owner: MilestoneOwner
+): Promise<Milestone> {
+  const referenceable = or(
+    isNull(milestones.pinId),
+    inArray(
+      milestones.pinId,
+      db.select({ id: pins.id }).from(pins).where(referenceablePin(viewer))
+    )
+  );
+  const [restored, restoredMilestones] = await db.batch([
+    db
+      .insert(milestoneRestorations)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            createdAt: selected(currentTimestamp(), 'created_at'),
+            milestoneDeletionId: milestoneDeletions.id
+          })
+          .from(milestoneDeletions)
+          .innerJoin(
+            milestones,
+            eq(milestones.id, milestoneDeletions.milestoneId)
+          )
+          .where(
+            and(
+              ownedMilestone(db, owner),
+              referenceable,
+              notExists(
+                qb
+                  .select({ id: milestoneRestorations.id })
+                  .from(milestoneRestorations)
+                  .where(
+                    eq(
+                      milestoneRestorations.milestoneDeletionId,
+                      milestoneDeletions.id
+                    )
+                  )
+              )
+            )
+          )
+      )
+      .onConflictDoNothing()
+      .returning({ id: milestoneRestorations.id }),
+    db.select().from(milestones).where(eq(milestones.id, owner.milestoneId))
+  ]);
+
+  first(restored);
+
+  return milestoneOf(first(restoredMilestones));
 }
 
 function periodErrors(
