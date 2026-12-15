@@ -249,6 +249,24 @@ function stillTrue(db: Database): SQL | undefined {
             )
           )
       )
+    ),
+    or(
+      ne(notifications.key, 'comment'),
+      eq(notifications.notifiableType, 'Comment'),
+      exists(
+        db
+          .select({ id: comments.id })
+          .from(comments)
+          .where(
+            and(
+              eq(comments.commentableType, notifications.notifiableType),
+              eq(comments.commentableId, notifications.notifiableId),
+              eq(comments.userId, notifications.notifierId),
+              ne(comments.status, 'deleted'),
+              visible(comments.id, 'Comment')
+            )
+          )
+      )
     )
   );
 }

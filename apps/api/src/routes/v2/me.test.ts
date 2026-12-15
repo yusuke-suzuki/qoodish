@@ -272,6 +272,45 @@ describe('GET /v2/me/notifications', () => {
     }
   });
 
+  it('leaves out a comment once it is deleted', async () => {
+    const db = database(env.DB);
+
+    await db.insert(notifications).values({
+      id: 301,
+      key: 'comment',
+      notifiableType: 'Chapter',
+      notifiableId: ids.noodleStory,
+      notifierType: 'User',
+      notifierId: ids.bob,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      read: false,
+      createdAt: at(13),
+      updatedAt: at(13)
+    });
+
+    try {
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([
+        301, 10, 6, 5, 4, 3
+      ]);
+
+      await db
+        .update(comments)
+        .set({ status: 'deleted' })
+        .where(eq(comments.id, ids.chapterComment));
+
+      expect(await idsOf('/v2/me/notifications', 'alice')).toEqual([
+        10, 6, 5, 4, 3
+      ]);
+    } finally {
+      await db
+        .update(comments)
+        .set({ status: 'published' })
+        .where(eq(comments.id, ids.chapterComment));
+      await db.delete(notifications).where(eq(notifications.id, 301));
+    }
+  });
+
   it('leaves out a like once it is taken back', async () => {
     const db = database(env.DB);
 
