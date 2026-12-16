@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
+import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { database } from '../db/client.ts';
-import { blocks } from '../db/schema.ts';
+import { database, timestampAgo } from '../db/client.ts';
+import { blocks, commentRevisions } from '../db/schema.ts';
 import { get, idsOf, send } from '../test/client.ts';
 import {
   chapterVotesBy,
@@ -19,6 +20,7 @@ beforeAll(async () => {
   await seedRelations(env.DB);
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const db = () => database(env.DB);
 
 describe('chapters', () => {
@@ -332,5 +334,26 @@ describe('DELETE /chapters/:chapterId/comments/:id', () => {
     expect((await restore('alice')).status).toBe(404);
     expect((await restore('bob')).status).toBe(200);
     expect(await idsOf(path, 'bob')).toContain(created.body.id);
+  });
+
+  it('stops restoring a comment a day after it was deleted', async () => {
+    const path = `/chapters/${ids.noodleStory}/comments`;
+    const created = await send('POST', path, 'bob', { comment: 'Third' });
+
+    await send('DELETE', `${path}/${created.body.id}`, 'bob');
+    await db()
+      .update(commentRevisions)
+      .set({ createdAt: timestampAgo(DAY_MS + 60 * 1000) })
+      .where(
+        and(
+          eq(commentRevisions.commentId, created.body.id),
+          eq(commentRevisions.status, 'deleted')
+        )
+      );
+
+    expect(
+      (await send('POST', `${path}/${created.body.id}/restore`, 'bob')).status
+    ).toBe(404);
+    expect(await idsOf(path, 'bob')).not.toContain(created.body.id);
   });
 });

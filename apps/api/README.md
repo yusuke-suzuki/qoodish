@@ -125,7 +125,7 @@ A notification tells a user what someone else did to them or to their content. L
 | `note_deleted`     | The writer of the note                            | The author of the map deletes the note, or deletes its pin while the note is on it | The deletion stands: undoing it takes the notice back                                          | The map                       |
 
 - No one is told about their own action, and nothing is recorded across a block. A user who blocks or mutes the notifier is neither shown nor pushed their notifications.
-- Notifications are kept as they were recorded, and listing them decides which still hold: a notice about content that was deleted, removed by moderation or left on a map that is gone is not listed, nor pushed, nor marked read. They are deleted only along with an account: the recipient's, the notifier's, or that of the author of the content they are about.
+- Notifications are kept as they were recorded, and listing them decides which still hold: a notice about content that was deleted, removed by moderation or left on a map that is gone is not listed, nor pushed, nor marked read. They are deleted along with an account (the recipient's, the notifier's, or that of the author of the content they are about) and along with the content they are about when it is purged.
 - A user is told once per notifier about the same like, publication or deleted note, even if it is undone and done again.
 - Each notification of a key is pushed to the recipient's registered browsers unless they turned that key off in their preferences; every key is on until they do. A `note_deleted` notice is only listed: the writer can do nothing about the deletion, so it has neither a push nor a preference.
 - An invitation notice stays as a record of the invitation whatever its answer, which the invitations list shows.
@@ -138,7 +138,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 | ------------------------- | --------------------------------------------- | -------------- | ----------------------------------------------------------- |
 | Map, pin                  | A collection of places that coauthors share   | 30 days        | Everything on it, including what others added               |
 | Note                      | A post that others react to                   | 30 days        | Its revisions, its images, and the comments and likes on it |
-| Comment                   | A short remark                                | 1 day          | Its revisions and the likes on it                           |
+| Comment                   | A short remark                                | 1 day          | Its revisions, the likes on it and the notices about it     |
 | Chapter, journal          | A piece of writing                            | 30 days        | Its revisions, its images, and the comments and likes on it |
 | Journey                   | The record of a trip                          | 30 days        | Its milestones, checkins, photos and path                   |
 | Checkin                   | Where the traveller was at a moment           | 1 day          | Its photos                                                  |
@@ -151,7 +151,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
 - Deleting an account deletes at once everything the account owns, deleted content included.
 - Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
-- Purging is in place for journeys, checkins and milestones. Other deleted content is kept until its purge is in place, which brings the hold for reported content along with the first reportable content it purges.
+- Purging is in place for journeys, checkins, milestones and comments. Other deleted content is kept until its purge is in place.
 
 ## Data model
 

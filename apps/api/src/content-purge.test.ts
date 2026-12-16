@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   completeImageDeletions,
@@ -13,6 +13,8 @@ import {
   chapterRevisionImages,
   chapterRevisions,
   chapters,
+  commentRevisions,
+  comments,
   imageDeletions,
   images,
   journeyCheckinDeletions,
@@ -22,7 +24,11 @@ import {
   journeys,
   milestoneDeletions,
   milestoneRestorations,
-  milestones
+  milestones,
+  moderationDecisions,
+  notifications,
+  reports,
+  votes
 } from './db/schema.ts';
 import { checkinImage, seedMe } from './test/me.ts';
 import { at, IMAGE_BASE, ids, seedWorld } from './test/world.ts';
@@ -372,5 +378,222 @@ describe('purging deleted journeys', () => {
     await run(checkinsOfJourneyTwo.slice(1));
     expect(await journeyTwo()).toEqual([]);
     expect(await foreignKeyViolations()).toEqual([]);
+  });
+});
+
+async function deletedComment(body: string, deletedAt: string) {
+  const [comment] = await db()
+    .insert(comments)
+    .values({
+      body,
+      commentableType: 'Note',
+      commentableId: 1,
+      userId: ids.bob,
+      status: 'deleted',
+      createdAt: at(1),
+      updatedAt: deletedAt
+    })
+    .returning({ id: comments.id });
+  const commentId = comment?.id ?? 0;
+  const [, deletion] = await db()
+    .insert(commentRevisions)
+    .values([
+      {
+        body,
+        commentId,
+        userId: ids.bob,
+        createdAt: at(1),
+        updatedAt: at(1)
+      },
+      {
+        body,
+        commentId,
+        userId: ids.bob,
+        status: 'deleted',
+        createdAt: deletedAt,
+        updatedAt: deletedAt
+      }
+    ])
+    .returning({ id: commentRevisions.id });
+
+  await db()
+    .update(comments)
+    .set({ currentRevisionId: deletion?.id ?? 0 })
+    .where(eq(comments.id, commentId));
+  await db()
+    .insert(votes)
+    .values({
+      votableType: 'Comment',
+      votableId: commentId,
+      voterType: 'User',
+      voterId: ids.alice,
+      voteFlag: true,
+      createdAt: at(2),
+      updatedAt: at(2)
+    });
+  await db()
+    .insert(notifications)
+    .values({
+      key: 'liked',
+      notifiableType: 'Comment',
+      notifiableId: commentId,
+      notifierType: 'User',
+      notifierId: ids.alice,
+      recipientType: 'User',
+      recipientId: ids.bob,
+      createdAt: at(2),
+      updatedAt: at(2)
+    });
+
+  return commentId;
+}
+
+async function reportComment(commentId: number, reportedAt: string) {
+  await db().insert(reports).values({
+    category: 'spam',
+    locale: 'en',
+    moderatableType: 'Comment',
+    moderatableId: commentId,
+    reporterId: ids.carol,
+    createdAt: reportedAt
+  });
+}
+
+async function decideOnComment(commentId: number, decidedAt: string) {
+  await db().insert(moderationDecisions).values({
+    moderatableType: 'Comment',
+    moderatableId: commentId,
+    outcome: 'kept',
+    reason: 'Fine.',
+    createdAt: decidedAt
+  });
+}
+
+async function leftOf(commentIds: number[]) {
+  const [commentRows, revisionRows, voteRows, notificationRows] =
+    await db().batch([
+      db()
+        .select({ id: comments.id })
+        .from(comments)
+        .where(inArray(comments.id, commentIds)),
+      db()
+        .select({ id: commentRevisions.commentId })
+        .from(commentRevisions)
+        .where(inArray(commentRevisions.commentId, commentIds)),
+      db()
+        .select({ id: votes.votableId })
+        .from(votes)
+        .where(
+          and(
+            eq(votes.votableType, 'Comment'),
+            inArray(votes.votableId, commentIds)
+          )
+        ),
+      db()
+        .select({ id: notifications.notifiableId })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.notifiableType, 'Comment'),
+            inArray(notifications.notifiableId, commentIds)
+          )
+        )
+    ]);
+  const distinct = (rows: { id: number | null }[]) =>
+    [...new Set(rows.map(({ id }) => id))].sort();
+
+  return {
+    comments: distinct(commentRows),
+    revisions: distinct(revisionRows),
+    votes: distinct(voteRows),
+    notifications: distinct(notificationRows)
+  };
+}
+
+describe('purging deleted comments', () => {
+  it('purges a comment deleted more than a day ago with its revisions, likes and notices, keeping the reports on it', async () => {
+    const expired = await deletedComment(
+      'Expired',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+    const recent = await deletedComment('Recent', timestampAgo(HOUR_MS));
+    const longDecided = await deletedComment(
+      'Decided long ago',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+
+    await reportComment(longDecided, timestampAgo(200 * DAY_MS));
+    await decideOnComment(longDecided, timestampAgo(190 * DAY_MS));
+
+    const { planned } = await purge();
+
+    expect(planned.commentIds).toEqual([expired, longDecided]);
+    expect(await leftOf([expired, recent, longDecided])).toEqual({
+      comments: [recent],
+      revisions: [recent],
+      votes: [recent],
+      notifications: [recent]
+    });
+    expect(
+      await db()
+        .select({ id: reports.id })
+        .from(reports)
+        .where(eq(reports.moderatableId, longDecided))
+    ).toHaveLength(1);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps a deleted comment while a report on it awaits a decision or its decision can be appealed', async () => {
+    const pending = await deletedComment(
+      'Pending report',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+    const appealable = await deletedComment(
+      'Appealable',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+
+    await reportComment(pending, timestampAgo(2 * DAY_MS));
+    await reportComment(appealable, timestampAgo(30 * DAY_MS));
+    await decideOnComment(appealable, timestampAgo(20 * DAY_MS));
+
+    const { planned } = await purge();
+
+    expect(planned.commentIds).toEqual([]);
+    expect((await leftOf([pending, appealable])).comments).toEqual(
+      [pending, appealable].sort()
+    );
+  });
+
+  it('keeps a planned comment that was restored before the purge ran', async () => {
+    const restored = await deletedComment(
+      'Restored',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+    const purgedAt = Date.now();
+    const planned = await planPurge(env, purgedAt);
+    const [revision] = await db()
+      .insert(commentRevisions)
+      .values({
+        body: 'Restored',
+        commentId: restored,
+        userId: ids.bob,
+        createdAt: timestampAgo(0),
+        updatedAt: timestampAgo(0)
+      })
+      .returning({ id: commentRevisions.id });
+
+    await db()
+      .update(comments)
+      .set({ status: 'published', currentRevisionId: revision?.id ?? 0 })
+      .where(eq(comments.id, restored));
+    await purgeRecords(env, planned);
+
+    expect(planned.commentIds).toEqual([restored]);
+    expect(await leftOf([restored])).toMatchObject({
+      comments: [restored],
+      votes: [restored],
+      notifications: [restored]
+    });
   });
 });

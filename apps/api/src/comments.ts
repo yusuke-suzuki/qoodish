@@ -4,6 +4,7 @@ import {
   asc,
   eq,
   exists,
+  gt,
   inArray,
   max,
   ne,
@@ -19,6 +20,7 @@ import {
   reviseUntilCurrent,
   scalar,
   selected,
+  timestampAgo,
   unrevisedRecord
 } from './db/client.ts';
 import {
@@ -43,6 +45,7 @@ import {
 import { enqueueWebPush, type WebPushMessage } from './web-push.ts';
 
 const COMMENT_LIMIT = 500;
+export const COMMENT_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 type CommentableType = 'Note' | 'Chapter';
 
@@ -310,7 +313,11 @@ export async function restorableComment(
               .where(
                 and(
                   eq(commentRevisions.id, comments.currentRevisionId),
-                  eq(commentRevisions.userId, userId)
+                  eq(commentRevisions.userId, userId),
+                  gt(
+                    commentRevisions.createdAt,
+                    timestampAgo(COMMENT_RETENTION_MS)
+                  )
                 )
               )
           )
