@@ -33,9 +33,18 @@ export function useUndo() {
   };
 }
 
-let shownUndo: SnackbarKey | undefined;
+let shownUndo: { id: SnackbarKey; scope?: string } | undefined;
+const endedScopes = new Set<string>();
 
 const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
+
+export function endUndoScope(scope: string) {
+  endedScopes.add(scope);
+
+  if (shownUndo?.scope === scope) {
+    closeSnackbar(shownUndo.id);
+  }
+}
 
 export default function useUndoSnackbar() {
   const dictionary = useDictionary();
@@ -46,13 +55,22 @@ export default function useUndoSnackbar() {
     message: string,
     restore: Restore<T>,
     onRestored: (restored?: T | null) => void = () => router.refresh(),
-    restorableForMs = Number.POSITIVE_INFINITY
+    {
+      restorableForMs = Number.POSITIVE_INFINITY,
+      scope
+    }: { restorableForMs?: number; scope?: string } = {}
   ) => {
     let undone = false;
     const restorableUntil = Date.now() + restorableForMs;
 
     if (shownUndo !== undefined) {
-      closeSnackbar(shownUndo);
+      closeSnackbar(shownUndo.id);
+    }
+
+    if (scope !== undefined && endedScopes.has(scope)) {
+      shownUndo = undefined;
+      enqueueSnackbar(message, { variant: 'success' });
+      return;
     }
 
     let closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +92,7 @@ export default function useUndoSnackbar() {
       );
     };
 
-    shownUndo = enqueueSnackbar(message, {
+    const snackbarId = enqueueSnackbar(message, {
       variant: 'success',
       preventDuplicate: false,
       persist: true,
@@ -108,6 +126,7 @@ export default function useUndoSnackbar() {
       )
     });
 
-    closeWhenRestorePeriodEnds(shownUndo);
+    shownUndo = { id: snackbarId, scope };
+    closeWhenRestorePeriodEnds(snackbarId);
   };
 }

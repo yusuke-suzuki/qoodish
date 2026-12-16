@@ -68,7 +68,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime, {
   LOCAL_DATE_TIME_PLACEHOLDER
 } from '../../hooks/useLocalDateTime.ts';
-import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import { toDatetimeLocal } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
@@ -80,6 +80,7 @@ import {
   CHECKIN_RESTORABLE_FOR_MS,
   JOURNEY_RESTORABLE_FOR_MS
 } from '../../utils/restorablePeriods.ts';
+import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
@@ -369,7 +370,7 @@ export default function JourneyDetailView({
         );
         setCheckins(checkinsRef.current);
       },
-      CHECKIN_RESTORABLE_FOR_MS
+      { restorableForMs: CHECKIN_RESTORABLE_FOR_MS }
     );
   };
 
@@ -399,6 +400,7 @@ export default function JourneyDetailView({
       deletePaused(uid, journey.id);
     }
 
+    endUndoScope(journeyMilestonesUndoScope(journey.id));
     setEnded(true);
     setEndOpen(false);
     router.refresh();
@@ -418,7 +420,7 @@ export default function JourneyDetailView({
       dictionary['delete journey success'],
       () => restoreJourney(journey.id),
       undefined,
-      JOURNEY_RESTORABLE_FOR_MS
+      { restorableForMs: JOURNEY_RESTORABLE_FOR_MS }
     );
     setDeleteOpen(false);
     router.replace(`/${lang}/journeys`);

@@ -80,7 +80,7 @@ function UserJourneys({
         });
         router.refresh();
       },
-      JOURNEY_RESTORABLE_FOR_MS
+      { restorableForMs: JOURNEY_RESTORABLE_FOR_MS }
     );
     setDeleteTarget(null);
     router.refresh();

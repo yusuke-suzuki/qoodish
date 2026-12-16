@@ -19,7 +19,7 @@ import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
-import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
@@ -29,6 +29,7 @@ import {
   CHECKIN_RESTORABLE_FOR_MS,
   MILESTONE_RESTORABLE_FOR_MS
 } from '../../utils/restorablePeriods.ts';
+import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
 import ReportDialog from '../common/ReportDialog.tsx';
 import EndJourneyDialog from '../journeys/EndJourneyDialog.tsx';
 import JourneyFab from '../journeys/JourneyFab.tsx';
@@ -202,9 +203,15 @@ export default function MapDetailView({
         return { success: true };
       },
       () => {},
-      checkinJourneyId !== null
-        ? CHECKIN_RESTORABLE_FOR_MS
-        : MILESTONE_RESTORABLE_FOR_MS
+      {
+        restorableForMs:
+          checkinJourneyId !== null
+            ? CHECKIN_RESTORABLE_FOR_MS
+            : MILESTONE_RESTORABLE_FOR_MS,
+        scope: removedMilestone
+          ? journeyMilestonesUndoScope(removedMilestone.journeyId)
+          : undefined
+      }
     );
   };
 
@@ -437,6 +444,7 @@ export default function MapDetailView({
       return;
     }
 
+    endUndoScope(journeyMilestonesUndoScope(finished.journey.id));
     setEndDialogOpen(false);
     setProgressOpen(false);
     router.push(`/${lang}/journeys/${finished.journey.id}`);
