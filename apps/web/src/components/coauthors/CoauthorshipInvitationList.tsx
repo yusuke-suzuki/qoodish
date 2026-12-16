@@ -92,8 +92,10 @@ function CoauthorshipInvitationList({ invitations }: Props) {
                 />
               }
               title={invitation.map.name}
-              titleTypographyProps={{ fontWeight: 600 }}
               subheader={`${invitation.inviter.name} ${dictionary['coauthor invitation message']}`}
+              slotProps={{
+                title: { sx: { fontWeight: 600 } }
+              }}
             />
             <CardActions sx={{ justifyContent: 'flex-end', px: 2, pb: 2 }}>
               <Button
