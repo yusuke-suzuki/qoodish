@@ -665,6 +665,38 @@ export const milestoneRestorations = sqliteTable(
   ]
 );
 
+export const journeyCheckinDeletions = sqliteTable(
+  'journey_checkin_deletions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    journeyCheckinId: integer('journey_checkin_id')
+      .notNull()
+      .references(() => journeyCheckins.id, { onDelete: 'cascade' })
+  },
+  (t) => [
+    index('index_journey_checkin_deletions_on_journey_checkin_id').on(
+      t.journeyCheckinId
+    )
+  ]
+);
+
+export const journeyCheckinRestorations = sqliteTable(
+  'journey_checkin_restorations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    journeyCheckinDeletionId: integer('journey_checkin_deletion_id')
+      .notNull()
+      .references(() => journeyCheckinDeletions.id, { onDelete: 'cascade' })
+  },
+  (t) => [
+    uniqueIndex(
+      'index_journey_checkin_restorations_on_journey_checkin_deletion_id'
+    ).on(t.journeyCheckinDeletionId)
+  ]
+);
+
 export const journals = sqliteTable(
   'journals',
   {

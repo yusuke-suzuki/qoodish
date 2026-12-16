@@ -14,6 +14,8 @@ import {
   journalBookmarks,
   journalRevisions,
   journals,
+  journeyCheckinDeletions,
+  journeyCheckinRestorations,
   journeyCheckins,
   journeyDeletions,
   journeyRestorations,
@@ -2051,6 +2053,33 @@ describe('journey writes', () => {
       )
     ).toContain(feedCheckin);
     expect((await send('POST', path, 'alice')).status).toBe(404);
+
+    const [deletion] = await db()
+      .select()
+      .from(journeyCheckinDeletions)
+      .where(eq(journeyCheckinDeletions.journeyCheckinId, feedCheckin));
+
+    expect(
+      await db()
+        .select({
+          journeyCheckinDeletionId:
+            journeyCheckinRestorations.journeyCheckinDeletionId
+        })
+        .from(journeyCheckinRestorations)
+    ).toEqual([{ journeyCheckinDeletionId: deletion?.id }]);
+  });
+
+  it('restores a checkin discarded before discarding was recorded', async () => {
+    expect(
+      (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
+    ).toBe(200);
+    expect(await checkinRow(2)).toMatchObject({ status: 'recorded' });
+    expect(
+      await db()
+        .select()
+        .from(journeyCheckinDeletions)
+        .where(eq(journeyCheckinDeletions.journeyCheckinId, 2))
+    ).toEqual([]);
   });
 
   it('rejects a second unfinished journey on a map', async () => {

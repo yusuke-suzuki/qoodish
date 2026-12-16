@@ -40,7 +40,9 @@ import {
 import {
   chapters,
   images,
+  journeyCheckinDeletions,
   journeyCheckinImages,
+  journeyCheckinRestorations,
   journeyCheckins,
   journeyDeletions,
   journeyRestorations,
@@ -1296,19 +1298,53 @@ export async function restoreCheckin(
   db: Database,
   { journeyId, checkinId }: { journeyId: number; checkinId: number }
 ): Promise<void> {
-  first(
-    await db
-      .update(journeyCheckins)
-      .set({ status: 'recorded', updatedAt: currentTimestamp() })
-      .where(
-        and(
-          eq(journeyCheckins.id, checkinId),
-          eq(journeyCheckins.journeyId, journeyId),
-          eq(journeyCheckins.status, 'deleted')
-        )
-      )
-      .returning({ id: journeyCheckins.id })
+  const deleted = and(
+    eq(journeyCheckins.id, checkinId),
+    eq(journeyCheckins.journeyId, journeyId),
+    eq(journeyCheckins.status, 'deleted')
   );
+  const now = currentTimestamp();
+  const [, restored] = await db.batch([
+    db
+      .insert(journeyCheckinRestorations)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            createdAt: selected(now, 'created_at'),
+            journeyCheckinDeletionId: journeyCheckinDeletions.id
+          })
+          .from(journeyCheckinDeletions)
+          .innerJoin(
+            journeyCheckins,
+            eq(journeyCheckins.id, journeyCheckinDeletions.journeyCheckinId)
+          )
+          .where(
+            and(
+              deleted,
+              notExists(
+                qb
+                  .select({ id: journeyCheckinRestorations.id })
+                  .from(journeyCheckinRestorations)
+                  .where(
+                    eq(
+                      journeyCheckinRestorations.journeyCheckinDeletionId,
+                      journeyCheckinDeletions.id
+                    )
+                  )
+              )
+            )
+          )
+      )
+      .onConflictDoNothing(),
+    db
+      .update(journeyCheckins)
+      .set({ status: 'recorded', updatedAt: now })
+      .where(deleted)
+      .returning({ id: journeyCheckins.id })
+  ]);
+
+  first(restored);
 }
 
 async function currentCheckinImageIds(
@@ -1497,7 +1533,25 @@ export async function discardCheckin(
   db: Database,
   checkin: CheckinRow
 ): Promise<void> {
-  await writeCheckin(db, checkin, {
-    content: { ...currentCheckinContent(checkin), status: 'deleted' }
-  });
+  const live = and(eq(journeyCheckins.id, checkin.id), recorded);
+  const now = currentTimestamp();
+  const [, discarded] = await db.batch([
+    db.insert(journeyCheckinDeletions).select(
+      db
+        .select({
+          id: generatedId(),
+          createdAt: selected(now, 'created_at'),
+          journeyCheckinId: journeyCheckins.id
+        })
+        .from(journeyCheckins)
+        .where(live)
+    ),
+    db
+      .update(journeyCheckins)
+      .set({ status: 'deleted', updatedAt: now })
+      .where(live)
+      .returning({ id: journeyCheckins.id })
+  ]);
+
+  first(discarded);
 }
