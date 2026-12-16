@@ -222,7 +222,7 @@ function CurrentPositionMarker({
           subheader={profile?.biography}
           slotProps={{
             title: {
-              fontWeight: 600
+              sx: { fontWeight: 600 }
             }
           }}
         />

@@ -96,14 +96,14 @@ function MobileMiniMapHeader({
           title: {
             variant: 'subtitle1',
             component: 'h1',
-            fontWeight: 600,
-            noWrap: true
+            noWrap: true,
+            sx: { fontWeight: 600 }
           },
           subheader: {
             variant: 'body2',
             component: 'div',
             noWrap: true,
-            color: 'text.secondary'
+            color: 'textSecondary'
           }
         }}
       />

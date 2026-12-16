@@ -154,7 +154,7 @@ function AccountMenuButtonContent({ profile }: ContentProps) {
           <ListItemText
             primary={dictionary['terms of service']}
             slotProps={{
-              primary: { color: 'text.secondary' }
+              primary: { color: 'textSecondary' }
             }}
           />
         </ListItemButton>
@@ -169,7 +169,7 @@ function AccountMenuButtonContent({ profile }: ContentProps) {
           <ListItemText
             primary={dictionary['privacy policy']}
             slotProps={{
-              primary: { color: 'text.secondary' }
+              primary: { color: 'textSecondary' }
             }}
           />
         </ListItemButton>
