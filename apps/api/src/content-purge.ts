@@ -3,11 +3,24 @@ import {
   type WorkflowEvent,
   type WorkflowStep
 } from 'cloudflare:workers';
+import { and, asc, eq, exists, isNull, lte, not } from 'drizzle-orm';
 import {
   cloudflareImageId,
   deleteCloudflareImage
 } from './cloudflare-images.ts';
-import { chunks, database } from './db/client.ts';
+import {
+  COMMENT_RETENTION_MS,
+  commentRevisionsDeletion,
+  commentsDeletion
+} from './comments.ts';
+import {
+  chunks,
+  type Database,
+  database,
+  inIds,
+  timestampAgo
+} from './db/client.ts';
+import { commentRevisions, comments } from './db/schema.ts';
 import type { Env } from './env.ts';
 import {
   imageDeletionsCompletion,
@@ -21,17 +34,91 @@ import {
   expiredRecordsPurge,
   purgedCheckinIdsQuery
 } from './journeys.ts';
+import { notificationsOnDeletion } from './notifications.ts';
+import { underModeration } from './reports.ts';
+import { votesOnDeletion } from './votes.ts';
 
 const IMAGES_PER_PURGE = 50;
 const IMAGE_DELETION_CONCURRENCY = 6;
+const EXPIRED_COMMENTS_PER_PURGE = 200;
 
-export type Purge = ExpiredRecords & { purgedAt: number };
+export type Purge = ExpiredRecords & {
+  commentIds?: number[];
+  purgedAt: number;
+};
 
 export type QueuedImage = { id: number; url: string };
 
+function expiredComment(db: Database, purgedAt: number) {
+  return and(
+    eq(comments.status, 'deleted'),
+    exists(
+      db
+        .select({ id: commentRevisions.id })
+        .from(commentRevisions)
+        .where(
+          and(
+            eq(commentRevisions.id, comments.currentRevisionId),
+            eq(commentRevisions.status, 'deleted'),
+            lte(
+              commentRevisions.createdAt,
+              timestampAgo(COMMENT_RETENTION_MS, purgedAt)
+            )
+          )
+        )
+    ),
+    not(underModeration(db, 'Comment', comments.id, purgedAt))
+  );
+}
+
+async function expiredCommentIds(
+  db: Database,
+  purgedAt: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ id: comments.id })
+    .from(comments)
+    .where(expiredComment(db, purgedAt))
+    .orderBy(asc(comments.id))
+    .limit(EXPIRED_COMMENTS_PER_PURGE);
+
+  return rows.map(({ id }) => id);
+}
+
+function expiredCommentsPurge(
+  db: Database,
+  commentIds: readonly number[],
+  purgedAt: number
+) {
+  const expired = db
+    .select({ id: comments.id })
+    .from(comments)
+    .where(and(inIds(comments.id, commentIds), expiredComment(db, purgedAt)));
+  const unrevised = db
+    .select({ id: comments.id })
+    .from(comments)
+    .where(
+      and(
+        inIds(comments.id, commentIds),
+        eq(comments.status, 'deleted'),
+        isNull(comments.currentRevisionId)
+      )
+    );
+
+  return [
+    votesOnDeletion(db, 'Comment', expired),
+    notificationsOnDeletion(db, 'Comment', expired),
+    commentRevisionsDeletion(db, expired),
+    commentsDeletion(db, unrevised)
+  ] as const;
+}
+
 export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
+  const db = database(env.DB);
+
   return {
-    ...(await expiredRecordIds(database(env.DB), purgedAt)),
+    ...(await expiredRecordIds(db, purgedAt)),
+    commentIds: await expiredCommentIds(db, purgedAt),
     purgedAt
   };
 }
@@ -45,6 +132,7 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
       purgedCheckinIdsQuery(db, purge, purge.purgedAt)
     ),
     ...expiredRecordsPurge(db, purge, purge.purgedAt),
+    ...expiredCommentsPurge(db, purge.commentIds ?? [], purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
 }

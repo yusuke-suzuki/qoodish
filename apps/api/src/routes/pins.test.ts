@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:test';
 import { and, eq, inArray } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { database } from '../db/client.ts';
+import { database, timestampAgo } from '../db/client.ts';
 import {
   blocks,
+  commentRevisions,
   comments,
   moderationDecisions,
   mutes,
@@ -31,6 +32,7 @@ beforeAll(async () => {
   await seedRelations(env.DB);
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const db = () => database(env.DB);
 
 type NoteBody = {
@@ -515,6 +517,31 @@ describe('comments removed by the author of the note', () => {
       status: 'published',
       userId: ids.alice
     });
+  });
+
+  it('stops restoring a comment a day after it was deleted', async () => {
+    const path = `/pins/${ids.shoyu}/notes/${ids.shoyuNote}/comments`;
+
+    await send('POST', path, 'carol', { comment: 'Too late' });
+    const [comment] = await db()
+      .select({ id: comments.id })
+      .from(comments)
+      .where(eq(comments.body, 'Too late'));
+
+    await send('DELETE', `${path}/${comment?.id}`, 'carol');
+    await db()
+      .update(commentRevisions)
+      .set({ createdAt: timestampAgo(DAY_MS + 60 * 1000) })
+      .where(
+        and(
+          eq(commentRevisions.commentId, comment?.id ?? 0),
+          eq(commentRevisions.status, 'deleted')
+        )
+      );
+
+    expect(
+      (await send('POST', `${path}/${comment?.id}/restore`, 'carol')).status
+    ).toBe(404);
   });
 });
 

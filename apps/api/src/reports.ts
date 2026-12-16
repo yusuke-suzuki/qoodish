@@ -6,19 +6,23 @@ import type {
 import {
   and,
   eq,
+  exists,
+  gt,
   gte,
   inArray,
   ne,
   notExists,
   or,
-  type SQL
+  type SQL,
+  type SQLWrapper
 } from 'drizzle-orm';
 import { commentsOn } from './comments.ts';
 import {
   currentTimestamp,
   type Database,
   generatedId,
-  selected
+  selected,
+  timestampAgo
 } from './db/client.ts';
 import {
   chapters,
@@ -358,6 +362,63 @@ function pendingReportBy(
         pendingReport(db)
       )
     );
+}
+
+const APPEALABLE_FOR_MONTHS = 6;
+
+export function appealableSince(at: number): number {
+  const now = new Date(at);
+  const since = new Date(at);
+
+  since.setUTCDate(1);
+  since.setUTCMonth(since.getUTCMonth() - APPEALABLE_FOR_MONTHS);
+  since.setUTCDate(
+    Math.min(
+      now.getUTCDate(),
+      new Date(
+        Date.UTC(since.getUTCFullYear(), since.getUTCMonth() + 1, 0)
+      ).getUTCDate()
+    )
+  );
+
+  return since.getTime();
+}
+
+export function underModeration(
+  db: Database,
+  type: ModeratableType,
+  id: SQLWrapper,
+  at: number
+): SQL {
+  return or(
+    exists(
+      db
+        .select({ id: reports.id })
+        .from(reports)
+        .where(
+          and(
+            eq(reports.moderatableType, type),
+            eq(reports.moderatableId, id),
+            pendingReport(db)
+          )
+        )
+    ),
+    exists(
+      db
+        .select({ id: moderationDecisions.id })
+        .from(moderationDecisions)
+        .where(
+          and(
+            eq(moderationDecisions.moderatableType, type),
+            eq(moderationDecisions.moderatableId, id),
+            gt(
+              moderationDecisions.createdAt,
+              timestampAgo(0, appealableSince(at))
+            )
+          )
+        )
+    )
+  ) as SQL;
 }
 
 export function detachReportsFromUser(db: Database, userId: number) {
