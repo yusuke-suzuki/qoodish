@@ -52,12 +52,16 @@ export type SignInClaims = {
   locale: Locale;
 };
 
+const userName = text({
+  required: 'user_name_required',
+  max: { length: USER_NAME_LIMIT, error: 'user_name_exceed' }
+});
+
+export const signUpInput = z.object({ name: userName.optional() });
+
 export const profileInput = z
   .object({
-    name: text({
-      required: 'user_name_required',
-      max: { length: USER_NAME_LIMIT, error: 'user_name_exceed' }
-    }).optional(),
+    name: userName.optional(),
     biography: optionalText({
       length: USER_BIOGRAPHY_LIMIT,
       error: 'user_biography_exceed'

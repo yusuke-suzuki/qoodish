@@ -40,13 +40,7 @@ async function dispatch(
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
-export async function send(
-  method: string,
-  path: string,
-  caller?: Caller,
-  body?: unknown,
-  language?: string
-) {
+async function callerHeaders(caller?: Caller): Promise<Headers> {
   const headers = new Headers();
 
   if (caller !== undefined) {
@@ -58,7 +52,31 @@ export async function send(
     headers.set('authorization', `Bearer ${token}`);
   }
 
-  return dispatch(method, path, headers, body, language);
+  return headers;
+}
+
+export async function send(
+  method: string,
+  path: string,
+  caller?: Caller,
+  body?: unknown,
+  language?: string
+) {
+  return dispatch(method, path, await callerHeaders(caller), body, language);
+}
+
+export async function sendEmptyJson(
+  method: string,
+  path: string,
+  caller?: Caller
+) {
+  const headers = await callerHeaders(caller);
+
+  headers.set('content-type', 'application/json');
+
+  const res = await (await app).request(path, { method, headers }, env);
+
+  return { status: res.status, body: await res.json() };
 }
 
 export async function sendAsStaff(
