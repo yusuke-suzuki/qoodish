@@ -40,8 +40,10 @@ function ChapterAuthorCard({ author, journal, locale, pageCount }: Props) {
           {pageCount > 0 && (
             <Typography
               variant="caption"
-              color="text.secondary"
-              sx={{ display: 'block' }}
+              sx={{
+                color: 'text.secondary',
+                display: 'block'
+              }}
             >
               {countLabel('chapters count', pageCount)}
             </Typography>
@@ -50,8 +52,11 @@ function ChapterAuthorCard({ author, journal, locale, pageCount }: Props) {
           {author.biography && (
             <Typography
               variant="body2"
-              color="text.secondary"
-              sx={{ mt: 1, whiteSpace: 'pre-wrap' }}
+              sx={{
+                color: 'text.secondary',
+                mt: 1,
+                whiteSpace: 'pre-wrap'
+              }}
             >
               {author.biography}
             </Typography>

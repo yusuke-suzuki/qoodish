@@ -48,14 +48,21 @@ export default function MapThumbnailField({
 
   return (
     <Box sx={{ mb: 2 }}>
-      <Typography variant="subtitle1" color="text.secondary">
+      <Typography
+        variant="subtitle1"
+        sx={{
+          color: 'text.secondary'
+        }}
+      >
         {dictionary.thumbnail}
       </Typography>
       <Typography
         variant="body2"
-        color="text.secondary"
         component="p"
         gutterBottom
+        sx={{
+          color: 'text.secondary'
+        }}
       >
         {dictionary['thumbnail hint']}
       </Typography>

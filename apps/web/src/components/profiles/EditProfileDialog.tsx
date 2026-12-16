@@ -157,17 +157,23 @@ export default function EditProfileDialog({
         loading: isPending
       }}
     >
-      <Typography variant="subtitle1" color="text.secondary" gutterBottom>
+      <Typography
+        variant="subtitle1"
+        gutterBottom
+        sx={{
+          color: 'text.secondary'
+        }}
+      >
         {dictionary.thumbnail}
       </Typography>
 
       <Box
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        width="fit-content"
-        position="relative"
         sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 'fit-content',
+          position: 'relative',
           mb: 2
         }}
       >
@@ -188,7 +194,11 @@ export default function EditProfileDialog({
           />
         )}
 
-        <Box position="absolute">
+        <Box
+          sx={{
+            position: 'absolute'
+          }}
+        >
           {isUploading ? (
             <CircularProgress />
           ) : (

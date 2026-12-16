@@ -133,7 +133,12 @@ function PushNotificationsCardContent({
         <Typography variant="h5" component="h2" gutterBottom>
           {dictionary['push settings']}
         </Typography>
-        <Typography component="p" color="text.secondary">
+        <Typography
+          component="p"
+          sx={{
+            color: 'text.secondary'
+          }}
+        >
           {dictionary['push settings detail']}
         </Typography>
 

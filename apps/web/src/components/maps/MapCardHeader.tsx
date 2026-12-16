@@ -47,7 +47,12 @@ function MapCardHeader({ map, action }: Props) {
       }
       subheader={
         map ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             <time dateTime={map.created_at}>
               {formatRelativeTime(map.created_at)}
             </time>

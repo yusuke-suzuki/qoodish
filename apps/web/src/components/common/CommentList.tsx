@@ -104,8 +104,10 @@ const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
 
                   <Typography
                     variant="body2"
-                    color="text.secondary"
-                    sx={{ flexShrink: 0 }}
+                    sx={{
+                      color: 'text.secondary',
+                      flexShrink: 0
+                    }}
                   >
                     {formatRelativeTime(comment.created_at)}
                     {comment.updated_at !== comment.created_at &&

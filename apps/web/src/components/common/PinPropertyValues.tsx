@@ -35,8 +35,10 @@ export default function PinPropertyValues({
       direction="row"
       spacing={1}
       useFlexGap
-      flexWrap="wrap"
-      sx={{ my: 1 }}
+      sx={{
+        flexWrap: 'wrap',
+        my: 1
+      }}
     >
       {values.map(({ property, option }) => (
         <TagChip

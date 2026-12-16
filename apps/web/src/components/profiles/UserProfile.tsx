@@ -113,8 +113,10 @@ function UserProfile({
 
               <Typography
                 variant="h5"
-                fontWeight={600}
-                sx={{ overflowWrap: 'anywhere' }}
+                sx={{
+                  fontWeight: 600,
+                  overflowWrap: 'anywhere'
+                }}
               >
                 {profile.name}
                 {journal && ` / ${journal.title}`}
@@ -132,28 +134,58 @@ function UserProfile({
                 spacing={3}
               >
                 <Box>
-                  <Typography variant="h6" fontWeight="bold">
+                  <Typography
+                    variant="h6"
+                    sx={{
+                      fontWeight: 'bold'
+                    }}
+                  >
                     {profile.pins_count ?? 0}
                   </Typography>
-                  <Typography variant="subtitle2" color="text.secondary">
+                  <Typography
+                    variant="subtitle2"
+                    sx={{
+                      color: 'text.secondary'
+                    }}
+                  >
                     {dictionary.notes}
                   </Typography>
                 </Box>
 
                 <Box>
-                  <Typography variant="h6" fontWeight="bold">
+                  <Typography
+                    variant="h6"
+                    sx={{
+                      fontWeight: 'bold'
+                    }}
+                  >
                     {profile.maps_count ?? 0}
                   </Typography>
-                  <Typography variant="subtitle2" color="text.secondary">
+                  <Typography
+                    variant="subtitle2"
+                    sx={{
+                      color: 'text.secondary'
+                    }}
+                  >
                     {dictionary.maps}
                   </Typography>
                 </Box>
 
                 <Box>
-                  <Typography variant="h6" fontWeight="bold">
+                  <Typography
+                    variant="h6"
+                    sx={{
+                      fontWeight: 'bold'
+                    }}
+                  >
                     {chapters.length}
                   </Typography>
-                  <Typography variant="subtitle2" color="text.secondary">
+                  <Typography
+                    variant="subtitle2"
+                    sx={{
+                      color: 'text.secondary'
+                    }}
+                  >
                     {dictionary.chapters}
                   </Typography>
                 </Box>

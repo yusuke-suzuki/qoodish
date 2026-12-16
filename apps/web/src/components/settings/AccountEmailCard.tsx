@@ -27,7 +27,13 @@ function AccountEmailCard() {
           <Typography variant="h5" component="h2" gutterBottom>
             {dictionary['account email']}
           </Typography>
-          <Typography component="p" color="text.secondary" gutterBottom>
+          <Typography
+            component="p"
+            gutterBottom
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             {dictionary['account email detail']}
           </Typography>
 
@@ -35,9 +41,11 @@ function AccountEmailCard() {
             <EmailOutlined fontSize="small" color="action" />
             <Typography
               variant="body2"
-              color="text.secondary"
               noWrap
-              sx={{ flex: 1 }}
+              sx={{
+                color: 'text.secondary',
+                flex: 1
+              }}
             >
               {getAuth().currentUser?.email ?? dictionary['not set']}
             </Typography>

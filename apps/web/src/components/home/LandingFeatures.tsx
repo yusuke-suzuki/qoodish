@@ -56,9 +56,20 @@ export default function LandingFeatures() {
           )}
 
           <LandingSection>
-            <Grid container spacing={{ xs: 4, md: 8 }} alignItems="center">
+            <Grid
+              container
+              spacing={{ xs: 4, md: 8 }}
+              sx={{
+                alignItems: 'center'
+              }}
+            >
               <Grid size={{ xs: 12, md: 6 }}>
-                <Stack spacing={3} alignItems="flex-start">
+                <Stack
+                  spacing={3}
+                  sx={{
+                    alignItems: 'flex-start'
+                  }}
+                >
                   {/* Larger than the heading's own size: an icon's glyph sits
                       inset in its box, so matching sizes reads smaller. */}
                   <Icon color="primary" sx={{ fontSize: { xs: 48, sm: 72 } }} />

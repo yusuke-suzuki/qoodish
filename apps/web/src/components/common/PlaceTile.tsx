@@ -86,9 +86,11 @@ export default function PlaceTile({
       {authorName && (
         <Typography
           variant="caption"
-          color="text.secondary"
           noWrap
-          sx={{ display: 'block' }}
+          sx={{
+            color: 'text.secondary',
+            display: 'block'
+          }}
         >
           {authorName}
         </Typography>
@@ -96,9 +98,11 @@ export default function PlaceTile({
 
       <Typography
         variant="caption"
-        color="text.secondary"
         noWrap
-        sx={{ display: 'block' }}
+        sx={{
+          color: 'text.secondary',
+          display: 'block'
+        }}
       >
         {mapName}
       </Typography>

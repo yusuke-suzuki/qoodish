@@ -90,8 +90,11 @@ export default function Footer() {
             JST reader for the first nine hours of every January. */}
         <Typography
           variant="caption"
-          color="text.secondary"
-          sx={{ display: 'block', mt: { xs: 3, md: 4 } }}
+          sx={{
+            color: 'text.secondary',
+            display: 'block',
+            mt: { xs: 3, md: 4 }
+          }}
         >
           © Qoodish, All rights reserved.
         </Typography>

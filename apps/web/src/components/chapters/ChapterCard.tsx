@@ -58,9 +58,11 @@ export default function ChapterCard({ chapter, showAuthor = true }: Props) {
         {source && (
           <Typography
             variant="body2"
-            color="text.secondary"
             noWrap
-            sx={{ mt: 0.5 }}
+            sx={{
+              color: 'text.secondary',
+              mt: 0.5
+            }}
           >
             {source}
           </Typography>
@@ -72,14 +74,22 @@ export default function ChapterCard({ chapter, showAuthor = true }: Props) {
           sx={{ mt: 1.5, alignItems: 'center', minWidth: 0 }}
         >
           {showAuthor && (
-            <Typography variant="caption" color="text.secondary" noWrap>
+            <Typography
+              variant="caption"
+              noWrap
+              sx={{
+                color: 'text.secondary'
+              }}
+            >
               {chapter.author.name}
             </Typography>
           )}
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ flexShrink: 0 }}
+            sx={{
+              color: 'text.secondary',
+              flexShrink: 0
+            }}
           >
             {formatDateTime(chapter.created_at, DATE_OPTIONS)}
           </Typography>

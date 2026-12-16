@@ -152,7 +152,12 @@ const NotificationList = ({
               </Typography>
             }
             secondary={
-              <Typography variant="subtitle1" color="text.secondary">
+              <Typography
+                variant="subtitle1"
+                sx={{
+                  color: 'text.secondary'
+                }}
+              >
                 {formatRelativeTime(notification.created_at)}
               </Typography>
             }

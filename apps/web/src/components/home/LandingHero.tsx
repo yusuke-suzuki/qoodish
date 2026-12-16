@@ -27,14 +27,22 @@ export default function LandingHero() {
       sx={{ minHeight: { md: '88vh' }, py: { xs: 10, md: 14 } }}
     >
       <Container maxWidth="lg">
-        <Grid container spacing={{ xs: 6, md: 8 }} alignItems="center">
+        <Grid
+          container
+          spacing={{ xs: 6, md: 8 }}
+          sx={{
+            alignItems: 'center'
+          }}
+        >
           <Grid size={{ xs: 12, md: 7 }}>
             <Stack spacing={4}>
               <Typography
                 variant="h3"
                 component="h1"
-                color="common.white"
-                sx={{ typography: { md: 'h2' } }}
+                sx={{
+                  color: 'common.white',
+                  typography: { md: 'h2' }
+                }}
               >
                 {dictionary['create map together']}
               </Typography>
@@ -42,8 +50,11 @@ export default function LandingHero() {
               <Typography
                 variant="body1"
                 component="p"
-                color="common.white"
-                sx={{ maxWidth: 520, fontSize: { md: '1.125rem' } }}
+                sx={{
+                  color: 'common.white',
+                  maxWidth: 520,
+                  fontSize: { md: '1.125rem' }
+                }}
               >
                 {dictionary['meta description']}
               </Typography>

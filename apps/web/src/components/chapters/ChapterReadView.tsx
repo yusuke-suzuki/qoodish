@@ -173,7 +173,13 @@ export default function ChapterReadView({
             {chapter.title || dictionary['untitled chapter']}
           </Typography>
 
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+              mb: 2
+            }}
+          >
             {formatDateTime(chapter.created_at, LONG_DATE_OPTIONS)}
           </Typography>
 

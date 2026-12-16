@@ -52,7 +52,13 @@ function headingAction(editor: LexicalEditor, tag: HeadingTagType) {
 }
 
 const tagIcon = (tag: string) => (
-  <Typography variant="button" component="span" lineHeight={1}>
+  <Typography
+    variant="button"
+    component="span"
+    sx={{
+      lineHeight: 1
+    }}
+  >
     {tag}
   </Typography>
 );

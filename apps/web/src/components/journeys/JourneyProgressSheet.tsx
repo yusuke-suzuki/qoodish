@@ -131,14 +131,23 @@ function TimelineRow({
           <Typography
             variant="subtitle1"
             component="h4"
-            fontWeight={700}
             noWrap
-            sx={{ flex: 1, minWidth: 0 }}
+            sx={{
+              fontWeight: 700,
+              flex: 1,
+              minWidth: 0
+            }}
           >
             {item.spot.name}
           </Typography>
           {timeLabel && (
-            <Typography variant="caption" color="text.secondary" noWrap>
+            <Typography
+              variant="caption"
+              noWrap
+              sx={{
+                color: 'text.secondary'
+              }}
+            >
               {timeLabel}
             </Typography>
           )}
@@ -311,12 +320,20 @@ function JourneyProgressSheet({
           <Typography
             variant="subtitle1"
             component="h2"
-            fontWeight={600}
             noWrap
+            sx={{
+              fontWeight: 600
+            }}
           >
             {dictionary.milestones}
           </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              ml: 1
+            }}
+          >
             {visitedCount} / {plannedItems.length}
           </Typography>
         </Box>

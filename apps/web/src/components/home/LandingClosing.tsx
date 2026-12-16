@@ -23,8 +23,10 @@ export default function LandingClosing() {
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={2}
-          alignItems="center"
-          justifyContent="center"
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
         >
           <Button
             variant="contained"

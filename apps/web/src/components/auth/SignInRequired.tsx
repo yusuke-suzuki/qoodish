@@ -43,7 +43,11 @@ function SignInRequired({ title }: Props) {
         <Typography variant="h5" component="h1" gutterBottom>
           {title}
         </Typography>
-        <Typography color="text.secondary">
+        <Typography
+          sx={{
+            color: 'text.secondary'
+          }}
+        >
           {dictionary['sign in to continue']}
         </Typography>
       </CardContent>

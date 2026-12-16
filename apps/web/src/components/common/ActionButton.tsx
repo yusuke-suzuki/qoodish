@@ -19,7 +19,12 @@ export default function ActionButton({
   loading
 }: Props) {
   return (
-    <Stack alignItems="center" spacing={0.5}>
+    <Stack
+      spacing={0.5}
+      sx={{
+        alignItems: 'center'
+      }}
+    >
       <IconButton
         disabled={disabled}
         loading={loading}

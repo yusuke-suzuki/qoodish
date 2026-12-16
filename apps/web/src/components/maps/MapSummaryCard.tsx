@@ -114,8 +114,10 @@ export default function MapSummaryCard({
           <Typography
             variant="h5"
             component="h1"
-            fontWeight={600}
             gutterBottom={map?.private}
+            sx={{
+              fontWeight: 600
+            }}
           >
             {map.name}
           </Typography>

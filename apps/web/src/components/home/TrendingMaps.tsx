@@ -30,7 +30,12 @@ const TrendingMaps = ({ maps }: Props) => {
       subheader={
         <ListSubheader sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Grade color="secondary" />
-          <Typography variant="subtitle1" color="text.primary">
+          <Typography
+            variant="subtitle1"
+            sx={{
+              color: 'text.primary'
+            }}
+          >
             {dictionary['trending maps']}
           </Typography>
         </ListSubheader>
@@ -65,7 +70,13 @@ const TrendingMaps = ({ maps }: Props) => {
               </Typography>
             }
             secondary={
-              <Typography component="p" noWrap color="text.secondary">
+              <Typography
+                component="p"
+                noWrap
+                sx={{
+                  color: 'text.secondary'
+                }}
+              >
                 {map.description}
               </Typography>
             }

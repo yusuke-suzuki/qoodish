@@ -126,10 +126,20 @@ function PlaceAutocomplete({ ref, onChange, label }: Props) {
       renderOption={({ key, ...optionProps }, option) => (
         <ListItem key={key} divider {...optionProps}>
           <ListItemIcon>
-            <Stack alignItems="center" spacing={0.5}>
+            <Stack
+              spacing={0.5}
+              sx={{
+                alignItems: 'center'
+              }}
+            >
               <LocationOn />
               {option.distanceMeters !== null && (
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: 'text.secondary'
+                  }}
+                >
                   {formatDistanceMeters(option.distanceMeters, locale)}
                 </Typography>
               )}

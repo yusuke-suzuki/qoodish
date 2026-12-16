@@ -79,7 +79,13 @@ function ChapterMapCard({
               )}
             </>
           ) : (
-            <Typography variant="h6" component="p" color="text.secondary">
+            <Typography
+              variant="h6"
+              component="p"
+              sx={{
+                color: 'text.secondary'
+              }}
+            >
               {mapDeleted
                 ? dictionary['deleted map']
                 : dictionary['private map']}

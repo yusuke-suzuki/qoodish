@@ -36,7 +36,13 @@ function SignInRequiredDialog() {
       <Typography variant="subtitle1" gutterBottom>
         {dictionary.login}
       </Typography>
-      <Typography variant="body2" color="text.secondary" gutterBottom>
+      <Typography
+        variant="body2"
+        gutterBottom
+        sx={{
+          color: 'text.secondary'
+        }}
+      >
         {dictionary['this action requires sign in']}
       </Typography>
 

@@ -64,7 +64,12 @@ function MutedAccountsCard({ accounts, nextCursor }: Props) {
         <Typography variant="h5" component="h2" gutterBottom>
           {dictionary['muted accounts']}
         </Typography>
-        <Typography component="p" color="text.secondary">
+        <Typography
+          component="p"
+          sx={{
+            color: 'text.secondary'
+          }}
+        >
           {dictionary['muted accounts detail']}
         </Typography>
 
@@ -79,7 +84,13 @@ function MutedAccountsCard({ accounts, nextCursor }: Props) {
             ))}
           </List>
         ) : (
-          <Typography component="p" color="text.secondary" sx={{ mt: 2 }}>
+          <Typography
+            component="p"
+            sx={{
+              color: 'text.secondary',
+              mt: 2
+            }}
+          >
             {dictionary['no muted accounts']}
           </Typography>
         )}

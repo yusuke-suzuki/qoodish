@@ -10,7 +10,12 @@ function PrivateMapChip() {
       key="private"
       icon={<Lock fontSize="small" />}
       label={
-        <Typography variant="caption" color="text.secondary">
+        <Typography
+          variant="caption"
+          sx={{
+            color: 'text.secondary'
+          }}
+        >
           {dictionary.private}
         </Typography>
       }

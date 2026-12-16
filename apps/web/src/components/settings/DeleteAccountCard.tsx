@@ -38,7 +38,12 @@ function DeleteAccountCard() {
           <Typography variant="h5" component="h2" gutterBottom color="error">
             {dictionary['delete account']}
           </Typography>
-          <Typography component="p" color="text.secondary">
+          <Typography
+            component="p"
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             {dictionary['delete account summary']}
           </Typography>
         </CardContent>

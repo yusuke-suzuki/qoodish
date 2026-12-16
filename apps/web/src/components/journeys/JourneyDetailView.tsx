@@ -490,7 +490,13 @@ export default function JourneyDetailView({
             {!started && <Chip size="small" label={dictionary.planned} />}
           </Box>
 
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+              mb: 3
+            }}
+          >
             {dateRangeText}
           </Typography>
 
@@ -499,28 +505,52 @@ export default function JourneyDetailView({
             divider={<Divider orientation="vertical" flexItem />}
             spacing={2}
           >
-            <Stack justifyContent="center">
-              <Typography variant="h6" fontWeight="bold" align="center">
+            <Stack
+              sx={{
+                justifyContent: 'center'
+              }}
+            >
+              <Typography
+                variant="h6"
+                align="center"
+                sx={{
+                  fontWeight: 'bold'
+                }}
+              >
                 {sortedCheckins.length}
               </Typography>
               <Typography
                 variant="subtitle2"
-                color="text.secondary"
                 align="center"
+                sx={{
+                  color: 'text.secondary'
+                }}
               >
                 {dictionary.checkins}
               </Typography>
             </Stack>
 
             {trailKm && (
-              <Stack justifyContent="center">
-                <Typography variant="h6" fontWeight="bold" align="center">
+              <Stack
+                sx={{
+                  justifyContent: 'center'
+                }}
+              >
+                <Typography
+                  variant="h6"
+                  align="center"
+                  sx={{
+                    fontWeight: 'bold'
+                  }}
+                >
                   {trailKm}
                 </Typography>
                 <Typography
                   variant="subtitle2"
-                  color="text.secondary"
                   align="center"
+                  sx={{
+                    color: 'text.secondary'
+                  }}
                 >
                   {dictionary.km}
                 </Typography>
@@ -541,7 +571,12 @@ export default function JourneyDetailView({
                 <Typography variant="subtitle2" component="h3">
                   {dictionary.milestones}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: 'text.secondary'
+                  }}
+                >
                   {visitedMilestones} / {milestones.length}
                 </Typography>
               </Box>
@@ -613,15 +648,19 @@ export default function JourneyDetailView({
                         <Typography
                           variant="subtitle1"
                           component="h3"
-                          fontWeight={700}
+                          sx={{
+                            fontWeight: 700
+                          }}
                         >
                           {checkin.spot.name}
                         </Typography>
 
                         <Typography
                           variant="caption"
-                          color="text.secondary"
-                          sx={{ display: 'block' }}
+                          sx={{
+                            color: 'text.secondary',
+                            display: 'block'
+                          }}
                         >
                           {formatTime(checkin.checked_in_at)}
                         </Typography>
@@ -729,7 +768,12 @@ export default function JourneyDetailView({
                   <Typography variant="subtitle2" noWrap>
                     {chapter.title || dictionary['untitled chapter']}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary'
+                    }}
+                  >
                     {chapter.status === 'published'
                       ? dictionary.published
                       : dictionary['writing in progress']}
@@ -740,7 +784,13 @@ export default function JourneyDetailView({
             </CardActionArea>
           ) : (
             <Box sx={{ p: { xs: 2.5, sm: 4 } }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.secondary',
+                  mb: 2
+                }}
+              >
                 {dictionary['not recorded as chapter']}
               </Typography>
               <Button

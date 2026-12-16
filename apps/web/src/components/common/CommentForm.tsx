@@ -69,15 +69,30 @@ const CommentForm = ({ subject, onCommentAdded, collapsedAction }: Props) => {
   };
 
   return (
-    <Stack id={COMMENT_FORM_ID} width="100%" spacing={1}>
+    <Stack
+      id={COMMENT_FORM_ID}
+      spacing={1}
+      sx={{
+        width: '100%'
+      }}
+    >
       <Box
-        display="flex"
-        alignItems="center"
-        justifyContent="space-between"
-        width="100%"
-        gap={active ? 0 : 1}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          width: '100%',
+          gap: active ? 0 : 1
+        }}
       >
-        <Box display="flex" alignItems="center" width="100%" gap={2}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            width: '100%',
+            gap: 2
+          }}
+        >
           <PosterAvatar />
 
           <TextField
@@ -97,14 +112,26 @@ const CommentForm = ({ subject, onCommentAdded, collapsedAction }: Props) => {
         </Box>
 
         {collapsedAction && (
-          <Box display="flex" alignItems="center">
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center'
+            }}
+          >
             {!active && collapsedAction}
           </Box>
         )}
       </Box>
 
       {active && (
-        <Box display="flex" justifyContent="flex-end" width="100%" gap={1}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            width: '100%',
+            gap: 1
+          }}
+        >
           <Button
             onClick={() => {
               setActive(false);
