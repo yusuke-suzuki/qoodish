@@ -1,9 +1,43 @@
 import type { Image, ImageVariants } from '@qoodish/api-contract';
-import { and, inArray, type SQLWrapper } from 'drizzle-orm';
-import { currentTimestamp, type Database, inIds } from './db/client.ts';
-import { images } from './db/schema.ts';
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  not,
+  notInArray,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql
+} from 'drizzle-orm';
+import {
+  QueryBuilder,
+  type SQLiteColumn,
+  type SQLiteTable
+} from 'drizzle-orm/sqlite-core';
+import {
+  currentTimestamp,
+  type Database,
+  generatedId,
+  inIds,
+  selected
+} from './db/client.ts';
+import {
+  chapterRevisionImages,
+  chapterRevisions,
+  chapters,
+  imageDeletions,
+  images,
+  journeyCheckinImages,
+  mapRevisionImages,
+  noteRevisionImages,
+  users
+} from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
+
+const qb = new QueryBuilder();
 
 export function sameIds(
   left: readonly number[],
@@ -105,4 +139,139 @@ export function imagesDeletion(
   return db
     .delete(images)
     .where(and(inArray(images.id, imageIds), inIds(images.id, readImageIds)));
+}
+
+function referencedFrom(
+  { table, column }: { table: SQLiteTable; column: SQLiteColumn },
+  condition?: SQL
+) {
+  return exists(
+    qb
+      .select({ id: column })
+      .from(table)
+      .where(and(eq(column, images.id), condition))
+  );
+}
+
+const VARIANT_NAME_CHARACTERS =
+  'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
+
+function shownInChapterContent() {
+  const delivery = sql`rtrim(${images.url}, ${VARIANT_NAME_CHARACTERS})`;
+
+  return or(
+    exists(
+      qb
+        .select({ id: chapters.id })
+        .from(chapters)
+        .where(
+          and(
+            eq(chapters.userId, images.userId),
+            sql`instr(${chapters.content}, ${delivery}) > 0`
+          )
+        )
+    ),
+    exists(
+      qb
+        .select({ id: chapterRevisions.id })
+        .from(chapterRevisions)
+        .where(
+          and(
+            eq(chapterRevisions.userId, images.userId),
+            sql`instr(${chapterRevisions.content}, ${delivery}) > 0`
+          )
+        )
+    )
+  );
+}
+
+function referenced(exceptCheckinIds?: SQLWrapper): SQL {
+  return or(
+    referencedFrom({ table: users, column: users.imageId }),
+    referencedFrom({
+      table: mapRevisionImages,
+      column: mapRevisionImages.imageId
+    }),
+    referencedFrom({
+      table: noteRevisionImages,
+      column: noteRevisionImages.imageId
+    }),
+    referencedFrom({
+      table: chapterRevisionImages,
+      column: chapterRevisionImages.imageId
+    }),
+    referencedFrom(
+      { table: journeyCheckinImages, column: journeyCheckinImages.imageId },
+      exceptCheckinIds &&
+        notInArray(journeyCheckinImages.journeyCheckinId, exceptCheckinIds)
+    ),
+    shownInChapterContent()
+  ) as SQL;
+}
+
+export function photosOfCheckinsQueueing(db: Database, checkinIds: SQLWrapper) {
+  return db
+    .insert(imageDeletions)
+    .select(
+      db
+        .select({
+          id: generatedId(),
+          createdAt: selected(currentTimestamp(), 'created_at'),
+          imageId: images.id,
+          url: images.url
+        })
+        .from(images)
+        .where(
+          and(
+            inArray(
+              images.id,
+              db
+                .select({ id: journeyCheckinImages.imageId })
+                .from(journeyCheckinImages)
+                .where(
+                  inArray(journeyCheckinImages.journeyCheckinId, checkinIds)
+                )
+            ),
+            not(referenced(checkinIds))
+          )
+        )
+    )
+    .onConflictDoNothing();
+}
+
+export function queuedImagesDeletion(db: Database) {
+  const queuedImageIds = db
+    .select({ id: imageDeletions.imageId })
+    .from(imageDeletions);
+
+  return [
+    db
+      .delete(images)
+      .where(and(inArray(images.id, queuedImageIds), not(referenced()))),
+    db
+      .delete(imageDeletions)
+      .where(
+        inArray(
+          imageDeletions.imageId,
+          db.select({ id: images.id }).from(images)
+        )
+      )
+  ] as const;
+}
+
+export function queuedImageDeletionsQuery(db: Database, limit: number) {
+  return db
+    .select({ id: imageDeletions.id, url: imageDeletions.url })
+    .from(imageDeletions)
+    .orderBy(sql`random()`)
+    .limit(limit);
+}
+
+export function imageDeletionsCompletion(
+  db: Database,
+  imageDeletionIds: readonly number[]
+) {
+  return db
+    .delete(imageDeletions)
+    .where(inIds(imageDeletions.id, imageDeletionIds));
 }

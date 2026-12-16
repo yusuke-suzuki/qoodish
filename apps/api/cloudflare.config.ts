@@ -11,8 +11,13 @@ import {
 
 const ACCOUNT_ID = '9671c836ad132f87d892b12ccd1809e0';
 const IMAGES_ACCOUNT_HASH = 'ij3ygWRDWuATHKgheHKS5A';
+const CONTENT_PURGE_SCHEDULE = '17 * * * *';
 
-function defineApiWorker(name: string, environment: Environment) {
+function defineApiWorker(
+  name: string,
+  environment: Environment,
+  { scheduled }: { scheduled: boolean }
+) {
   const accountDeletion = `${name}-account-deletion`;
 
   return {
@@ -60,7 +65,11 @@ function defineApiWorker(name: string, environment: Environment) {
       })
     },
     exports: {
-      AccountDeletion: exports.workflow({ name: accountDeletion })
+      AccountDeletion: exports.workflow({ name: accountDeletion }),
+      ContentPurge: exports.workflow({
+        name: `${name}-content-purge`,
+        schedules: scheduled ? CONTENT_PURGE_SCHEDULE : undefined
+      })
     }
   };
 }
@@ -74,18 +83,20 @@ function queueConsumers(environment: Environment) {
 
 function selectWorker(mode: string | undefined, isPreview: boolean) {
   if (isPreview) {
-    return defineApiWorker('dev-qoodish-api', DEVELOPMENT);
+    return defineApiWorker('dev-qoodish-api', DEVELOPMENT, {
+      scheduled: false
+    });
   }
 
   if (mode === 'production') {
     return {
-      ...defineApiWorker('prod-qoodish-api', PRODUCTION),
+      ...defineApiWorker('prod-qoodish-api', PRODUCTION, { scheduled: true }),
       triggers: queueConsumers(PRODUCTION)
     };
   }
 
   return {
-    ...defineApiWorker('dev-qoodish-api', DEVELOPMENT),
+    ...defineApiWorker('dev-qoodish-api', DEVELOPMENT, { scheduled: true }),
     triggers: queueConsumers(DEVELOPMENT)
   };
 }

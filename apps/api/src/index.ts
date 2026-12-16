@@ -4,6 +4,7 @@ import { deliverMails } from './mail.ts';
 import { deliverWebPush, type WebPushMessage } from './web-push.ts';
 
 export { AccountDeletion } from './account-deletion.ts';
+export { ContentPurge } from './content-purge.ts';
 
 const app = createApp();
 

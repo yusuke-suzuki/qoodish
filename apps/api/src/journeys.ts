@@ -14,9 +14,11 @@ import {
   desc,
   eq,
   exists,
+  gt,
   inArray,
   isNotNull,
   isNull,
+  lte,
   max,
   ne,
   notExists,
@@ -34,8 +36,10 @@ import {
   currentTimestamp,
   type Database,
   generatedId,
+  inIds,
   scalar,
-  selected
+  selected,
+  timestampAgo
 } from './db/client.ts';
 import {
   chapters,
@@ -83,6 +87,10 @@ const CHECKIN_NOTE_LIMIT = 500;
 const CHECKIN_IMAGE_LIMIT = 4;
 const IMAGES_PER_INSERT = 10;
 const CLIENT_CLOCK_SKEW_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const JOURNEY_RETENTION_MS = 30 * DAY_MS;
+const MILESTONE_RETENTION_MS = DAY_MS;
+const CHECKIN_RETENTION_MS = DAY_MS;
 
 const qb = new QueryBuilder();
 
@@ -145,13 +153,14 @@ function mapRef(row: JourneyRow): MapRef | null {
 
 const recorded = ne(journeyCheckins.status, 'deleted');
 
-function unrestoredJourneyDeletion(journeyId: SQLWrapper) {
+function unrestoredJourneyDeletion(journeyId: SQLWrapper, condition?: SQL) {
   return qb
     .select({ id: journeyDeletions.id })
     .from(journeyDeletions)
     .where(
       and(
         eq(journeyDeletions.journeyId, journeyId),
+        condition,
         notExists(
           qb
             .select({ id: journeyRestorations.id })
@@ -168,13 +177,14 @@ export function liveJourney(): SQL {
   return notExists(unrestoredJourneyDeletion(journeys.id));
 }
 
-function unrestoredMilestoneDeletion(milestoneId: SQLWrapper) {
+function unrestoredMilestoneDeletion(milestoneId: SQLWrapper, condition?: SQL) {
   return qb
     .select({ id: milestoneDeletions.id })
     .from(milestoneDeletions)
     .where(
       and(
         eq(milestoneDeletions.milestoneId, milestoneId),
+        condition,
         notExists(
           qb
             .select({ id: milestoneRestorations.id })
@@ -191,6 +201,43 @@ function unrestoredMilestoneDeletion(milestoneId: SQLWrapper) {
 }
 
 const liveMilestone = notExists(unrestoredMilestoneDeletion(milestones.id));
+
+function unrestoredCheckinDeletion(checkinId: SQLWrapper, condition?: SQL) {
+  return qb
+    .select({ id: journeyCheckinDeletions.id })
+    .from(journeyCheckinDeletions)
+    .where(
+      and(
+        eq(journeyCheckinDeletions.journeyCheckinId, checkinId),
+        condition,
+        notExists(
+          qb
+            .select({ id: journeyCheckinRestorations.id })
+            .from(journeyCheckinRestorations)
+            .where(
+              eq(
+                journeyCheckinRestorations.journeyCheckinDeletionId,
+                journeyCheckinDeletions.id
+              )
+            )
+        )
+      )
+    );
+}
+
+function restorableCheckin(): SQL | undefined {
+  const cutoff = timestampAgo(CHECKIN_RETENTION_MS);
+
+  return or(
+    gt(journeyCheckins.updatedAt, cutoff),
+    exists(
+      unrestoredCheckinDeletion(
+        journeyCheckins.id,
+        gt(journeyCheckinDeletions.createdAt, cutoff)
+      )
+    )
+  );
+}
 
 function milestoneOf(milestone: typeof milestones.$inferSelect): Milestone {
   return {
@@ -682,6 +729,146 @@ export function journeyDependentsDeletion(
   ] as const;
 }
 
+const EXPIRED_JOURNEYS_PER_PURGE = 10;
+const EXPIRED_RECORDS_PER_PURGE = 200;
+
+export type ExpiredRecords = {
+  journeyIds: number[];
+  milestoneIds: number[];
+  checkinIds: number[];
+};
+
+function expiredRecords(purgedAt: number) {
+  const cutoff = (retention: number) => timestampAgo(retention, purgedAt);
+  const expiredJourney = exists(
+    unrestoredJourneyDeletion(
+      journeys.id,
+      lte(journeyDeletions.createdAt, cutoff(JOURNEY_RETENTION_MS))
+    )
+  );
+
+  return {
+    journeys: expiredJourney,
+    milestones: exists(
+      unrestoredMilestoneDeletion(
+        milestones.id,
+        lte(milestoneDeletions.createdAt, cutoff(MILESTONE_RETENTION_MS))
+      )
+    ),
+    checkins: or(
+      and(
+        eq(journeyCheckins.status, 'deleted'),
+        lte(journeyCheckins.updatedAt, cutoff(CHECKIN_RETENTION_MS)),
+        notExists(
+          unrestoredCheckinDeletion(
+            journeyCheckins.id,
+            gt(journeyCheckinDeletions.createdAt, cutoff(CHECKIN_RETENTION_MS))
+          )
+        )
+      ),
+      inArray(
+        journeyCheckins.journeyId,
+        qb.select({ id: journeys.id }).from(journeys).where(expiredJourney)
+      )
+    )
+  };
+}
+
+export async function expiredRecordIds(
+  db: Database,
+  purgedAt: number
+): Promise<ExpiredRecords> {
+  const expired = expiredRecords(purgedAt);
+  const [journeyRows, milestoneRows, checkinRows] = await db.batch([
+    db
+      .select({ id: journeys.id })
+      .from(journeys)
+      .where(expired.journeys)
+      .orderBy(asc(journeys.id))
+      .limit(EXPIRED_JOURNEYS_PER_PURGE),
+    db
+      .select({ id: milestones.id })
+      .from(milestones)
+      .where(expired.milestones)
+      .orderBy(asc(milestones.id))
+      .limit(EXPIRED_RECORDS_PER_PURGE),
+    db
+      .select({ id: journeyCheckins.id })
+      .from(journeyCheckins)
+      .where(expired.checkins)
+      .orderBy(asc(journeyCheckins.id))
+      .limit(EXPIRED_RECORDS_PER_PURGE)
+  ]);
+  const ids = (rows: { id: number }[]) => rows.map(({ id }) => id);
+
+  return {
+    journeyIds: ids(journeyRows),
+    milestoneIds: ids(milestoneRows),
+    checkinIds: ids(checkinRows)
+  };
+}
+
+export function purgedCheckinIdsQuery(
+  db: Database,
+  records: ExpiredRecords,
+  purgedAt: number
+) {
+  return db
+    .select({ id: journeyCheckins.id })
+    .from(journeyCheckins)
+    .where(
+      and(
+        inIds(journeyCheckins.id, records.checkinIds),
+        expiredRecords(purgedAt).checkins
+      )
+    );
+}
+
+export function expiredRecordsPurge(
+  db: Database,
+  records: ExpiredRecords,
+  purgedAt: number
+) {
+  const expired = expiredRecords(purgedAt);
+  const checkinIds = purgedCheckinIdsQuery(db, records, purgedAt);
+  const milestoneIds = db
+    .select({ id: milestones.id })
+    .from(milestones)
+    .where(and(inIds(milestones.id, records.milestoneIds), expired.milestones));
+  const emptiedJourneyIds = db
+    .select({ id: journeys.id })
+    .from(journeys)
+    .where(
+      and(
+        inIds(journeys.id, records.journeyIds),
+        expired.journeys,
+        notExists(
+          qb
+            .select({ id: journeyCheckins.id })
+            .from(journeyCheckins)
+            .where(eq(journeyCheckins.journeyId, journeys.id))
+        )
+      )
+    );
+
+  return [
+    db
+      .delete(journeyCheckinImages)
+      .where(inArray(journeyCheckinImages.journeyCheckinId, checkinIds)),
+    db.delete(journeyCheckins).where(inArray(journeyCheckins.id, checkinIds)),
+    db
+      .delete(milestones)
+      .where(
+        or(
+          inArray(milestones.id, milestoneIds),
+          inArray(milestones.journeyId, emptiedJourneyIds)
+        )
+      ),
+    detachJourneys(db, emptiedJourneyIds),
+    journeysDeletion(db, emptiedJourneyIds)
+  ] as const;
+}
+
 export function checkinImagesOfImagesDeletion(
   db: Database,
   imageIds: SQLWrapper
@@ -746,6 +933,7 @@ export async function restoreJourney(
     eq(journeys.id, journeyId),
     eq(journeys.userId, userId),
     eq(journeyDeletions.journeyId, journeys.id),
+    gt(journeyDeletions.createdAt, timestampAgo(JOURNEY_RETENTION_MS)),
     notExists(
       qb
         .select({ id: journeyRestorations.id })
@@ -1062,6 +1250,10 @@ export async function restoreMilestone(
             and(
               ownedMilestone(db, owner),
               referenceable,
+              gt(
+                milestoneDeletions.createdAt,
+                timestampAgo(MILESTONE_RETENTION_MS)
+              ),
               notExists(
                 qb
                   .select({ id: milestoneRestorations.id })
@@ -1301,7 +1493,8 @@ export async function restoreCheckin(
   const deleted = and(
     eq(journeyCheckins.id, checkinId),
     eq(journeyCheckins.journeyId, journeyId),
-    eq(journeyCheckins.status, 'deleted')
+    eq(journeyCheckins.status, 'deleted'),
+    restorableCheckin()
   );
   const now = currentTimestamp();
   const [, restored] = await db.batch([
@@ -1535,7 +1728,27 @@ export async function discardCheckin(
 ): Promise<void> {
   const live = and(eq(journeyCheckins.id, checkin.id), recorded);
   const now = currentTimestamp();
-  const [, discarded] = await db.batch([
+  const [, , discarded] = await db.batch([
+    db.insert(journeyCheckinRestorations).select(
+      db
+        .select({
+          id: generatedId(),
+          createdAt: selected(now, 'created_at'),
+          journeyCheckinDeletionId: journeyCheckinDeletions.id
+        })
+        .from(journeyCheckinDeletions)
+        .where(
+          inArray(
+            journeyCheckinDeletions.id,
+            unrestoredCheckinDeletion(
+              db
+                .select({ id: journeyCheckins.id })
+                .from(journeyCheckins)
+                .where(live)
+            )
+          )
+        )
+    ),
     db.insert(journeyCheckinDeletions).select(
       db
         .select({
@@ -1545,33 +1758,7 @@ export async function discardCheckin(
         })
         .from(journeyCheckins)
         .where(
-          and(
-            live,
-            notExists(
-              qb
-                .select({ id: journeyCheckinDeletions.id })
-                .from(journeyCheckinDeletions)
-                .where(
-                  and(
-                    eq(
-                      journeyCheckinDeletions.journeyCheckinId,
-                      journeyCheckins.id
-                    ),
-                    notExists(
-                      qb
-                        .select({ id: journeyCheckinRestorations.id })
-                        .from(journeyCheckinRestorations)
-                        .where(
-                          eq(
-                            journeyCheckinRestorations.journeyCheckinDeletionId,
-                            journeyCheckinDeletions.id
-                          )
-                        )
-                    )
-                  )
-                )
-            )
-          )
+          and(live, notExists(unrestoredCheckinDeletion(journeyCheckins.id)))
         )
     ),
     db

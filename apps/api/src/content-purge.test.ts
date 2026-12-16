@@ -1,0 +1,360 @@
+import { env } from 'cloudflare:test';
+import { eq, inArray } from 'drizzle-orm';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  completeImageDeletions,
+  deleteImagesAtCloudflare,
+  planPurge,
+  purgeRecords,
+  queuedImages
+} from './content-purge.ts';
+import { database, timestampAgo } from './db/client.ts';
+import {
+  chapterRevisionImages,
+  chapterRevisions,
+  chapters,
+  imageDeletions,
+  images,
+  journeyCheckinDeletions,
+  journeyCheckinImages,
+  journeyCheckins,
+  journeyDeletions,
+  journeys,
+  milestoneDeletions,
+  milestoneRestorations,
+  milestones
+} from './db/schema.ts';
+import { checkinImage, seedMe } from './test/me.ts';
+import { at, IMAGE_BASE, ids, seedWorld } from './test/world.ts';
+
+const db = () => database(env.DB);
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const IMAGES_URL =
+  'https://api.cloudflare.com/client/v4/accounts/test-account/images/v1/qoodish/';
+
+beforeAll(async () => {
+  await seedWorld(env.DB);
+  await seedMe(env.DB);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function mockImageDeletions() {
+  const requests: Request[] = [];
+
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    requests.push(new Request(input, init));
+    return Response.json({ success: true });
+  });
+
+  return () =>
+    requests.map(({ method, url }) => [method, url.slice(IMAGES_URL.length)]);
+}
+
+async function purge(purgedAt = Date.now()) {
+  const planned = await planPurge(env, purgedAt);
+
+  await purgeRecords(env, planned);
+
+  const queued = await queuedImages(env);
+
+  await completeImageDeletions(
+    env,
+    await deleteImagesAtCloudflare(env, queued)
+  );
+
+  return { planned, deleted: queued.map(({ url }) => url) };
+}
+
+async function foreignKeyViolations() {
+  const { results } = await env.DB.prepare('PRAGMA foreign_key_check').all();
+
+  return results;
+}
+
+async function idsOf(table: typeof milestones | typeof journeyCheckins) {
+  const rows = await db().select({ id: table.id }).from(table);
+
+  return rows.map(({ id }) => id).sort();
+}
+
+async function checkinIdsOfJourney(journeyId: number) {
+  const rows = await db()
+    .select({ id: journeyCheckins.id })
+    .from(journeyCheckins)
+    .where(eq(journeyCheckins.journeyId, journeyId));
+
+  return rows.map(({ id }) => id).sort();
+}
+
+async function remainingImages(imageIds: number[]) {
+  const rows = await db()
+    .select({ id: images.id })
+    .from(images)
+    .where(inArray(images.id, imageIds));
+
+  return rows.map(({ id }) => id).sort();
+}
+
+async function addImage(name: string, journeyCheckinIds: number[]) {
+  const [image] = await db()
+    .insert(images)
+    .values({
+      userId: ids.alice,
+      url: `${IMAGE_BASE}/${name}/public`,
+      createdAt: at(1),
+      updatedAt: at(1)
+    })
+    .returning({ id: images.id });
+  const imageId = image?.id ?? 0;
+
+  if (journeyCheckinIds.length > 0) {
+    await db()
+      .insert(journeyCheckinImages)
+      .values(
+        journeyCheckinIds.map((journeyCheckinId) => ({
+          journeyCheckinId,
+          imageId,
+          createdAt: at(1)
+        }))
+      );
+  }
+
+  return imageId;
+}
+
+describe('purging deleted journeys', () => {
+  it('keeps what was still restorable when it started, and purges a checkin discarded before deletions were recorded', async () => {
+    await db()
+      .insert(milestoneDeletions)
+      .values({ milestoneId: 2, createdAt: timestampAgo(DAY_MS + HOUR_MS) });
+    const [rediscarded] = await db()
+      .insert(journeyCheckins)
+      .values({
+        journeyId: 2,
+        name: 'Rediscarded',
+        latitude: 35.5,
+        longitude: 139.5,
+        checkedInAt: at(8),
+        status: 'deleted',
+        createdAt: at(8),
+        updatedAt: timestampAgo(3 * HOUR_MS)
+      })
+      .returning({ id: journeyCheckins.id });
+    await db()
+      .insert(journeyCheckinDeletions)
+      .values({ journeyCheckinId: rediscarded?.id ?? 0, createdAt: at(20) });
+
+    const { planned, deleted } = await purge(Date.now() - 2 * HOUR_MS);
+
+    expect(planned).toMatchObject({ milestoneIds: [], checkinIds: [2] });
+    expect(deleted).toEqual([]);
+    expect(await idsOf(milestones)).toEqual([1, 2]);
+    expect(await idsOf(journeyCheckins)).toEqual([1, 3, rediscarded?.id]);
+  });
+
+  it('purges checkins and milestones deleted more than a day ago with their photos, keeping the rest', async () => {
+    const [undone] = await db()
+      .insert(milestoneDeletions)
+      .values({ milestoneId: 1, createdAt: timestampAgo(DAY_MS + HOUR_MS) })
+      .returning();
+    await db()
+      .insert(milestoneRestorations)
+      .values({
+        milestoneDeletionId: undone?.id ?? 0,
+        createdAt: timestampAgo(DAY_MS)
+      });
+    await db()
+      .insert(journeyCheckinDeletions)
+      .values([
+        { journeyCheckinId: 1, createdAt: timestampAgo(DAY_MS - HOUR_MS) },
+        { journeyCheckinId: 3, createdAt: timestampAgo(DAY_MS + HOUR_MS) }
+      ]);
+    await db()
+      .update(journeyCheckins)
+      .set({ status: 'deleted' })
+      .where(inArray(journeyCheckins.id, [1, 3]));
+    await db()
+      .insert(journeyDeletions)
+      .values({ journeyId: 2, createdAt: timestampAgo(29 * DAY_MS) });
+    const sentDeletions = mockImageDeletions();
+
+    const { planned, deleted } = await purge();
+
+    expect(planned).toMatchObject({ milestoneIds: [2], checkinIds: [3] });
+    expect(deleted).toEqual([`${IMAGE_BASE}/spot/public`]);
+    expect(sentDeletions()).toEqual([['DELETE', 'spot']]);
+    expect(await remainingImages([checkinImage])).toEqual([]);
+    expect(await idsOf(milestones)).toEqual([1]);
+    expect(await checkinIdsOfJourney(1)).toEqual([1]);
+    expect(
+      await db()
+        .select({ id: journeyCheckinDeletions.journeyCheckinId })
+        .from(journeyCheckinDeletions)
+        .where(inArray(journeyCheckinDeletions.journeyCheckinId, [1, 3]))
+    ).toEqual([{ id: 1 }]);
+    expect(
+      await db().select({ id: journeys.id }).from(journeys)
+    ).toContainEqual({ id: 2 });
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('purges a journey deleted more than 30 days ago with everything in it, keeping photos shown elsewhere', async () => {
+    const [kept] = await db()
+      .insert(journeyCheckins)
+      .values({
+        journeyId: 2,
+        name: 'Kept',
+        latitude: 35.5,
+        longitude: 139.5,
+        checkedInAt: at(8),
+        createdAt: at(8),
+        updatedAt: at(8)
+      })
+      .returning({ id: journeyCheckins.id });
+    const onlyHere = await addImage('only-here', [1]);
+    const inContent = await addImage('in-content', [1]);
+    const asCover = await addImage('as-cover', [1]);
+    const inCurrent = await addImage('in-current', [1]);
+    const alsoKept = await addImage('also-kept', [1, kept?.id ?? 0]);
+    const [revision] = await db()
+      .select({ id: chapterRevisions.id })
+      .from(chapterRevisions)
+      .where(eq(chapterRevisions.chapterId, ids.noodleStory));
+
+    await db()
+      .update(chapterRevisions)
+      .set({
+        content: JSON.stringify({
+          root: {
+            type: 'root',
+            children: [{ type: 'image', hero: `${IMAGE_BASE}/in-content/hero` }]
+          }
+        })
+      })
+      .where(eq(chapterRevisions.id, revision?.id ?? 0));
+    await db()
+      .update(chapters)
+      .set({
+        content: JSON.stringify({
+          root: {
+            type: 'root',
+            children: [
+              { type: 'image', url: `${IMAGE_BASE}/in-current/public` }
+            ]
+          }
+        })
+      })
+      .where(eq(chapters.id, ids.noodleStory));
+    await db()
+      .insert(chapterRevisionImages)
+      .values({
+        chapterRevisionId: revision?.id ?? 0,
+        imageId: asCover,
+        createdAt: at(9),
+        updatedAt: at(9)
+      });
+    await db()
+      .insert(journeyDeletions)
+      .values({ journeyId: 1, createdAt: timestampAgo(31 * DAY_MS) });
+    const sentDeletions = mockImageDeletions();
+
+    const { planned, deleted } = await purge();
+
+    expect(planned.journeyIds).toEqual([1]);
+    expect(deleted).toEqual([`${IMAGE_BASE}/only-here/public`]);
+    expect(sentDeletions()).toEqual([['DELETE', 'only-here']]);
+    expect(
+      await remainingImages([onlyHere, inContent, inCurrent, asCover, alsoKept])
+    ).toEqual([inContent, inCurrent, asCover, alsoKept].sort());
+    expect(
+      await db()
+        .select({ id: journeys.id })
+        .from(journeys)
+        .where(inArray(journeys.id, [1, 2]))
+    ).toEqual([{ id: 2 }]);
+    expect(await idsOf(milestones)).toEqual([]);
+    expect(await checkinIdsOfJourney(1)).toEqual([]);
+    expect(await checkinIdsOfJourney(2)).toContain(kept?.id);
+    expect(
+      await db()
+        .select({ journeyId: journeyDeletions.journeyId })
+        .from(journeyDeletions)
+    ).toEqual([{ journeyId: 2 }]);
+    expect(
+      await db()
+        .select({ journeyId: chapters.journeyId })
+        .from(chapters)
+        .where(eq(chapters.id, ids.noodleStory))
+    ).toEqual([{ journeyId: null }]);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps a photo queued until Cloudflare Images deletes it, without holding up the others', async () => {
+    await db()
+      .insert(imageDeletions)
+      .values(
+        ['failing', 'queued'].map((name, index) => ({
+          imageId: 9000 + index,
+          url: `${IMAGE_BASE}/${name}/public`,
+          createdAt: timestampAgo(HOUR_MS)
+        }))
+      );
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) =>
+      new Request(input, init).url.endsWith('/failing')
+        ? Response.json({ success: false }, { status: 500 })
+        : Response.json({ success: true })
+    );
+    const { deleted } = await purge();
+
+    expect(deleted.toSorted()).toEqual([
+      `${IMAGE_BASE}/failing/public`,
+      `${IMAGE_BASE}/queued/public`
+    ]);
+    expect(
+      await db().select({ url: imageDeletions.url }).from(imageDeletions)
+    ).toEqual([{ url: `${IMAGE_BASE}/failing/public` }]);
+    vi.restoreAllMocks();
+
+    const sentDeletions = mockImageDeletions();
+
+    await purge();
+
+    expect(sentDeletions()).toEqual([['DELETE', 'failing']]);
+    expect(await db().select().from(imageDeletions)).toEqual([]);
+  });
+
+  it('purges only the planned records, and a journey once none of its checkins is left', async () => {
+    await db()
+      .update(journeyDeletions)
+      .set({ createdAt: timestampAgo(31 * DAY_MS) })
+      .where(eq(journeyDeletions.journeyId, 2));
+    const journeyTwo = async () =>
+      db().select({ id: journeys.id }).from(journeys).where(eq(journeys.id, 2));
+    const checkinsOfJourneyTwo = await checkinIdsOfJourney(2);
+    const run = (checkinIds: number[]) =>
+      purgeRecords(env, {
+        purgedAt: Date.now(),
+        journeyIds: [2],
+        milestoneIds: [],
+        checkinIds
+      });
+
+    expect(checkinsOfJourneyTwo).toHaveLength(2);
+
+    await run([]);
+    expect(await journeyTwo()).toEqual([{ id: 2 }]);
+
+    await run(checkinsOfJourneyTwo.slice(0, 1));
+    expect(await journeyTwo()).toEqual([{ id: 2 }]);
+    expect(await idsOf(journeyCheckins)).not.toContain(checkinsOfJourneyTwo[0]);
+
+    await run(checkinsOfJourneyTwo.slice(1));
+    expect(await journeyTwo()).toEqual([]);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+});
