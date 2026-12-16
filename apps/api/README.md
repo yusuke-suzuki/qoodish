@@ -163,8 +163,10 @@ erDiagram
   users ||..o{ journal_revisions : "user_id"
   journal_revisions |o..o{ journals : "current_revision_id"
   users ||..o| journals : "user_id"
+  journey_checkins ||..o{ journey_checkin_deletions : "journey_checkin_id"
   images ||..o{ journey_checkin_images : "image_id"
   journey_checkins ||..o{ journey_checkin_images : "journey_checkin_id"
+  journey_checkin_deletions ||..o| journey_checkin_restorations : "journey_checkin_deletion_id"
   journeys ||..o{ journey_checkins : "journey_id"
   pins |o..o{ journey_checkins : "pin_id"
   journeys ||..o{ journey_deletions : "journey_id"
@@ -329,11 +331,21 @@ erDiagram
     text updated_at
     integer user_id FK, UK
   }
+  journey_checkin_deletions {
+    integer id PK
+    text created_at
+    integer journey_checkin_id FK
+  }
   journey_checkin_images {
     integer id PK
     text created_at
     integer image_id FK
     integer journey_checkin_id FK
+  }
+  journey_checkin_restorations {
+    integer id PK
+    text created_at
+    integer journey_checkin_deletion_id FK, UK
   }
   journey_checkins {
     integer id PK

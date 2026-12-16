@@ -218,6 +218,13 @@
       "when": 1797381979655,
       "tag": "0030_journey_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797382062591,
+      "tag": "0031_journey_checkin_deletions",
+      "breakpoints": true
     }
   ]
 }
