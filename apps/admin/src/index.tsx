@@ -61,7 +61,7 @@ app.use(
     contentSecurityPolicy: {
       defaultSrc: ["'none'"],
       styleSrc: ["'self'"],
-      imgSrc: ["'self'"],
+      imgSrc: ["'self'", 'https://imagedelivery.net'],
       formAction: ["'self'"],
       frameAncestors: ["'none'"],
       baseUri: ["'none'"]
