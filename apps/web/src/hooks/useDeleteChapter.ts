@@ -3,6 +3,7 @@
 import { enqueueSnackbar } from 'notistack';
 import type { Chapter } from '../../types/index.ts';
 import { deleteChapter, restoreChapter } from '../actions/chapters.ts';
+import { CHAPTER_RESTORABLE_FOR_MS } from '../utils/restorablePeriods.ts';
 import useDictionary from './useDictionary.ts';
 import useUndoSnackbar from './useUndoSnackbar.tsx';
 
@@ -29,7 +30,8 @@ export default function useDeleteChapter() {
     showUndo(
       dictionary['delete chapter success'],
       () => restoreChapter(...target),
-      onRestored
+      onRestored,
+      { restorableForMs: CHAPTER_RESTORABLE_FOR_MS }
     );
   };
 }

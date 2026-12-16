@@ -5,6 +5,7 @@ import { deleteMap, restoreMap } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import { MAP_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 
 type Props = {
@@ -41,7 +42,8 @@ const DeleteMapDialog = ({ map, open, onClose, onDeleted }: Props) => {
     showUndo(
       dictionary['delete map success'],
       () => restoreMap(...target),
-      () => router.push(localePath(`/maps/${map.id}`))
+      () => router.push(localePath(`/maps/${map.id}`)),
+      { restorableForMs: MAP_RESTORABLE_FOR_MS }
     );
   };
 

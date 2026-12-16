@@ -13,7 +13,7 @@ import {
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import type {
   AppMap,
   PinProperty,
@@ -34,6 +34,10 @@ import useUndoSnackbar, {
   type Restore,
   useUndo
 } from '../../hooks/useUndoSnackbar.tsx';
+import {
+  restorableUntil,
+  TAG_RESTORABLE_FOR_MS
+} from '../../utils/restorablePeriods.ts';
 import AppDialog from '../common/AppDialog.tsx';
 import NewPinPropertyListItem, {
   draftCommittable,
@@ -68,7 +72,21 @@ export default function PinPropertiesDialog({
   const [undoable, setUndoable] = useState<{
     message: string;
     restore: Restore<unknown>;
+    restorableUntil: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (undoable === null) {
+      return;
+    }
+
+    const timer = setTimeout(
+      () => setUndoable((current) => (current === undoable ? null : current)),
+      undoable.restorableUntil - Date.now()
+    );
+
+    return () => clearTimeout(timer);
+  }, [undoable]);
 
   const [draft, setDraft] = useState<PinPropertyDraft | null>(null);
   const [createdId, setCreatedId] = useState<number | null>(null);
@@ -170,7 +188,9 @@ export default function PinPropertiesDialog({
     shownRef.current = false;
 
     if (undoable) {
-      showUndo(undoable.message, undoable.restore);
+      showUndo(undoable.message, undoable.restore, undefined, {
+        restorableForMs: undoable.restorableUntil - Date.now()
+      });
       setUndoable(null);
     }
 
@@ -223,9 +243,14 @@ export default function PinPropertiesDialog({
           };
 
     if (shownRef.current) {
-      setUndoable(offer);
+      setUndoable({
+        ...offer,
+        restorableUntil: restorableUntil(TAG_RESTORABLE_FOR_MS)
+      });
     } else {
-      showUndo(offer.message, offer.restore);
+      showUndo(offer.message, offer.restore, undefined, {
+        restorableForMs: TAG_RESTORABLE_FOR_MS
+      });
     }
   };
 

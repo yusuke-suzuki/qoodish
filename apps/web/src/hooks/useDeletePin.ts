@@ -3,6 +3,7 @@
 import { enqueueSnackbar } from 'notistack';
 import type { Pin } from '../../types/index.ts';
 import { deletePin, restorePin } from '../actions/pins.ts';
+import { PIN_RESTORABLE_FOR_MS } from '../utils/restorablePeriods.ts';
 import useDictionary from './useDictionary.ts';
 import useUndoSnackbar from './useUndoSnackbar.tsx';
 
@@ -26,7 +27,12 @@ export default function useDeletePin() {
     }
 
     onDeleted(pin);
-    showUndo(dictionary['delete pin success'], () => restorePin(...target));
+    showUndo(
+      dictionary['delete pin success'],
+      () => restorePin(...target),
+      undefined,
+      { restorableForMs: PIN_RESTORABLE_FOR_MS }
+    );
     return true;
   };
 }
