@@ -46,6 +46,7 @@ import {
   featureSpots,
   spotFeature
 } from '../../utils/mapFeatures.ts';
+import { CHAPTER_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
@@ -229,7 +230,8 @@ export default function ChapterEditor({
     showUndo(
       dictionary['delete chapter success'],
       () => restoreChapter(chapter.id, chapter.map_id, chapter.author.id),
-      () => router.push(`/${lang}/chapters/${chapter.id}/edit`)
+      () => router.push(`/${lang}/chapters/${chapter.id}/edit`),
+      { restorableForMs: CHAPTER_RESTORABLE_FOR_MS }
     );
     router.replace(
       journey

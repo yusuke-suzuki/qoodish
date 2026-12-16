@@ -3,6 +3,7 @@
 import { enqueueSnackbar } from 'notistack';
 import type { NoteItem } from '../../types/index.ts';
 import { deleteNote, restoreNote } from '../actions/notes.ts';
+import { NOTE_RESTORABLE_FOR_MS } from '../utils/restorablePeriods.ts';
 import useDictionary from './useDictionary.ts';
 import useUndoSnackbar from './useUndoSnackbar.tsx';
 
@@ -34,7 +35,8 @@ export default function useDeleteNote() {
     showUndo(
       dictionary['delete note success'],
       () => restoreNote(...target),
-      onRestored
+      onRestored,
+      { restorableForMs: NOTE_RESTORABLE_FOR_MS }
     );
   };
 }
