@@ -92,7 +92,7 @@ Deleting content keeps it, so that the deletion can be undone. `POST …/restore
 | Checkin          | The traveller of its journey                                                                      |
 | Tag group or tag | Anyone who may edit the map                                                                       |
 
-- Restoring something that is not deleted, that the viewer did not delete, or that they could no longer delete answers 404.
+- Restoring something that is not deleted, that the viewer did not delete, that they could no longer delete, or whose restorable period under [Deleting content](#deleting-content) has ended answers 404.
 - A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 409. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
 - A journey comes back with its milestones, checkins and the link from its chapter, which its deletion only hid. Restoring an unfinished journey answers 409 while another unfinished journey exists on its map.
 - Adding a deleted milestone's pin to the journey again restores that milestone at the end of the plan, with the pin's current name and position.
@@ -128,6 +128,29 @@ A notification tells a user what someone else did to them or to their content. L
 - A user is told once per notifier about the same like, publication or deleted note, even if it is undone and done again.
 - Each notification of a key is pushed to the recipient's registered browsers unless they turned that key off in their preferences; every key is on until they do. A `note_deleted` notice is only listed: the writer can do nothing about the deletion, so it has neither a push nor a preference.
 - An invitation notice stays as a record of the invitation whatever its answer, which the invitations list shows.
+
+## Deleting content
+
+Deleted content is hidden at once and can be restored for a period that depends on what it is to the people who use it; after that it is purged. Like the authorization rules, this section is the specification: change it in the same pull request as the code.
+
+| Content                   | What it is                                    | Restorable for | Purged with                                                 |
+| ------------------------- | --------------------------------------------- | -------------- | ----------------------------------------------------------- |
+| Map, pin                  | A collection of places that coauthors share   | 30 days        | Everything on it, including what others added               |
+| Note                      | A post that others react to                   | 30 days        | Its revisions, its images, and the comments and likes on it |
+| Comment                   | A short remark                                | 1 day          | Its revisions and the likes on it                           |
+| Chapter, journal          | A piece of writing                            | 30 days        | Its revisions, its images, and the comments and likes on it |
+| Journey                   | The record of a trip                          | 30 days        | Its milestones, checkins, photos and path                   |
+| Checkin                   | Where the traveller was at a moment           | 1 day          | Its photos                                                  |
+| Milestone, tag group, tag | An edit to a journey's plan or a map's fields | 1 day          | Nothing else                                                |
+
+- A long piece of work, or a whole trip that cannot be recorded again, can be restored for 30 days, as a post on Instagram, a blog post in WordPress or an activity on Strava can. A short remark, a single place the traveller was, or an edit can be restored for a day, enough to undo it, and is then gone, as a deleted point on Google Maps Timeline is: deleting a single place is usually meant to remove it.
+- Purging deletes the content's rows, every revision of it and the deletion and restoration rows recorded for it, in one batch. D1 Time Travel keeps purged rows for up to 30 days.
+- `ContentPurge`, a Workflow scheduled every hour, purges a bounded batch of what can no longer be restored, so content is purged within an hour after its period ends unless a backlog has built up.
+- Purging a checkin deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of one of the traveller's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
+- Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
+- Deleting an account deletes at once everything the account owns, deleted content included.
+- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. A report and a moderation decision are kept as the record of what was reported and decided, but the snapshot of the content they hold is deleted when the content is purged.
+- Purging is in place for journeys, checkins and milestones. Other deleted content is kept until its purge is in place, which brings the hold for reported content along with the first reportable content it purges.
 
 ## Data model
 
@@ -298,6 +321,12 @@ erDiagram
     text created_at
     integer map_id FK
     text updated_at
+  }
+  image_deletions {
+    integer id PK
+    text created_at
+    integer image_id UK
+    text url
   }
   images {
     integer id PK

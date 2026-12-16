@@ -41,7 +41,11 @@ export function selected<Value>(value: Value, alias: string) {
 }
 
 export function currentTimestamp(): string {
-  return new Date().toISOString().replace('Z', '000Z');
+  return timestampAgo(0);
+}
+
+export function timestampAgo(milliseconds: number, from = Date.now()): string {
+  return new Date(from - milliseconds).toISOString().replace('Z', '000Z');
 }
 
 export function uniqueIds(ids: Iterable<number | null>): number[] {

@@ -71,6 +71,17 @@ export const images = sqliteTable(
   ]
 );
 
+export const imageDeletions = sqliteTable(
+  'image_deletions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    imageId: integer('image_id').notNull(),
+    url: text('url').notNull()
+  },
+  (t) => [uniqueIndex('index_image_deletions_on_image_id').on(t.imageId)]
+);
+
 export const userPreferences = sqliteTable(
   'user_preferences',
   {

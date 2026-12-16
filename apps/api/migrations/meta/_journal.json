@@ -232,6 +232,13 @@
       "when": 1797382578774,
       "tag": "0032_no_double_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797417339221,
+      "tag": "0033_image_deletions",
+      "breakpoints": true
     }
   ]
 }

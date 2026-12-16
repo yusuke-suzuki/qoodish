@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, notExists, or } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DELETE_ACCOUNT_URL } from '../auth/identity-platform.ts';
 import { GOOGLE_TOKEN_URL } from '../auth/service-account.ts';
-import { database } from '../db/client.ts';
+import { database, timestampAgo } from '../db/client.ts';
 import {
   bookmarks,
   chapters,
@@ -71,6 +71,8 @@ beforeAll(async () => {
 });
 
 const db = () => database(env.DB);
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 async function coauthorsOf(mapId: number) {
   const rows = await db()
@@ -2069,7 +2071,19 @@ describe('journey writes', () => {
     ).toEqual([{ journeyCheckinDeletionId: deletion?.id }]);
   });
 
+  it('restores no checkin discarded more than a day ago', async () => {
+    expect(
+      (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
+    ).toBe(404);
+    expect(await checkinRow(2)).toMatchObject({ status: 'deleted' });
+  });
+
   it('restores a checkin discarded before discarding was recorded', async () => {
+    await db()
+      .update(journeyCheckins)
+      .set({ updatedAt: timestampAgo(HOUR_MS) })
+      .where(eq(journeyCheckins.id, 2));
+
     expect(
       (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
     ).toBe(200);
@@ -2082,10 +2096,11 @@ describe('journey writes', () => {
     ).toEqual([]);
   });
 
-  it('discards a checkin whose status was restored without closing its deletion', async () => {
-    await db()
+  it('discards a checkin whose status was restored without closing its deletion, from now', async () => {
+    const [stale] = await db()
       .insert(journeyCheckinDeletions)
-      .values({ journeyCheckinId: 2, createdAt: at(20) });
+      .values({ journeyCheckinId: 2, createdAt: at(20) })
+      .returning();
 
     expect(
       (await send('DELETE', '/me/journeys/1/checkins/2', 'alice')).status
@@ -2093,10 +2108,18 @@ describe('journey writes', () => {
     expect(await checkinRow(2)).toMatchObject({ status: 'deleted' });
     expect(
       await db()
-        .select()
-        .from(journeyCheckinDeletions)
-        .where(eq(journeyCheckinDeletions.journeyCheckinId, 2))
+        .select({ id: journeyCheckinRestorations.journeyCheckinDeletionId })
+        .from(journeyCheckinRestorations)
+        .where(
+          eq(
+            journeyCheckinRestorations.journeyCheckinDeletionId,
+            stale?.id ?? 0
+          )
+        )
     ).toHaveLength(1);
+    expect(
+      (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
+    ).toBe(200);
   });
 
   it('rejects a second unfinished journey on a map', async () => {
@@ -2209,10 +2232,16 @@ describe('journey writes', () => {
 
     await db()
       .insert(journeyDeletions)
-      .values({ journeyId: journey?.id ?? 0, createdAt: at(31) });
+      .values({
+        journeyId: journey?.id ?? 0,
+        createdAt: timestampAgo(HOUR_MS)
+      });
     await db()
       .insert(milestoneDeletions)
-      .values({ milestoneId: milestone?.id ?? 0, createdAt: at(31) });
+      .values({
+        milestoneId: milestone?.id ?? 0,
+        createdAt: timestampAgo(HOUR_MS)
+      });
 
     expect(
       (await send('POST', `/me/journeys/${journey?.id}/restore`, 'alice'))
@@ -2227,6 +2256,76 @@ describe('journey writes', () => {
         )
       ).status
     ).toBe(404);
+  });
+
+  it('restores a journey for 30 days and a milestone for a day after deleting it', async () => {
+    const journeyIds = await db()
+      .insert(journeys)
+      .values(
+        [1, 2].map(() => ({
+          userId: ids.alice,
+          mapId: null,
+          createdAt: at(30),
+          updatedAt: at(30)
+        }))
+      )
+      .returning({ id: journeys.id });
+    const milestoneIds = await db()
+      .insert(milestones)
+      .values(
+        [100, 101].map((position) => ({
+          journeyId: cafeJourney,
+          pinId: null,
+          name: 'Stall',
+          latitude: 35.6,
+          longitude: 139.6,
+          position,
+          createdAt: at(30),
+          updatedAt: at(30)
+        }))
+      )
+      .returning({ id: milestones.id });
+
+    await db()
+      .insert(journeyDeletions)
+      .values([
+        {
+          journeyId: journeyIds[0]?.id ?? 0,
+          createdAt: timestampAgo(29 * DAY_MS)
+        },
+        {
+          journeyId: journeyIds[1]?.id ?? 0,
+          createdAt: timestampAgo(31 * DAY_MS)
+        }
+      ]);
+    await db()
+      .insert(milestoneDeletions)
+      .values([
+        {
+          milestoneId: milestoneIds[0]?.id ?? 0,
+          createdAt: timestampAgo(DAY_MS - HOUR_MS)
+        },
+        {
+          milestoneId: milestoneIds[1]?.id ?? 0,
+          createdAt: timestampAgo(DAY_MS + HOUR_MS)
+        }
+      ]);
+
+    const restoreJourney = async (id: number | undefined) =>
+      (await send('POST', `/me/journeys/${id}/restore`, 'alice')).status;
+    const restoreMilestone = async (id: number | undefined) =>
+      (
+        await send(
+          'POST',
+          `/me/journeys/${cafeJourney}/milestones/${id}/restore`,
+          'alice'
+        )
+      ).status;
+
+    expect(await restoreJourney(journeyIds[0]?.id)).toBe(200);
+    expect(await restoreJourney(journeyIds[1]?.id)).toBe(404);
+    expect(await restoreMilestone(milestoneIds[0]?.id)).toBe(200);
+    expect(await restoreMilestone(milestoneIds[1]?.id)).toBe(404);
   });
 });
 
