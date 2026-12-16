@@ -8,10 +8,13 @@ import {
   asc,
   eq,
   exists,
+  inArray,
   isNull,
   lte,
   not,
   notExists,
+  or,
+  type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
 import {
@@ -35,7 +38,9 @@ import {
   commentRevisions,
   comments,
   noteRevisions,
-  notes
+  notes,
+  pinRevisions,
+  pins
 } from './db/schema.ts';
 import type { Env } from './env.ts';
 import {
@@ -46,6 +51,7 @@ import {
   queuedImagesDeletion
 } from './images.ts';
 import {
+  detachJourneysFromPins,
   type ExpiredRecords,
   expiredRecordIds,
   expiredRecordsPurge,
@@ -57,6 +63,11 @@ import {
   notesDeletion
 } from './notes.ts';
 import { notificationsOnDeletion } from './notifications.ts';
+import {
+  PIN_RETENTION_MS,
+  pinRevisionsDeletion,
+  pinsDeletion
+} from './pins.ts';
 import { underModeration } from './reports.ts';
 import { votesOnDeletion } from './votes.ts';
 
@@ -64,10 +75,12 @@ const IMAGES_PER_PURGE = 50;
 const IMAGE_DELETION_CONCURRENCY = 6;
 const EXPIRED_COMMENTS_PER_PURGE = 200;
 const EXPIRED_NOTES_PER_PURGE = 100;
+const EXPIRED_PINS_PER_PURGE = 20;
 
 export type Purge = ExpiredRecords & {
   commentIds?: number[];
   noteIds?: number[];
+  pinIds?: number[];
   purgedAt: number;
 };
 
@@ -190,18 +203,24 @@ async function expiredNoteIds(
   return rows.map(({ id }) => id);
 }
 
-function noteDependentsPurge(db: Database, noteIds: SQLWrapper) {
-  const commentsOnNotes = db
+function commentsPurge(db: Database, commented: SQL | undefined) {
+  const commentIds = db
     .select({ id: comments.id })
     .from(comments)
-    .where(commentsOn('Note', noteIds));
+    .where(commented);
 
   return [
+    votesOnDeletion(db, 'Comment', commentIds),
+    notificationsOnDeletion(db, 'Comment', commentIds),
+    commentRevisionsDeletion(db, commentIds),
+    commentsDeletion(db, commentIds)
+  ] as const;
+}
+
+function noteDependentsPurge(db: Database, noteIds: SQLWrapper) {
+  return [
     photosOfNotesQueueing(db, noteIds),
-    votesOnDeletion(db, 'Comment', commentsOnNotes),
-    notificationsOnDeletion(db, 'Comment', commentsOnNotes),
-    commentRevisionsDeletion(db, commentsOnNotes),
-    commentsDeletion(db, commentsOnNotes),
+    ...commentsPurge(db, commentsOn('Note', noteIds)),
     votesOnDeletion(db, 'Note', noteIds),
     notificationsOnDeletion(db, 'Note', noteIds)
   ] as const;
@@ -234,6 +253,122 @@ function expiredNotesPurge(
   ] as const;
 }
 
+function pinDeletedBefore(db: Database, purgedAt: number) {
+  return and(
+    eq(pins.status, 'deleted'),
+    exists(
+      db
+        .select({ id: pinRevisions.id })
+        .from(pinRevisions)
+        .where(
+          and(
+            eq(pinRevisions.id, pins.currentRevisionId),
+            eq(pinRevisions.status, 'deleted'),
+            lte(
+              pinRevisions.createdAt,
+              timestampAgo(PIN_RETENTION_MS, purgedAt)
+            )
+          )
+        )
+    )
+  );
+}
+
+function commentsOnPins(pinIds: SQLWrapper) {
+  return and(
+    eq(comments.commentableType, 'Pin'),
+    inArray(comments.commentableId, pinIds)
+  );
+}
+
+function pinUnheld(db: Database, purgedAt: number) {
+  const notesOnPin = db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(eq(notes.pinId, pins.id));
+
+  return and(
+    not(underModeration(db, 'Pin', pins.id, purgedAt)),
+    notExists(
+      db
+        .select({ id: notes.id })
+        .from(notes)
+        .where(
+          and(
+            eq(notes.pinId, pins.id),
+            underModeration(db, 'Note', notes.id, purgedAt)
+          )
+        )
+    ),
+    notExists(
+      db
+        .select({ id: comments.id })
+        .from(comments)
+        .where(
+          and(
+            or(
+              commentsOn('Note', notesOnPin),
+              and(
+                eq(comments.commentableType, 'Pin'),
+                eq(comments.commentableId, pins.id)
+              )
+            ),
+            underModeration(db, 'Comment', comments.id, purgedAt)
+          )
+        )
+    )
+  );
+}
+
+async function expiredPinIds(
+  db: Database,
+  purgedAt: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(and(pinDeletedBefore(db, purgedAt), pinUnheld(db, purgedAt)))
+    .orderBy(asc(pins.id))
+    .limit(EXPIRED_PINS_PER_PURGE);
+
+  return rows.map(({ id }) => id);
+}
+
+function expiredPinsPurge(
+  db: Database,
+  pinIds: readonly number[],
+  purgedAt: number
+) {
+  const expired = db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(and(inIds(pins.id, pinIds), pinDeletedBefore(db, purgedAt)));
+  const notesOnExpired = db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(inArray(notes.pinId, expired));
+  const unrevised = db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(
+      and(
+        inIds(pins.id, pinIds),
+        eq(pins.status, 'deleted'),
+        isNull(pins.currentRevisionId)
+      )
+    );
+
+  return [
+    ...noteDependentsPurge(db, notesOnExpired),
+    ...notesDeletion(db, notesOnExpired),
+    ...commentsPurge(db, commentsOnPins(expired)),
+    notificationsOnDeletion(db, 'Pin', expired),
+    ...detachJourneysFromPins(db, expired),
+    ...pinRevisionsDeletion(db, expired),
+    pinsDeletion(db, unrevised)
+  ] as const;
+}
+
 export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
   const db = database(env.DB);
 
@@ -241,6 +376,7 @@ export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
     ...(await expiredRecordIds(db, purgedAt)),
     commentIds: await expiredCommentIds(db, purgedAt),
     noteIds: await expiredNoteIds(db, purgedAt),
+    pinIds: await expiredPinIds(db, purgedAt),
     purgedAt
   };
 }
@@ -256,6 +392,7 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
     ...expiredRecordsPurge(db, purge, purge.purgedAt),
     ...expiredCommentsPurge(db, purge.commentIds ?? [], purge.purgedAt),
     ...expiredNotesPurge(db, purge.noteIds ?? [], purge.purgedAt),
+    ...expiredPinsPurge(db, purge.pinIds ?? [], purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
 }

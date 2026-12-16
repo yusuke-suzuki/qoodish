@@ -582,6 +582,7 @@ export async function guestNotesWithPins(
   );
 }
 
+export const PIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PIN_NAME_LIMIT = 100;
 const OPTIONS_PER_INSERT = 20;
 
@@ -1071,7 +1072,8 @@ function restorePermitted(db: Database, viewer: Viewer): SQL | undefined {
         .where(
           and(
             eq(pinRevisions.id, pins.currentRevisionId),
-            eq(pinRevisions.userId, viewer.id)
+            eq(pinRevisions.userId, viewer.id),
+            gt(pinRevisions.createdAt, timestampAgo(PIN_RETENTION_MS))
           )
         )
     )

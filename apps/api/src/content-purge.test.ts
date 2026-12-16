@@ -30,6 +30,9 @@ import {
   noteRevisions,
   notes,
   notifications,
+  pinRevisionPropertyOptions,
+  pinRevisions,
+  pins,
   reports,
   votes
 } from './db/schema.ts';
@@ -887,5 +890,311 @@ describe('purging deleted notes', () => {
       notifications: [noteId],
       comments: [noteId]
     });
+  });
+});
+
+async function deletedPin(name: string, deletedAt: string) {
+  const [pin] = await db()
+    .insert(pins)
+    .values({
+      mapId: ids.ramen,
+      userId: ids.alice,
+      name,
+      latitude: 35.7,
+      longitude: 139.7,
+      status: 'deleted',
+      createdAt: at(1),
+      updatedAt: deletedAt
+    })
+    .returning({ id: pins.id });
+  const pinId = pin?.id ?? 0;
+  const revisions = await db()
+    .insert(pinRevisions)
+    .values([
+      {
+        pinId,
+        userId: ids.alice,
+        name,
+        latitude: 35.7,
+        longitude: 139.7,
+        createdAt: at(1),
+        updatedAt: at(1)
+      },
+      {
+        pinId,
+        userId: ids.alice,
+        name,
+        latitude: 35.7,
+        longitude: 139.7,
+        status: 'deleted',
+        createdAt: deletedAt,
+        updatedAt: deletedAt
+      }
+    ])
+    .returning({ id: pinRevisions.id });
+
+  await db()
+    .insert(pinRevisionPropertyOptions)
+    .values({
+      pinRevisionId: revisions[0]?.id ?? 0,
+      pinPropertyOptionId: ids.salty,
+      createdAt: at(1),
+      updatedAt: at(1)
+    });
+  await db()
+    .update(pins)
+    .set({ currentRevisionId: revisions[1]?.id ?? 0 })
+    .where(eq(pins.id, pinId));
+
+  return pinId;
+}
+
+async function notesOnPin(pinId: number, imageId: number) {
+  const hidden = await deletedNote(`Hidden on ${pinId}`, at(2), [imageId]);
+  const deletedFirst = await deletedNote(`Deleted on ${pinId}`, at(2));
+
+  await db()
+    .update(notes)
+    .set({ pinId, status: 'published' })
+    .where(eq(notes.id, hidden.noteId));
+  await db()
+    .update(notes)
+    .set({ pinId })
+    .where(eq(notes.id, deletedFirst.noteId));
+
+  return [hidden, deletedFirst];
+}
+
+async function leftOfPins(pinIds: number[]) {
+  const [pinRows, revisionRows, noteRows] = await db().batch([
+    db().select({ id: pins.id }).from(pins).where(inArray(pins.id, pinIds)),
+    db()
+      .select({ id: pinRevisions.pinId })
+      .from(pinRevisions)
+      .where(inArray(pinRevisions.pinId, pinIds)),
+    db()
+      .select({ id: notes.pinId })
+      .from(notes)
+      .where(inArray(notes.pinId, pinIds))
+  ]);
+  const distinct = (rows: { id: number | null }[]) =>
+    [...new Set(rows.map(({ id }) => id))].sort();
+
+  return {
+    pins: distinct(pinRows),
+    revisions: distinct(revisionRows),
+    notes: distinct(noteRows)
+  };
+}
+
+async function legacyOnPin(pinId: number) {
+  const [comment] = await db()
+    .insert(comments)
+    .values({
+      body: `On pin ${pinId}`,
+      commentableType: 'Pin',
+      commentableId: pinId,
+      userId: ids.carol,
+      createdAt: at(2),
+      updatedAt: at(2)
+    })
+    .returning({ id: comments.id });
+  const commentId = comment?.id ?? 0;
+  const [revision] = await db()
+    .insert(commentRevisions)
+    .values({
+      body: `On pin ${pinId}`,
+      commentId,
+      userId: ids.carol,
+      createdAt: at(2),
+      updatedAt: at(2)
+    })
+    .returning({ id: commentRevisions.id });
+
+  await db()
+    .update(comments)
+    .set({ currentRevisionId: revision?.id ?? 0 })
+    .where(eq(comments.id, commentId));
+  await db()
+    .insert(notifications)
+    .values({
+      key: 'comment',
+      notifiableType: 'Pin',
+      notifiableId: pinId,
+      notifierType: 'User',
+      notifierId: ids.carol,
+      recipientType: 'User',
+      recipientId: ids.alice,
+      createdAt: at(2),
+      updatedAt: at(2)
+    });
+
+  return commentId;
+}
+
+async function leftOnPins(pinIds: number[]) {
+  const [commentRows, notificationRows] = await db().batch([
+    db()
+      .select({ id: comments.commentableId })
+      .from(comments)
+      .where(
+        and(
+          eq(comments.commentableType, 'Pin'),
+          inArray(comments.commentableId, pinIds)
+        )
+      ),
+    db()
+      .select({ id: notifications.notifiableId })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.notifiableType, 'Pin'),
+          inArray(notifications.notifiableId, pinIds)
+        )
+      )
+  ]);
+
+  return {
+    comments: commentRows.map(({ id }) => id),
+    notifications: notificationRows.map(({ id }) => id)
+  };
+}
+
+describe('purging deleted pins', () => {
+  it('purges a pin deleted more than 30 days ago with every note on it and what those notes had', async () => {
+    const deleteImages = mockImageDeletions();
+    const expired = await deletedPin(
+      'Expired pin',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const recent = await deletedPin('Recent pin', timestampAgo(29 * DAY_MS));
+    const photo = await noteImage('only-on-expired-pin');
+    const expiredNotes = await notesOnPin(expired, photo);
+    const recentNotes = await notesOnPin(recent, await noteImage('on-recent'));
+    await legacyOnPin(expired);
+    await legacyOnPin(recent);
+    const [journey] = await db()
+      .insert(journeys)
+      .values({
+        userId: ids.alice,
+        startedAt: at(5),
+        createdAt: at(4),
+        updatedAt: at(4)
+      })
+      .returning({ id: journeys.id });
+    const [milestone] = await db()
+      .insert(milestones)
+      .values({
+        journeyId: journey?.id ?? 0,
+        pinId: expired,
+        name: 'Expired pin',
+        latitude: 35.7,
+        longitude: 139.7,
+        position: 3,
+        createdAt: at(2),
+        updatedAt: at(2)
+      })
+      .returning({ id: milestones.id });
+
+    const { planned } = await purge();
+
+    expect(planned.pinIds).toEqual([expired]);
+    expect(await leftOfPins([expired, recent])).toEqual({
+      pins: [recent],
+      revisions: [recent],
+      notes: [recent]
+    });
+    expect(await leftOfNotes(expiredNotes.map(({ noteId }) => noteId))).toEqual(
+      {
+        notes: [],
+        revisions: [],
+        votes: [],
+        notifications: [],
+        comments: []
+      }
+    );
+    expect(
+      (await leftOfNotes(recentNotes.map(({ noteId }) => noteId))).notes
+    ).toEqual([recentNotes[0]?.noteId]);
+    expect(await leftOnPins([expired, recent])).toEqual({
+      comments: [recent],
+      notifications: [recent]
+    });
+    expect(
+      await db()
+        .select({ pinId: milestones.pinId })
+        .from(milestones)
+        .where(eq(milestones.id, milestone?.id ?? 0))
+    ).toEqual([{ pinId: null }]);
+    expect(await remainingImages([photo])).toEqual([]);
+    expect(deleteImages()).toContainEqual(['DELETE', 'only-on-expired-pin']);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps a deleted pin while a report on it, a note on it or a comment on either can still be acted on', async () => {
+    const reportedPin = await deletedPin(
+      'Reported pin',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const withReportedNote = await deletedPin(
+      'Pin with a reported note',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const withReportedComment = await deletedPin(
+      'Pin with a reported comment',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const withReportedPinComment = await deletedPin(
+      'Pin with a reported comment on it',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const [note] = await notesOnPin(withReportedNote, await noteImage('a'));
+    const [, commented] = await notesOnPin(
+      withReportedComment,
+      await noteImage('b')
+    );
+
+    await db()
+      .insert(reports)
+      .values({
+        category: 'spam',
+        locale: 'en',
+        moderatableType: 'Pin',
+        moderatableId: reportedPin,
+        reporterId: ids.carol,
+        createdAt: timestampAgo(31 * DAY_MS)
+      });
+    await reportOn('Note', note?.noteId ?? 0, timestampAgo(31 * DAY_MS));
+    await reportOn(
+      'Comment',
+      commented?.commentId ?? 0,
+      timestampAgo(31 * DAY_MS)
+    );
+    await reportOn(
+      'Comment',
+      await legacyOnPin(withReportedPinComment),
+      timestampAgo(31 * DAY_MS)
+    );
+
+    const { planned } = await purge();
+
+    expect(planned.pinIds).toEqual([]);
+    expect(
+      (
+        await leftOfPins([
+          reportedPin,
+          withReportedNote,
+          withReportedComment,
+          withReportedPinComment
+        ])
+      ).pins
+    ).toEqual(
+      [
+        reportedPin,
+        withReportedNote,
+        withReportedComment,
+        withReportedPinComment
+      ].sort()
+    );
   });
 });
