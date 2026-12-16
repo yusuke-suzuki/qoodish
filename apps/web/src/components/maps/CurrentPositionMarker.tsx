@@ -21,6 +21,7 @@ import type { Profile } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import ProfileAvatar from '../common/ProfileAvatar.tsx';
+import { HOVERED_MARKER_Z_INDEX } from './constants.ts';
 import MarkerView from './MarkerView.tsx';
 
 const StyledBadge = styled(Badge)(({ theme }) => ({
@@ -147,6 +148,7 @@ function CurrentPositionMarker({
     <>
       <MarkerView
         position={position}
+        zIndex={open ? HOVERED_MARKER_Z_INDEX : undefined}
         onClick={handlePopoverOpen}
         onMouseEnter={handleTooltipOpen}
         onMouseLeave={handleTooltipClose}

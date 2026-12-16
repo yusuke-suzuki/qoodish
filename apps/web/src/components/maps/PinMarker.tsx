@@ -6,7 +6,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';
 import { spreadFrom } from '../../utils/spreadTransition.ts';
-import { MARKER_SIZE } from './constants.ts';
+import { HOVERED_MARKER_Z_INDEX, MARKER_SIZE } from './constants.ts';
 import MarkerView from './MarkerView.tsx';
 
 // AvatarGroup draws a 2px border around each avatar, outside its size.
@@ -135,7 +135,7 @@ function PinMarker({
     <MarkerView
       position={position}
       offset={offset}
-      zIndex={zIndex}
+      zIndex={open ? HOVERED_MARKER_Z_INDEX : zIndex}
       autoFocus={autoFocus}
       onMouseEnter={handleTooltipOpen}
       onMouseLeave={handleTooltipClose}
