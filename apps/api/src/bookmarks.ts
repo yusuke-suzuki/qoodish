@@ -289,11 +289,16 @@ export function removeBookmarksBetween(
 
 export function bookmarksDeletion(
   db: Database,
-  { userId, mapIds }: { userId: number; mapIds: SQLWrapper }
+  { userId, mapIds }: { userId?: number; mapIds: SQLWrapper }
 ) {
   return db
     .delete(bookmarks)
-    .where(or(inArray(bookmarks.mapId, mapIds), eq(bookmarks.userId, userId)));
+    .where(
+      or(
+        inArray(bookmarks.mapId, mapIds),
+        userId === undefined ? undefined : eq(bookmarks.userId, userId)
+      )
+    );
 }
 
 export function journalBookmarksDeletion(

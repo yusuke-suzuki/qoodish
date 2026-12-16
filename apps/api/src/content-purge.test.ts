@@ -10,11 +10,15 @@ import {
 } from './content-purge.ts';
 import { database, timestampAgo } from './db/client.ts';
 import {
+  bookmarks,
   chapterRevisionImages,
   chapterRevisions,
   chapters,
+  coauthorshipInvitations,
+  coauthorships,
   commentRevisions,
   comments,
+  featuredMaps,
   imageDeletions,
   images,
   journeyCheckinDeletions,
@@ -22,6 +26,9 @@ import {
   journeyCheckins,
   journeyDeletions,
   journeys,
+  mapRevisionImages,
+  mapRevisions,
+  maps,
   milestoneDeletions,
   milestoneRestorations,
   milestones,
@@ -30,6 +37,8 @@ import {
   noteRevisions,
   notes,
   notifications,
+  pinProperties,
+  pinPropertyOptions,
   pinRevisionPropertyOptions,
   pinRevisions,
   pins,
@@ -37,7 +46,13 @@ import {
   votes
 } from './db/schema.ts';
 import { checkinImage, seedMe } from './test/me.ts';
-import { at, IMAGE_BASE, ids, seedWorld } from './test/world.ts';
+import {
+  at,
+  CHAPTER_CONTENT,
+  IMAGE_BASE,
+  ids,
+  seedWorld
+} from './test/world.ts';
 
 const db = () => database(env.DB);
 const HOUR_MS = 60 * 60 * 1000;
@@ -781,7 +796,11 @@ async function leftOfNotes(noteIds: number[]) {
   };
 }
 
-function reportOn(type: 'Note' | 'Comment', id: number, reportedAt: string) {
+function reportOn(
+  type: 'Map' | 'Pin' | 'Note' | 'Comment',
+  id: number,
+  reportedAt: string
+) {
   return db().insert(reports).values({
     category: 'spam',
     locale: 'en',
@@ -893,11 +912,18 @@ describe('purging deleted notes', () => {
   });
 });
 
-async function deletedPin(name: string, deletedAt: string) {
+async function deletedPin(
+  name: string,
+  deletedAt: string,
+  {
+    mapId = ids.ramen,
+    optionId = ids.salty
+  }: { mapId?: number; optionId?: number } = {}
+) {
   const [pin] = await db()
     .insert(pins)
     .values({
-      mapId: ids.ramen,
+      mapId,
       userId: ids.alice,
       name,
       latitude: 35.7,
@@ -937,7 +963,7 @@ async function deletedPin(name: string, deletedAt: string) {
     .insert(pinRevisionPropertyOptions)
     .values({
       pinRevisionId: revisions[0]?.id ?? 0,
-      pinPropertyOptionId: ids.salty,
+      pinPropertyOptionId: optionId,
       createdAt: at(1),
       updatedAt: at(1)
     });
@@ -1196,5 +1222,301 @@ describe('purging deleted pins', () => {
         withReportedPinComment
       ].sort()
     );
+  });
+});
+
+async function deletedMap(name: string, deletedAt: string, imageId?: number) {
+  const [map] = await db()
+    .insert(maps)
+    .values({
+      userId: ids.alice,
+      name,
+      description: name,
+      status: 'deleted',
+      createdAt: at(1),
+      updatedAt: deletedAt
+    })
+    .returning({ id: maps.id });
+  const mapId = map?.id ?? 0;
+  const content = { mapId, userId: ids.alice, name, description: name };
+  const revisions = await db()
+    .insert(mapRevisions)
+    .values([
+      {
+        ...content,
+        latitude: 35.7,
+        longitude: 139.7,
+        createdAt: at(1),
+        updatedAt: at(1)
+      },
+      {
+        ...content,
+        latitude: 35.7,
+        longitude: 139.7,
+        status: 'deleted',
+        createdAt: deletedAt,
+        updatedAt: deletedAt
+      }
+    ])
+    .returning({ id: mapRevisions.id });
+
+  if (imageId) {
+    await db()
+      .insert(mapRevisionImages)
+      .values(
+        revisions.map(({ id }) => ({
+          mapRevisionId: id,
+          imageId,
+          createdAt: at(1),
+          updatedAt: at(1)
+        }))
+      );
+  }
+
+  await db()
+    .update(maps)
+    .set({ currentRevisionId: revisions[1]?.id ?? 0 })
+    .where(eq(maps.id, mapId));
+
+  return mapId;
+}
+
+async function propertyOption(mapId: number) {
+  const [property] = await db()
+    .insert(pinProperties)
+    .values({ mapId, name: 'Taste', createdAt: at(1), updatedAt: at(1) })
+    .returning({ id: pinProperties.id });
+  const [option] = await db()
+    .insert(pinPropertyOptions)
+    .values({
+      pinPropertyId: property?.id ?? 0,
+      name: 'Rich',
+      createdAt: at(1),
+      updatedAt: at(1)
+    })
+    .returning({ id: pinPropertyOptions.id });
+
+  return option?.id ?? 0;
+}
+
+async function onMap(mapId: number) {
+  const stamp = { createdAt: at(2), updatedAt: at(2) };
+  const optionId = await propertyOption(mapId);
+  const deletedPinId = await deletedPin(`Deleted on map ${mapId}`, at(3), {
+    mapId,
+    optionId
+  });
+  const shownPinId = await deletedPin(`Shown on map ${mapId}`, at(3), {
+    mapId,
+    optionId
+  });
+
+  await db()
+    .update(pins)
+    .set({ status: 'published' })
+    .where(eq(pins.id, shownPinId));
+
+  const pinNotes = await notesOnPin(
+    shownPinId,
+    await noteImage(`on-map-${mapId}`)
+  );
+
+  await legacyOnPin(deletedPinId);
+  await db().batch([
+    db()
+      .insert(bookmarks)
+      .values({ mapId, userId: ids.bob, ...stamp }),
+    db()
+      .insert(coauthorships)
+      .values({ mapId, userId: ids.carol, ...stamp }),
+    db()
+      .insert(coauthorshipInvitations)
+      .values({ mapId, inviterId: ids.alice, inviteeId: ids.bob, ...stamp }),
+    db()
+      .insert(featuredMaps)
+      .values({ mapId, ...stamp }),
+    db()
+      .insert(votes)
+      .values({
+        votableType: 'Map',
+        votableId: mapId,
+        voterType: 'User',
+        voterId: ids.bob,
+        voteFlag: true,
+        ...stamp
+      }),
+    db()
+      .insert(notifications)
+      .values({
+        key: 'liked',
+        notifiableType: 'Map',
+        notifiableId: mapId,
+        notifierType: 'User',
+        notifierId: ids.bob,
+        recipientType: 'User',
+        recipientId: ids.alice,
+        ...stamp
+      })
+  ]);
+
+  const [journey] = await db()
+    .insert(journeys)
+    .values({ userId: ids.alice, mapId, startedAt: at(5), ...stamp })
+    .returning({ id: journeys.id });
+  const [chapter] = await db()
+    .insert(chapters)
+    .values({
+      userId: ids.alice,
+      mapId,
+      title: `Chapter on map ${mapId}`,
+      content: JSON.stringify(CHAPTER_CONTENT),
+      mapFeatures: '[]',
+      ...stamp
+    })
+    .returning({ id: chapters.id });
+
+  return {
+    pinIds: [deletedPinId, shownPinId],
+    noteIds: pinNotes.map(({ noteId }) => noteId),
+    journeyId: journey?.id ?? 0,
+    chapterId: chapter?.id ?? 0
+  };
+}
+
+async function leftOfMap(mapId: number) {
+  const [
+    mapCount,
+    revisionCount,
+    pinCount,
+    propertyCount,
+    bookmarkCount,
+    coauthorshipCount,
+    invitationCount,
+    featuredCount,
+    voteCount,
+    notificationCount
+  ] = await Promise.all([
+    db().$count(maps, eq(maps.id, mapId)),
+    db().$count(mapRevisions, eq(mapRevisions.mapId, mapId)),
+    db().$count(pins, eq(pins.mapId, mapId)),
+    db().$count(pinProperties, eq(pinProperties.mapId, mapId)),
+    db().$count(bookmarks, eq(bookmarks.mapId, mapId)),
+    db().$count(coauthorships, eq(coauthorships.mapId, mapId)),
+    db().$count(
+      coauthorshipInvitations,
+      eq(coauthorshipInvitations.mapId, mapId)
+    ),
+    db().$count(featuredMaps, eq(featuredMaps.mapId, mapId)),
+    db().$count(
+      votes,
+      and(eq(votes.votableType, 'Map'), eq(votes.votableId, mapId))
+    ),
+    db().$count(
+      notifications,
+      and(
+        eq(notifications.notifiableType, 'Map'),
+        eq(notifications.notifiableId, mapId)
+      )
+    )
+  ]);
+
+  return {
+    maps: mapCount,
+    revisions: revisionCount,
+    pins: pinCount,
+    properties: propertyCount,
+    bookmarks: bookmarkCount,
+    coauthorships: coauthorshipCount,
+    invitations: invitationCount,
+    featured: featuredCount,
+    votes: voteCount,
+    notifications: notificationCount
+  };
+}
+
+describe('purging deleted maps', () => {
+  it('purges a map deleted more than 30 days ago with everything on it, including what others added', async () => {
+    const deleteImages = mockImageDeletions();
+    const cover = await noteImage('only-on-expired-map');
+    const expired = await deletedMap(
+      'Expired map',
+      timestampAgo(30 * DAY_MS + HOUR_MS),
+      cover
+    );
+    const recent = await deletedMap('Recent map', timestampAgo(29 * DAY_MS));
+    const onExpired = await onMap(expired);
+    const onRecent = await onMap(recent);
+
+    const { planned } = await purge();
+
+    expect(planned.mapIds).toEqual([expired]);
+    expect(await leftOfMap(expired)).toEqual({
+      maps: 0,
+      revisions: 0,
+      pins: 0,
+      properties: 0,
+      bookmarks: 0,
+      coauthorships: 0,
+      invitations: 0,
+      featured: 0,
+      votes: 0,
+      notifications: 0
+    });
+    expect(await leftOfMap(recent)).toMatchObject({
+      maps: 1,
+      revisions: 2,
+      pins: 1,
+      properties: 1,
+      bookmarks: 1
+    });
+    expect((await leftOfNotes(onExpired.noteIds)).notes).toEqual([]);
+    expect(await leftOnPins(onExpired.pinIds)).toEqual({
+      comments: [],
+      notifications: []
+    });
+    expect((await leftOfNotes(onRecent.noteIds)).notes).toHaveLength(1);
+    expect(
+      await db()
+        .select({ mapId: journeys.mapId })
+        .from(journeys)
+        .where(eq(journeys.id, onExpired.journeyId))
+    ).toEqual([{ mapId: null }]);
+    expect(
+      await db()
+        .select({ mapId: chapters.mapId })
+        .from(chapters)
+        .where(eq(chapters.id, onExpired.chapterId))
+    ).toEqual([{ mapId: null }]);
+    expect(await remainingImages([cover])).toEqual([]);
+    expect(deleteImages()).toContainEqual(['DELETE', 'only-on-expired-map']);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps a deleted map while a report on it or on anything on it can still be acted on', async () => {
+    const deletedAt = timestampAgo(30 * DAY_MS + HOUR_MS);
+    const reportedAt = timestampAgo(31 * DAY_MS);
+    const reportedMap = await deletedMap('Reported map', deletedAt);
+    const withReportedPin = await deletedMap(
+      'Map with a reported pin',
+      deletedAt
+    );
+    const withReportedNote = await deletedMap(
+      'Map with a reported note',
+      deletedAt
+    );
+    const onReportedPin = await onMap(withReportedPin);
+    const onReportedNote = await onMap(withReportedNote);
+
+    await reportOn('Map', reportedMap, reportedAt);
+    await reportOn('Pin', onReportedPin.pinIds[0] ?? 0, reportedAt);
+    await reportOn('Note', onReportedNote.noteIds[0] ?? 0, reportedAt);
+
+    const { planned } = await purge();
+
+    expect(planned.mapIds).toEqual([]);
+
+    for (const mapId of [reportedMap, withReportedPin, withReportedNote]) {
+      expect((await leftOfMap(mapId)).maps).toBe(1);
+    }
   });
 });

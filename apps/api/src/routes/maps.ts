@@ -10,7 +10,7 @@ import type {
   PinProperty,
   PinPropertyOption
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, exists, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { bookmarkMap, unbookmarkMap } from '../bookmarks.ts';
@@ -22,7 +22,13 @@ import {
   viewerChapters
 } from '../chapters.ts';
 import { invitation, inviteCoauthor } from '../coauthorship-invitations.ts';
-import { type Database, inIds, scalar, uniqueIds } from '../db/client.ts';
+import {
+  type Database,
+  inIds,
+  scalar,
+  timestampAgo,
+  uniqueIds
+} from '../db/client.ts';
 import { chapters, journeys, mapRevisions, maps, pins } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import { ApiError } from '../errors.ts';
@@ -33,6 +39,7 @@ import {
   discardMap,
   findMap,
   listedMaps,
+  MAP_RETENTION_MS,
   type MapRow,
   mapInput,
   mapListQuery,
@@ -309,7 +316,8 @@ function deletedMapBy(db: Database, userId: number): SQL {
       .where(
         and(
           eq(mapRevisions.id, maps.currentRevisionId),
-          eq(mapRevisions.userId, userId)
+          eq(mapRevisions.userId, userId),
+          gt(mapRevisions.createdAt, timestampAgo(MAP_RETENTION_MS))
         )
       )
   );
