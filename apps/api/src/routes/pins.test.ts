@@ -11,6 +11,7 @@ import {
   noteRevisions,
   notes,
   notifications,
+  pinRevisions,
   votes
 } from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
@@ -1275,6 +1276,22 @@ describe('restoring deleted pins and notes', () => {
       (await send('POST', `/pins/${pinId}/notes/${carolNote}/restore`, 'carol'))
         .status
     ).toBe(404);
+  });
+
+  it('stops restoring a pin 30 days after it was deleted', async () => {
+    const { pinId } = await sharedPin();
+
+    await send('DELETE', `/pins/${pinId}`, 'alice');
+    await db()
+      .update(pinRevisions)
+      .set({ createdAt: timestampAgo(30 * DAY_MS + 60 * 1000) })
+      .where(
+        and(eq(pinRevisions.pinId, pinId), eq(pinRevisions.status, 'deleted'))
+      );
+
+    expect((await send('POST', `/pins/${pinId}/restore`, 'alice')).status).toBe(
+      404
+    );
   });
 
   const deletionNotices = (noteId: number | undefined) =>
