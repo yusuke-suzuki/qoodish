@@ -59,6 +59,7 @@
     "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "1.0.0",
     "esbuild": "^0.28.2",
+    "firebase-tools": "^15.40.0",
     "oxc-transform-react": "^0.156.0",
     "serwist": "^9.6.0",
     "typescript": "^7.0.2",
