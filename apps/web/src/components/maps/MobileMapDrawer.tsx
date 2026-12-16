@@ -80,15 +80,15 @@ function MobileMapDrawer({
         zIndex: (theme) => theme.zIndex.appBar - 1,
         display: { xs: 'block', md: 'none' }
       }}
-      SwipeAreaProps={{
-        sx: {
-          zIndex: (theme: Theme) => theme.zIndex.appBar - 2,
-          display: { xs: 'block', md: 'none' }
-        }
-      }}
       slotProps={{
         root: {
           keepMounted: true
+        },
+        swipeArea: {
+          sx: {
+            zIndex: (theme: Theme) => theme.zIndex.appBar - 2,
+            display: { xs: 'block', md: 'none' }
+          }
         },
         paper: {
           sx: {
