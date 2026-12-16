@@ -10,7 +10,7 @@ import {
 } from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
 import { pinNoteOf, pinRevisionsOf } from '../test/records.ts';
-import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
+import { at, ids, seedWorld } from '../test/world.ts';
 
 const db = () => database(env.DB);
 
@@ -58,8 +58,7 @@ describe('POST /reports', () => {
       details: 'Targets me\nby name.',
       locale: 'en',
       reportedRevisionId: 1,
-      createdAt: body.created_at,
-      contentSnapshot: 'Shoyu Ramen'
+      createdAt: body.created_at
     });
     expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
       { body: { mail: 'report_received', reportId: body.id } },
@@ -67,42 +66,18 @@ describe('POST /reports', () => {
     ]);
   });
 
-  it('files reports on a note, a comment, a map, a chapter, a journal and a user', async () => {
+  it('files reports on a note, a comment, a map, a chapter, a journal and a user, recording the revision reported', async () => {
     const targets = [
-      [
-        'Note',
-        ids.shoyuNote,
-        'bob',
-        [
-          'Notes on Shoyu Ramen',
-          `${IMAGE_BASE}/shoyu/public`,
-          `${IMAGE_BASE}/shoyu-2/public`
-        ].join('\n')
-      ],
-      ['Comment', ids.pinComment, 'alice', 'Comment 1'],
-      ['Comment', ids.chapterComment, 'carol', `Comment ${ids.chapterComment}`],
-      [
-        'Map',
-        ids.ramen,
-        'bob',
-        `Tokyo Ramen\nAbout Tokyo Ramen\n${IMAGE_BASE}/ramen/public`
-      ],
-      [
-        'Chapter',
-        ids.noodleStory,
-        'bob',
-        `Noodle Story\nNoodles by the river\n${IMAGE_BASE}/story/public`
-      ],
-      ['Journal', 1, 'bob', "Alice's journal\n"],
-      [
-        'User',
-        ids.alice,
-        'bob',
-        `Alice\nRamen walker\n${IMAGE_BASE}/alice/public`
-      ]
+      ['Note', ids.shoyuNote, 'bob', 1],
+      ['Comment', ids.pinComment, 'alice', null],
+      ['Comment', ids.chapterComment, 'carol', null],
+      ['Map', ids.ramen, 'bob', 1],
+      ['Chapter', ids.noodleStory, 'bob', 1],
+      ['Journal', 1, 'bob', null],
+      ['User', ids.alice, 'bob', null]
     ] as const;
 
-    for (const [type, id, reporter, snapshot] of targets) {
+    for (const [type, id, reporter, revisionId] of targets) {
       const { status, body } = await send('POST', '/reports', reporter, {
         moderatable_type: type,
         moderatable_id: String(id),
@@ -110,7 +85,7 @@ describe('POST /reports', () => {
       });
 
       expect(status, type).toBe(201);
-      expect((await filed(body.id))?.contentSnapshot, type).toBe(snapshot);
+      expect((await filed(body.id))?.reportedRevisionId, type).toBe(revisionId);
     }
   });
 
@@ -140,7 +115,6 @@ describe('POST /reports', () => {
     const hidden = await reportOn(await comment(ids.secretPin, 'In secret'));
 
     expect(shown.status).toBe(201);
-    expect((await filed(shown.body.id))?.contentSnapshot).toBe('On the note');
     expect(hidden.status).toBe(404);
   });
 
@@ -159,16 +133,13 @@ describe('POST /reports', () => {
         updatedAt: at(30)
       })
       .returning({ id: comments.id });
-    const { status, body } = await send('POST', '/reports', 'bob', {
+    const { status } = await send('POST', '/reports', 'bob', {
       moderatable_type: 'Comment',
       moderatable_id: String(comment?.id),
       category: 'spam'
     });
 
     expect(status).toBe(201);
-    expect((await filed(body.id))?.contentSnapshot).toBe(
-      'On the note of Carol'
-    );
   });
 
   it('answers 404 on a note the reporter cannot reference', async () => {
@@ -402,7 +373,6 @@ describe('POST /reports', () => {
     expect(fromCarol.status).toBe(422);
     expect(fromAlice.status).toBe(201);
     expect(await filed(fromAlice.body.id)).toMatchObject({
-      contentSnapshot: 'Renamed Ramen',
       reportedRevisionId: revisions.at(-1)?.id
     });
   });

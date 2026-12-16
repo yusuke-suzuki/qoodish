@@ -92,7 +92,7 @@ beforeAll(async () => {
       reporterId: ids.bob,
       locale: 'en',
       details: 'Targets me by name.',
-      contentSnapshot: 'Shoyu Ramen\nNotes on Shoyu Ramen'
+      reportedRevisionId: 1
     },
     { ...report, id: REPORTS.japanese, reporterId: ids.carol, locale: 'ja' },
     { ...report, id: REPORTS.orphaned, reporterId: null, locale: 'en' },
@@ -118,7 +118,7 @@ beforeAll(async () => {
       outcome: 'removed',
       reason: 'Harassment.',
       authorId: ids.bob,
-      contentSnapshot: 'Shoyu Ramen\nNotes on Shoyu Ramen',
+      reviewedRevisionId: 1,
       createdAt: at(29, 654321)
     },
     {
@@ -174,7 +174,6 @@ Targets me by name.
 
 Snapshot of the content at the time of the report:
 Shoyu Ramen
-Notes on Shoyu Ramen
 
 Decide it on the dashboard:
 ${env.ADMIN_ENDPOINT}/en/reports/${REPORTS.english}
@@ -337,7 +336,6 @@ Harassment.
 
 The content at the time of removal:
 Shoyu Ramen
-Notes on Shoyu Ramen
 
 If you believe this measure is wrong, you may object by writing to support@qoodish.com. We will examine your objection and reconsider the measure where we find it necessary.
 

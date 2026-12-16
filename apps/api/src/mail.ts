@@ -10,6 +10,13 @@ import {
   type Locale,
   translate
 } from './i18n/index.ts';
+import {
+  contentSnapshot,
+  moderatableType,
+  type RevisionRef,
+  revisionContent,
+  revisionContents
+} from './moderated-revisions.ts';
 import { present } from './routing.ts';
 
 const recordId = z.int().positive();
@@ -350,6 +357,15 @@ function composeMail(
   return mail && { from: env.MAIL_FROM, replyTo: env.MAIL_REPLY_TO, ...mail };
 }
 
+function revisionRef(
+  row: { moderatableType: string; moderatableId: number },
+  revisionId: number | null
+): RevisionRef | null {
+  const type = moderatableType(row.moderatableType);
+
+  return type ? { type, moderatableId: row.moderatableId, revisionId } : null;
+}
+
 async function loadRecords(
   env: Env,
   messages: readonly MailMessage[]
@@ -372,7 +388,7 @@ async function loadRecords(
         moderatableId: reports.moderatableId,
         locale: reports.locale,
         details: reports.details,
-        contentSnapshot: reports.contentSnapshot,
+        reportedRevisionId: reports.reportedRevisionId,
         createdAt: reports.createdAt,
         reporterId: reports.reporterId,
         reporterName: users.name,
@@ -386,7 +402,9 @@ async function loadRecords(
         id: moderationDecisions.id,
         outcome: moderationDecisions.outcome,
         reason: moderationDecisions.reason,
-        contentSnapshot: moderationDecisions.contentSnapshot,
+        moderatableType: moderationDecisions.moderatableType,
+        moderatableId: moderationDecisions.moderatableId,
+        reviewedRevisionId: moderationDecisions.reviewedRevisionId,
         createdAt: moderationDecisions.createdAt,
         authorEmail: users.email,
         authorLocale: users.locale
@@ -396,9 +414,32 @@ async function loadRecords(
       .where(inIds(moderationDecisions.id, decisionIds))
   ]);
 
+  const reportRefs = reportRows.map((row) =>
+    revisionRef(row, row.reportedRevisionId)
+  );
+  const decisionRefs = decisionRows.map((row) =>
+    revisionRef(row, row.reviewedRevisionId)
+  );
+  const contents = await revisionContents(db, [
+    ...reportRefs.filter((ref) => ref !== null),
+    ...decisionRefs.filter((ref) => ref !== null)
+  ]);
+  const snapshot = (ref: RevisionRef | null) =>
+    ref && contentSnapshot(revisionContent(contents, ref));
+
   return {
-    reports: new Map(reportRows.map((row) => [row.id, row])),
-    decisions: new Map(decisionRows.map((row) => [row.id, row]))
+    reports: new Map(
+      reportRows.map((row, index) => [
+        row.id,
+        { ...row, contentSnapshot: snapshot(reportRefs[index] ?? null) }
+      ])
+    ),
+    decisions: new Map(
+      decisionRows.map((row, index) => [
+        row.id,
+        { ...row, contentSnapshot: snapshot(decisionRefs[index] ?? null) }
+      ])
+    )
   };
 }
 

@@ -32,11 +32,17 @@ export type ModeratableParent = {
   id: number;
 };
 
+export type ReportedContent = {
+  body: string;
+  image_urls: string[];
+};
+
 export type ReportDetail = Report & {
   status: ReportStatus;
   locale: string;
   details: string | null;
   content_snapshot: string | null;
+  reported_content: ReportedContent | null;
   target_available: boolean;
   moderatable_parent: ModeratableParent | null;
   target_author_id: number | null;

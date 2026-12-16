@@ -150,7 +150,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - Purging a checkin deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of one of the traveller's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
 - Deleting an account deletes at once everything the account owns, deleted content included.
-- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. A report and a moderation decision are kept as the record of what was reported and decided, but the snapshot of the content they hold is deleted when the content is purged.
+- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
 - Purging is in place for journeys, checkins and milestones. Other deleted content is kept until its purge is in place, which brings the hold for reported content along with the first reportable content it purges.
 
 ## Data model
@@ -473,7 +473,6 @@ erDiagram
   moderation_decisions {
     integer id PK
     integer author_id FK
-    text content_snapshot
     text created_at
     integer moderatable_id
     text moderatable_type
@@ -590,7 +589,6 @@ erDiagram
   reports {
     integer id PK
     text category
-    text content_snapshot
     text created_at
     text details
     text locale

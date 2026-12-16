@@ -1066,7 +1066,6 @@ export const reports = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     category: text('category').notNull(),
-    contentSnapshot: text('content_snapshot'),
     createdAt: text('created_at').notNull(),
     details: text('details'),
     locale: text('locale').notNull(),
@@ -1089,7 +1088,6 @@ export const moderationDecisions = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     authorId: integer('author_id').references(() => users.id),
-    contentSnapshot: text('content_snapshot'),
     createdAt: text('created_at').notNull(),
     moderatableId: integer('moderatable_id').notNull(),
     moderatableType: text('moderatable_type').notNull(),

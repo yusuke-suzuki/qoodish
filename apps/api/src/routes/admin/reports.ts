@@ -29,11 +29,17 @@ import {
   type StaffEnv
 } from '../../middleware/require-staff-permission.ts';
 import {
+  contentSnapshot,
+  moderatableType,
+  revisionContent,
+  revisionContents
+} from '../../moderated-revisions.ts';
+import {
   decideReport,
   MODERATION_OUTCOMES
 } from '../../moderation-decisions.ts';
 import { answerablePinEditor } from '../../pins.ts';
-import { moderatableType, pendingReport } from '../../reports.ts';
+import { pendingReport } from '../../reports.ts';
 import { first } from '../../routing.ts';
 import { withoutCarriageReturns } from '../../text.ts';
 import { id, jsonBody, pathParams } from '../../validation.ts';
@@ -299,7 +305,6 @@ app.get(
           ...reportSummary,
           locale: reports.locale,
           details: reports.details,
-          contentSnapshot: reports.contentSnapshot,
           reportedRevisionId: reports.reportedRevisionId
         })
         .from(reports)
@@ -311,7 +316,13 @@ app.get(
         eq(table.moderatableType, report.moderatableType),
         eq(table.moderatableId, report.moderatableId)
       );
-    const [[decisions, others], target] = await Promise.all([
+    const type = moderatableType(report.moderatableType);
+    const reportedRevision = type && {
+      type,
+      moderatableId: report.moderatableId,
+      revisionId: report.reportedRevisionId
+    };
+    const [[decisions, others], target, contents] = await Promise.all([
       db.batch([
         db
           .select({
@@ -338,8 +349,12 @@ app.get(
           )
           .orderBy(asc(reports.createdAt), asc(reports.id))
       ]),
-      moderationTarget(db, report.moderatableType, report.moderatableId)
+      moderationTarget(db, report.moderatableType, report.moderatableId),
+      revisionContents(db, reportedRevision ? [reportedRevision] : [])
     ]);
+    const reported = reportedRevision
+      ? revisionContent(contents, reportedRevision)
+      : null;
     const decision = decisions.find(
       (candidate) => candidate.createdAt >= report.createdAt
     );
@@ -349,7 +364,11 @@ app.get(
       status: (decision?.outcome as ReportDetail['status']) ?? 'pending',
       locale: report.locale,
       details: report.details,
-      content_snapshot: report.contentSnapshot,
+      content_snapshot: contentSnapshot(reported),
+      reported_content: reported && {
+        body: reported.body,
+        image_urls: reported.imageUrls
+      },
       target_available: target !== undefined,
       moderatable_parent: target?.parent ?? null,
       target_author_id: target?.authorId ?? null,
