@@ -125,7 +125,7 @@ function PinMarker({
             }
           }}
         >
-          <Place color="primary" />
+          <Place color="primary" fontSize="small" />
         </Avatar>
       ))}
     </AvatarGroup>
