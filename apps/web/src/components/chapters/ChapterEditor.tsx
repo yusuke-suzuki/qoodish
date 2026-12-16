@@ -305,17 +305,12 @@ export default function ChapterEditor({
             slotProps={{
               input: {
                 disableUnderline: true,
-                sx: {
-                  typography: 'h4',
-                  '& .MuiInputBase-input': {
-                    py: 0,
-                    height: 'auto'
-                  }
-                }
+                sx: { typography: 'h4' }
               },
               htmlInput: {
                 'aria-label': dictionary['chapter title placeholder'],
-                maxLength: 100
+                maxLength: 100,
+                sx: { py: 0, height: 'auto' }
               }
             }}
             sx={{ mb: 1 }}
