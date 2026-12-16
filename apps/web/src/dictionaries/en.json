@@ -113,6 +113,8 @@
   "name is required": "Name is required.",
   "biography is required": "Biography is required",
   "edit profile": "Edit Profile",
+  "choose your name": "Choose Your Name",
+  "choose your name description": "Your name is shown on the maps and notes you share. You can change it later from your profile.",
   "name": "Name",
   "biography": "Biography",
   "map": "Map",

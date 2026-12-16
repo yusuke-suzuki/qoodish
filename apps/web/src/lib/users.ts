@@ -49,18 +49,30 @@ export function getProfile(
     : getPublicProfile(userId, lang);
 }
 
+export type MyAccount = {
+  profile: Profile | null;
+  unregistered: boolean;
+};
+
+export async function getMyAccount(
+  lang: string,
+  token?: string
+): Promise<MyAccount> {
+  if (!token) {
+    return { profile: null, unregistered: false };
+  }
+
+  const { data, status } = await apiFetch<Profile>('/me/profile', {
+    lang
+  });
+  return { profile: data, unregistered: status === 401 };
+}
+
 export async function getMyProfile(
   lang: string,
   token?: string
 ): Promise<Profile | null> {
-  if (!token) {
-    return null;
-  }
-
-  const { data } = await apiFetch<Profile>('/me/profile', {
-    lang
-  });
-  return data;
+  return (await getMyAccount(lang, token)).profile;
 }
 
 function fetchUserMaps(

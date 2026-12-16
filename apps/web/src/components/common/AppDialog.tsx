@@ -66,6 +66,8 @@ type Props = {
   disableClose?: boolean;
   /** Ignore backdrop clicks and Esc, so half-filled input is not lost. */
   disableQuickDismiss?: boolean;
+  /** Cover the page with an opaque backdrop, for a step the page does not belong to. */
+  concealPage?: boolean;
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   formAction?: (formData: FormData) => void;
   onEnter?: () => void;
@@ -87,6 +89,7 @@ function AppDialog({
   disableContentPadding,
   disableClose,
   disableQuickDismiss,
+  concealPage,
   onSubmit,
   formAction,
   onEnter,
@@ -211,7 +214,10 @@ function AppDialog({
       aria-labelledby={titleId}
       slots={fullScreen ? { transition: SlideUpTransition } : undefined}
       slotProps={{
-        transition: { onEnter: handleEnter, onExit: handleExit, onExited }
+        transition: { onEnter: handleEnter, onExit: handleExit, onExited },
+        backdrop: concealPage
+          ? { sx: { backgroundColor: 'background.default' } }
+          : undefined
       }}
     >
       {onSubmit || formAction ? (
