@@ -41,8 +41,8 @@ function identityToolkit(method: string): string {
   return `${EMULATOR_URL}/identitytoolkit.googleapis.com/v1/accounts:${method}?key=${AUTH_EMULATOR_API_KEY}`;
 }
 
-// A Google account brings its name along; an account made from an email link
-// alone has none, which the API refuses to register.
+// A Google account brings its name along. An account made from an email link
+// alone has none, and is asked for one before it is registered.
 export async function createAccount(email: string, displayName: string) {
   const res = await fetch(identityToolkit('signUp'), {
     method: 'POST',
@@ -90,18 +90,22 @@ export function signInLinkPath(path: string, oobCode: string): string {
 
 // The page completes the link the way a reader who opened it from their mail
 // would: the address it asked for is still in localStorage.
-export async function openSignInLink(page: Page, path: string, email: string) {
+export async function visitSignInLink(page: Page, path: string, email: string) {
   await page.addInitScript((address) => {
     window.localStorage.setItem('emailForSignIn', address);
   }, email);
 
+  await page.goto(signInLinkPath(path, await signInLinkCode(email)));
+}
+
+export async function openSignInLink(page: Page, path: string, email: string) {
   const registered = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       new URL(response.url()).pathname === '/api/v1/users'
   );
 
-  await page.goto(signInLinkPath(path, await signInLinkCode(email)));
+  await visitSignInLink(page, path, email);
 
   const registration = await registered;
 
