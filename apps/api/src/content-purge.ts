@@ -17,10 +17,13 @@ import {
   type SQL,
   type SQLWrapper
 } from 'drizzle-orm';
+import { bookmarksDeletion } from './bookmarks.ts';
+import { detachChaptersFromMaps } from './chapters.ts';
 import {
   cloudflareImageId,
   deleteCloudflareImage
 } from './cloudflare-images.ts';
+import { coauthorshipInvitationsDeletion } from './coauthorship-invitations.ts';
 import {
   COMMENT_RETENTION_MS,
   commentRevisionsDeletion,
@@ -37,8 +40,11 @@ import {
 import {
   commentRevisions,
   comments,
+  mapRevisions,
+  maps,
   noteRevisions,
   notes,
+  pinProperties,
   pinRevisions,
   pins
 } from './db/schema.ts';
@@ -46,11 +52,13 @@ import type { Env } from './env.ts';
 import {
   imageDeletionsCompletion,
   photosOfCheckinsQueueing,
+  photosOfMapsQueueing,
   photosOfNotesQueueing,
   queuedImageDeletionsQuery,
   queuedImagesDeletion
 } from './images.ts';
 import {
+  detachJourneysFromMaps,
   detachJourneysFromPins,
   type ExpiredRecords,
   expiredRecordIds,
@@ -58,11 +66,19 @@ import {
   purgedCheckinIdsQuery
 } from './journeys.ts';
 import {
+  coauthorshipsDeletion,
+  featuredMapsDeletion,
+  MAP_RETENTION_MS,
+  mapRevisionsDeletion,
+  mapsDeletion
+} from './maps.ts';
+import {
   NOTE_RETENTION_MS,
   noteRevisionsDeletion,
   notesDeletion
 } from './notes.ts';
 import { notificationsOnDeletion } from './notifications.ts';
+import { pinPropertiesDeletion } from './pin-properties.ts';
 import {
   PIN_RETENTION_MS,
   pinRevisionsDeletion,
@@ -76,11 +92,13 @@ const IMAGE_DELETION_CONCURRENCY = 6;
 const EXPIRED_COMMENTS_PER_PURGE = 200;
 const EXPIRED_NOTES_PER_PURGE = 100;
 const EXPIRED_PINS_PER_PURGE = 20;
+const EXPIRED_MAPS_PER_PURGE = 5;
 
 export type Purge = ExpiredRecords & {
   commentIds?: number[];
   noteIds?: number[];
   pinIds?: number[];
+  mapIds?: number[];
   purgedAt: number;
 };
 
@@ -281,7 +299,7 @@ function commentsOnPins(pinIds: SQLWrapper) {
   );
 }
 
-function pinUnheld(db: Database, purgedAt: number) {
+function pinUnheld(db: Database, purgedAt: number): SQL {
   const notesOnPin = db
     .select({ id: notes.id })
     .from(notes)
@@ -317,7 +335,7 @@ function pinUnheld(db: Database, purgedAt: number) {
           )
         )
     )
-  );
+  ) as SQL;
 }
 
 async function expiredPinIds(
@@ -334,6 +352,22 @@ async function expiredPinIds(
   return rows.map(({ id }) => id);
 }
 
+function pinDependentsPurge(db: Database, pinIds: SQLWrapper) {
+  const notesOnPins = db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(inArray(notes.pinId, pinIds));
+
+  return [
+    ...noteDependentsPurge(db, notesOnPins),
+    ...notesDeletion(db, notesOnPins),
+    ...commentsPurge(db, commentsOnPins(pinIds)),
+    notificationsOnDeletion(db, 'Pin', pinIds),
+    ...detachJourneysFromPins(db, pinIds),
+    ...pinRevisionsDeletion(db, pinIds)
+  ] as const;
+}
+
 function expiredPinsPurge(
   db: Database,
   pinIds: readonly number[],
@@ -343,10 +377,6 @@ function expiredPinsPurge(
     .select({ id: pins.id })
     .from(pins)
     .where(and(inIds(pins.id, pinIds), pinDeletedBefore(db, purgedAt)));
-  const notesOnExpired = db
-    .select({ id: notes.id })
-    .from(notes)
-    .where(inArray(notes.pinId, expired));
   const unrevised = db
     .select({ id: pins.id })
     .from(pins)
@@ -359,13 +389,101 @@ function expiredPinsPurge(
     );
 
   return [
-    ...noteDependentsPurge(db, notesOnExpired),
-    ...notesDeletion(db, notesOnExpired),
-    ...commentsPurge(db, commentsOnPins(expired)),
-    notificationsOnDeletion(db, 'Pin', expired),
-    ...detachJourneysFromPins(db, expired),
-    ...pinRevisionsDeletion(db, expired),
+    ...pinDependentsPurge(db, expired),
     pinsDeletion(db, unrevised)
+  ] as const;
+}
+
+function mapDeletedBefore(db: Database, purgedAt: number) {
+  return and(
+    eq(maps.status, 'deleted'),
+    exists(
+      db
+        .select({ id: mapRevisions.id })
+        .from(mapRevisions)
+        .where(
+          and(
+            eq(mapRevisions.id, maps.currentRevisionId),
+            eq(mapRevisions.status, 'deleted'),
+            lte(
+              mapRevisions.createdAt,
+              timestampAgo(MAP_RETENTION_MS, purgedAt)
+            )
+          )
+        )
+    )
+  );
+}
+
+function mapUnheld(db: Database, purgedAt: number) {
+  return and(
+    not(underModeration(db, 'Map', maps.id, purgedAt)),
+    notExists(
+      db
+        .select({ id: pins.id })
+        .from(pins)
+        .where(and(eq(pins.mapId, maps.id), not(pinUnheld(db, purgedAt))))
+    )
+  );
+}
+
+async function expiredMapIds(
+  db: Database,
+  purgedAt: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(and(mapDeletedBefore(db, purgedAt), mapUnheld(db, purgedAt)))
+    .orderBy(asc(maps.id))
+    .limit(EXPIRED_MAPS_PER_PURGE);
+
+  return rows.map(({ id }) => id);
+}
+
+function expiredMapsPurge(
+  db: Database,
+  mapIds: readonly number[],
+  purgedAt: number
+) {
+  const expired = db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(and(inIds(maps.id, mapIds), mapDeletedBefore(db, purgedAt)));
+  const pinsOnMaps = db
+    .select({ id: pins.id })
+    .from(pins)
+    .where(inArray(pins.mapId, expired));
+  const propertiesOfMaps = db
+    .select({ id: pinProperties.id })
+    .from(pinProperties)
+    .where(inArray(pinProperties.mapId, expired));
+  const unrevised = db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(
+      and(
+        inIds(maps.id, mapIds),
+        eq(maps.status, 'deleted'),
+        isNull(maps.currentRevisionId)
+      )
+    );
+
+  return [
+    ...pinDependentsPurge(db, pinsOnMaps),
+    pinsDeletion(db, pinsOnMaps),
+    ...pinPropertiesDeletion(db, propertiesOfMaps),
+    photosOfMapsQueueing(db, expired),
+    votesOnDeletion(db, 'Map', expired),
+    notificationsOnDeletion(db, 'Map', expired),
+    coauthorshipsDeletion(db, { mapIds: expired }),
+    bookmarksDeletion(db, { mapIds: expired }),
+    coauthorshipInvitationsDeletion(db, { mapIds: expired }),
+    featuredMapsDeletion(db, expired),
+    detachJourneysFromMaps(db, expired),
+    detachChaptersFromMaps(db, expired),
+    ...mapRevisionsDeletion(db, expired),
+    mapsDeletion(db, unrevised)
   ] as const;
 }
 
@@ -377,6 +495,7 @@ export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
     commentIds: await expiredCommentIds(db, purgedAt),
     noteIds: await expiredNoteIds(db, purgedAt),
     pinIds: await expiredPinIds(db, purgedAt),
+    mapIds: await expiredMapIds(db, purgedAt),
     purgedAt
   };
 }
@@ -393,6 +512,7 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
     ...expiredCommentsPurge(db, purge.commentIds ?? [], purge.purgedAt),
     ...expiredNotesPurge(db, purge.noteIds ?? [], purge.purgedAt),
     ...expiredPinsPurge(db, purge.pinIds ?? [], purge.purgedAt),
+    ...expiredMapsPurge(db, purge.mapIds ?? [], purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
 }

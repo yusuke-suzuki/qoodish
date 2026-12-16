@@ -31,6 +31,7 @@ import {
   images,
   journeyCheckinImages,
   mapRevisionImages,
+  mapRevisions,
   noteRevisionImages,
   noteRevisions,
   userRevisions,
@@ -189,20 +190,23 @@ function shownInChapterContent() {
 
 type ReferenceExceptions = {
   checkinIds?: SQLWrapper;
+  mapRevisionIds?: SQLWrapper;
   noteRevisionIds?: SQLWrapper;
 };
 
 function referenced({
   checkinIds,
+  mapRevisionIds,
   noteRevisionIds
 }: ReferenceExceptions = {}): SQL {
   return or(
     referencedFrom({ table: users, column: users.imageId }),
     referencedFrom({ table: userRevisions, column: userRevisions.imageId }),
-    referencedFrom({
-      table: mapRevisionImages,
-      column: mapRevisionImages.imageId
-    }),
+    referencedFrom(
+      { table: mapRevisionImages, column: mapRevisionImages.imageId },
+      mapRevisionIds &&
+        notInArray(mapRevisionImages.mapRevisionId, mapRevisionIds)
+    ),
     referencedFrom(
       { table: noteRevisionImages, column: noteRevisionImages.imageId },
       noteRevisionIds &&
@@ -266,6 +270,22 @@ export function photosOfNotesQueueing(db: Database, noteIds: SQLWrapper) {
       .from(noteRevisionImages)
       .where(inArray(noteRevisionImages.noteRevisionId, noteRevisionIds)),
     { noteRevisionIds }
+  );
+}
+
+export function photosOfMapsQueueing(db: Database, mapIds: SQLWrapper) {
+  const mapRevisionIds = db
+    .select({ id: mapRevisions.id })
+    .from(mapRevisions)
+    .where(inArray(mapRevisions.mapId, mapIds));
+
+  return imagesQueueing(
+    db,
+    db
+      .select({ id: mapRevisionImages.imageId })
+      .from(mapRevisionImages)
+      .where(inArray(mapRevisionImages.mapRevisionId, mapRevisionIds)),
+    { mapRevisionIds }
   );
 }
 

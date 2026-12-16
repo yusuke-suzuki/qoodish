@@ -70,6 +70,7 @@ export async function findMap(db: Database, condition: SQL | undefined) {
   );
 }
 
+export const MAP_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAP_NAME_LIMIT = 30;
 const MAP_DESCRIPTION_LIMIT = 200;
 const MAP_IMAGE_LIMIT = 1;
@@ -755,12 +756,15 @@ export function mapRevisionImagesOfImagesDeletion(
 
 export function coauthorshipsDeletion(
   db: Database,
-  { userId, mapIds }: { userId: number; mapIds: SQLWrapper }
+  { userId, mapIds }: { userId?: number; mapIds: SQLWrapper }
 ) {
   return db
     .delete(coauthorships)
     .where(
-      or(inArray(coauthorships.mapId, mapIds), eq(coauthorships.userId, userId))
+      or(
+        inArray(coauthorships.mapId, mapIds),
+        userId === undefined ? undefined : eq(coauthorships.userId, userId)
+      )
     );
 }
 

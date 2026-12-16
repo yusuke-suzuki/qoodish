@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { and, asc, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { database } from '../db/client.ts';
+import { database, timestampAgo } from '../db/client.ts';
 import {
   blocks,
   bookmarks,
@@ -877,6 +877,30 @@ describe('POST /maps/:id/restore', () => {
       status: 'published',
       userId: ids.alice
     });
+  });
+
+  it('stops restoring a map 30 days after it was deleted', async () => {
+    const created = await send('POST', '/maps', 'bob', {
+      name: 'Short-lived',
+      description: 'Deleted long ago',
+      private: false,
+      latitude: 34.69,
+      longitude: 135.5
+    });
+    const path = `/maps/${created.body.id}`;
+
+    expect((await send('DELETE', path, 'bob')).status).toBe(204);
+    await db()
+      .update(mapRevisions)
+      .set({ createdAt: timestampAgo(30 * 24 * 60 * 60 * 1000 + 60 * 1000) })
+      .where(
+        and(
+          eq(mapRevisions.mapId, created.body.id),
+          eq(mapRevisions.status, 'deleted')
+        )
+      );
+
+    expect((await send('POST', `${path}/restore`, 'bob')).status).toBe(404);
   });
 });
 

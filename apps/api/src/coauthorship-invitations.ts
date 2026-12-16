@@ -391,15 +391,19 @@ export async function answerInvitation(
 
 export function coauthorshipInvitationsDeletion(
   db: Database,
-  { userId, mapIds }: { userId: number; mapIds: SQLWrapper }
+  { userId, mapIds }: { userId?: number; mapIds: SQLWrapper }
 ) {
   return db
     .delete(coauthorshipInvitations)
     .where(
       or(
         inArray(coauthorshipInvitations.mapId, mapIds),
-        eq(coauthorshipInvitations.inviterId, userId),
-        eq(coauthorshipInvitations.inviteeId, userId)
+        ...(userId === undefined
+          ? []
+          : [
+              eq(coauthorshipInvitations.inviterId, userId),
+              eq(coauthorshipInvitations.inviteeId, userId)
+            ])
       )
     );
 }
