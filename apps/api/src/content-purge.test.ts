@@ -797,7 +797,7 @@ async function leftOfNotes(noteIds: number[]) {
 }
 
 function reportOn(
-  type: 'Map' | 'Pin' | 'Note' | 'Comment',
+  type: 'Map' | 'Pin' | 'Note' | 'Chapter' | 'Comment',
   id: number,
   reportedAt: string
 ) {
@@ -1518,5 +1518,233 @@ describe('purging deleted maps', () => {
     for (const mapId of [reportedMap, withReportedPin, withReportedNote]) {
       expect((await leftOfMap(mapId)).maps).toBe(1);
     }
+  });
+});
+
+function chapterContent(...imageNames: string[]) {
+  return JSON.stringify({
+    root: {
+      type: 'root',
+      children: imageNames.map((name) => ({
+        type: 'image',
+        url: `${IMAGE_BASE}/${name}/public`
+      }))
+    }
+  });
+}
+
+async function deletedChapter(
+  title: string,
+  deletedAt: string,
+  { coverId, inline = [] }: { coverId?: number; inline?: string[] } = {}
+) {
+  const content = {
+    userId: ids.bob,
+    title,
+    mapFeatures: '[]'
+  };
+  const [chapter] = await db()
+    .insert(chapters)
+    .values({
+      ...content,
+      content: chapterContent(...inline.slice(-1)),
+      status: 'deleted',
+      createdAt: at(1),
+      updatedAt: deletedAt
+    })
+    .returning({ id: chapters.id });
+  const chapterId = chapter?.id ?? 0;
+  const revisions = await db()
+    .insert(chapterRevisions)
+    .values([
+      {
+        ...content,
+        chapterId,
+        content: chapterContent(...inline.slice(0, 1)),
+        status: 'published',
+        createdAt: at(1),
+        updatedAt: at(1)
+      },
+      {
+        ...content,
+        chapterId,
+        content: chapterContent(...inline.slice(-1)),
+        status: 'deleted',
+        createdAt: deletedAt,
+        updatedAt: deletedAt
+      }
+    ])
+    .returning({ id: chapterRevisions.id });
+
+  if (coverId) {
+    await db()
+      .insert(chapterRevisionImages)
+      .values({
+        chapterRevisionId: revisions[0]?.id ?? 0,
+        imageId: coverId,
+        createdAt: at(1),
+        updatedAt: at(1)
+      });
+  }
+
+  await db()
+    .update(chapters)
+    .set({ currentRevisionId: revisions[1]?.id ?? 0 })
+    .where(eq(chapters.id, chapterId));
+
+  const [comment] = await db()
+    .insert(comments)
+    .values({
+      body: `On ${title}`,
+      commentableType: 'Chapter',
+      commentableId: chapterId,
+      userId: ids.carol,
+      createdAt: at(2),
+      updatedAt: at(2)
+    })
+    .returning({ id: comments.id });
+  const commentId = comment?.id ?? 0;
+  const stamp = { createdAt: at(2), updatedAt: at(2) };
+
+  await db().batch([
+    db()
+      .insert(commentRevisions)
+      .values({ body: `On ${title}`, commentId, userId: ids.carol, ...stamp }),
+    db()
+      .insert(votes)
+      .values({
+        votableType: 'Chapter',
+        votableId: chapterId,
+        voterType: 'User',
+        voterId: ids.alice,
+        voteFlag: true,
+        ...stamp
+      }),
+    db()
+      .insert(notifications)
+      .values({
+        key: 'comment',
+        notifiableType: 'Chapter',
+        notifiableId: chapterId,
+        notifierType: 'User',
+        notifierId: ids.carol,
+        recipientType: 'User',
+        recipientId: ids.bob,
+        ...stamp
+      })
+  ]);
+
+  return { chapterId, commentId };
+}
+
+async function leftOfChapter(chapterId: number) {
+  const [
+    chapterCount,
+    revisionCount,
+    commentCount,
+    voteCount,
+    notificationCount
+  ] = await Promise.all([
+    db().$count(chapters, eq(chapters.id, chapterId)),
+    db().$count(chapterRevisions, eq(chapterRevisions.chapterId, chapterId)),
+    db().$count(
+      comments,
+      and(
+        eq(comments.commentableType, 'Chapter'),
+        eq(comments.commentableId, chapterId)
+      )
+    ),
+    db().$count(
+      votes,
+      and(eq(votes.votableType, 'Chapter'), eq(votes.votableId, chapterId))
+    ),
+    db().$count(
+      notifications,
+      and(
+        eq(notifications.notifiableType, 'Chapter'),
+        eq(notifications.notifiableId, chapterId)
+      )
+    )
+  ]);
+
+  return {
+    chapters: chapterCount,
+    revisions: revisionCount,
+    comments: commentCount,
+    votes: voteCount,
+    notifications: notificationCount
+  };
+}
+
+describe('purging deleted chapters', () => {
+  it('purges a chapter deleted more than 30 days ago with its revisions, photos, comments, likes and notices', async () => {
+    const deleteImages = mockImageDeletions();
+    const cover = await noteImage('chapter-cover');
+    const firstInline = await noteImage('chapter-first-inline');
+    const lastInline = await noteImage('chapter-last-inline');
+    const shared = await noteImage('chapter-shared-inline');
+    const expired = await deletedChapter(
+      'Expired chapter',
+      timestampAgo(30 * DAY_MS + HOUR_MS),
+      {
+        coverId: cover,
+        inline: ['chapter-first-inline', 'chapter-last-inline']
+      }
+    );
+    const recent = await deletedChapter(
+      'Recent chapter',
+      timestampAgo(29 * DAY_MS),
+      { inline: ['chapter-shared-inline'] }
+    );
+
+    const { planned } = await purge();
+
+    expect(planned.chapterIds).toEqual([expired.chapterId]);
+    expect(await leftOfChapter(expired.chapterId)).toEqual({
+      chapters: 0,
+      revisions: 0,
+      comments: 0,
+      votes: 0,
+      notifications: 0
+    });
+    expect(await leftOfChapter(recent.chapterId)).toEqual({
+      chapters: 1,
+      revisions: 2,
+      comments: 1,
+      votes: 1,
+      notifications: 1
+    });
+    expect(
+      await remainingImages([cover, firstInline, lastInline, shared])
+    ).toEqual([shared]);
+    expect(deleteImages()).toEqual(
+      expect.arrayContaining([
+        ['DELETE', 'chapter-cover'],
+        ['DELETE', 'chapter-first-inline'],
+        ['DELETE', 'chapter-last-inline']
+      ])
+    );
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps a deleted chapter while a report on it or on a comment on it can still be acted on', async () => {
+    const deletedAt = timestampAgo(30 * DAY_MS + HOUR_MS);
+    const reportedAt = timestampAgo(31 * DAY_MS);
+    const reported = await deletedChapter('Reported chapter', deletedAt);
+    const withReportedComment = await deletedChapter(
+      'Chapter with a reported comment',
+      deletedAt
+    );
+
+    await reportOn('Chapter', reported.chapterId, reportedAt);
+    await reportOn('Comment', withReportedComment.commentId, reportedAt);
+
+    const { planned } = await purge();
+
+    expect(planned.chapterIds).toEqual([]);
+    expect((await leftOfChapter(reported.chapterId)).chapters).toBe(1);
+    expect((await leftOfChapter(withReportedComment.chapterId)).chapters).toBe(
+      1
+    );
   });
 });

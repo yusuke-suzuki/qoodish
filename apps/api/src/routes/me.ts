@@ -14,7 +14,18 @@ import type {
   Profile,
   WebPushPreferences
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  ne,
+  or,
+  type SQL
+} from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -25,6 +36,7 @@ import {
   updateWebPush
 } from '../accounts.ts';
 import {
+  CHAPTER_RETENTION_MS,
   chapterInput,
   discardChapter,
   restoreChapter,
@@ -38,8 +50,9 @@ import {
   receivedInvitations
 } from '../coauthorship-invitations.ts';
 import { nextCursor } from '../cursor.ts';
-import type { Database } from '../db/client.ts';
+import { type Database, timestampAgo } from '../db/client.ts';
 import {
+  chapterRevisions,
   chapters,
   journalBookmarks,
   journals,
@@ -322,7 +335,21 @@ app.post('/chapters/:id/restore', idParams, async (c) => {
             and(
               eq(chapters.userId, viewer.id),
               eq(chapters.status, 'deleted'),
-              eq(chapters.id, chapterId)
+              eq(chapters.id, chapterId),
+              exists(
+                db
+                  .select({ id: chapterRevisions.id })
+                  .from(chapterRevisions)
+                  .where(
+                    and(
+                      eq(chapterRevisions.id, chapters.currentRevisionId),
+                      gt(
+                        chapterRevisions.createdAt,
+                        timestampAgo(CHAPTER_RETENTION_MS)
+                      )
+                    )
+                  )
+              )
             )
           )
       ),

@@ -139,7 +139,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 | Map, pin                  | A collection of places that coauthors share   | 30 days        | Everything on it, including what others added               |
 | Note                      | A post that others react to                   | 30 days        | Its revisions, its images, and the comments and likes on it |
 | Comment                   | A short remark                                | 1 day          | Its revisions, the likes on it and the notices about it     |
-| Chapter, journal          | A piece of writing                            | 30 days        | Its revisions, its images, and the comments and likes on it |
+| Chapter                   | A piece of writing                            | 30 days        | Its revisions, its images, and the comments and likes on it |
 | Journey                   | The record of a trip                          | 30 days        | Its milestones, checkins, photos and path                   |
 | Checkin                   | Where the traveller was at a moment           | 1 day          | Its photos                                                  |
 | Milestone, tag group, tag | An edit to a journey's plan or a map's fields | 1 day          | Nothing else                                                |
@@ -147,11 +147,11 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - A long piece of work, or a whole trip that cannot be recorded again, can be restored for 30 days, as a post on Instagram, a blog post in WordPress or an activity on Strava can. A short remark, a single place the traveller was, or an edit can be restored for a day, enough to undo it, and is then gone, as a deleted point on Google Maps Timeline is: deleting a single place is usually meant to remove it.
 - Purging deletes the content's rows, every revision of it and the deletion and restoration rows recorded for it, in one batch. D1 Time Travel keeps purged rows for up to 30 days.
 - `ContentPurge`, a Workflow scheduled every hour, purges a bounded batch of what can no longer be restored, so content is purged within an hour after its period ends unless a backlog has built up.
-- Purging a checkin, a note, a pin or a map deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of one of the traveller's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
+- Purging a checkin, a note, a pin, a map or a chapter deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of another of the author's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
-- Deleting an account deletes at once everything the account owns, deleted content included.
+- Deleting an account deletes at once everything the account owns, deleted content included. A journal, which each account has one of, is deleted only with its account.
 - Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. Content that would take reported content with it, such as a note with a reported comment or a map with a reported pin, is kept for as long. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
-- Purging is in place for journeys, checkins, milestones, comments, notes, pins and maps. Other deleted content is kept until its purge is in place.
+- Purging is in place for journeys, checkins, milestones, comments, notes, pins, maps and chapters. Other deleted content is kept until its purge is in place.
 
 ## Data model
 

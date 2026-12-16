@@ -6,6 +6,7 @@ import { GOOGLE_TOKEN_URL } from '../auth/service-account.ts';
 import { database, timestampAgo } from '../db/client.ts';
 import {
   bookmarks,
+  chapterRevisions,
   chapters,
   coauthorshipInvitations,
   coauthorships,
@@ -1279,6 +1280,27 @@ describe('POST /me/chapters/:id/restore', () => {
       status: 200,
       body: { status: 'draft' }
     });
+  });
+
+  it('stops restoring a chapter 30 days after it was deleted', async () => {
+    const created = await send('POST', `/maps/${ids.ramen}/chapters`, 'alice', {
+      title: 'Deleted long ago',
+      content: CHAPTER_CONTENT
+    });
+    const path = `/me/chapters/${created.body.id}`;
+
+    expect((await send('DELETE', path, 'alice')).status).toBe(204);
+    await db()
+      .update(chapterRevisions)
+      .set({ createdAt: timestampAgo(30 * 24 * 60 * 60 * 1000 + 60 * 1000) })
+      .where(
+        and(
+          eq(chapterRevisions.chapterId, created.body.id),
+          eq(chapterRevisions.status, 'deleted')
+        )
+      );
+
+    expect((await send('POST', `${path}/restore`, 'alice')).status).toBe(404);
   });
 });
 
