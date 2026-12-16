@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, SwipeableDrawer, type SwipeableDrawerProps } from '@mui/material';
-import type { ReactNode } from 'react';
+import { type ReactNode, startTransition, useOptimistic } from 'react';
 import DrawerPuller from './DrawerPuller.tsx';
 
 type Props = {
@@ -25,13 +25,22 @@ function BottomSheet({
   sx,
   onExited
 }: Props) {
+  const [optimisticOpen, setOptimisticOpen] = useOptimistic(open);
+
+  const handleClose = () => {
+    startTransition(() => {
+      setOptimisticOpen(false);
+      onClose();
+    });
+  };
+
   return (
     <SwipeableDrawer
       anchor="bottom"
       variant="temporary"
-      open={open}
+      open={optimisticOpen}
       onOpen={onOpen}
-      onClose={onClose}
+      onClose={handleClose}
       disableSwipeToOpen
       sx={sx}
       slotProps={{
