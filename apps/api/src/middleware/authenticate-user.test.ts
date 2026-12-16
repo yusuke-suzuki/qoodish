@@ -11,7 +11,7 @@ describe('authenticateUser', () => {
   it('answers 401 when the token belongs to no user', async () => {
     expect(await get('/maps', 'stranger')).toEqual({
       status: 401,
-      body: { title: 'Unauthorized', detail: expect.any(String) }
+      body: { title: 'Unauthorized', status: 401, detail: expect.any(String) }
     });
   });
 

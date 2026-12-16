@@ -3,6 +3,7 @@ export type * from './chapters.ts';
 export type * from './coauthorships.ts';
 export type * from './comments.ts';
 export type * from './errors.ts';
+export { problemType } from './errors.ts';
 export type * from './images.ts';
 export type * from './journals.ts';
 export type * from './journeys.ts';

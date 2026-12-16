@@ -7,13 +7,23 @@ beforeAll(async () => {
   await seedWorld(env.DB);
 });
 
-const invalid = (detail: string) => ({
+const invalid = (detail: string, key: string) => ({
   status: 422,
-  body: { title: 'UnprocessableContent', detail }
+  body: {
+    title: detail,
+    status: 422,
+    type: `tag:qoodish.com,2026:${key}`,
+    detail
+  }
 });
-const conflict = (detail: string) => ({
+const conflict = (detail: string, key: string) => ({
   status: 409,
-  body: { title: 'Conflict', detail }
+  body: {
+    title: detail,
+    status: 409,
+    type: `tag:qoodish.com,2026:${key}`,
+    detail
+  }
 });
 
 describe('GET /v2/maps', () => {
@@ -67,7 +77,10 @@ describe('POST /v2/maps/:mapId/journeys', () => {
       body: { map_id: ids.ramen, started_at: null, finished_at: null }
     });
     expect(await create({})).toEqual(
-      conflict('An unfinished journey already exists on this map.')
+      conflict(
+        'An unfinished journey already exists on this map.',
+        'duplicate_unfinished_journey'
+      )
     );
 
     const past = await create({
@@ -95,7 +108,10 @@ describe('POST /v2/maps/:mapId/journeys', () => {
 
     expect((await checkIn('2026-05-02T12:00:00Z')).status).toBe(200);
     expect(await checkIn('2026-05-04T12:00:00Z')).toEqual(
-      invalid('The checkin time is outside the journey period.')
+      invalid(
+        'The checkin time is outside the journey period.',
+        'checkin_time_outside_journey_period'
+      )
     );
     expect(await idsOf('/me/journeys', 'alice')).toEqual([
       planned.body.id,
@@ -104,7 +120,10 @@ describe('POST /v2/maps/:mapId/journeys', () => {
   });
 
   it('rejects a period that is incomplete, reversed or in the future', async () => {
-    const periodInvalid = invalid('The journey must start before it finishes.');
+    const periodInvalid = invalid(
+      'The journey must start before it finishes.',
+      'journey_period_invalid'
+    );
 
     expect(await create({ started_at: '2026-05-01T09:00:00Z' })).toEqual(
       periodInvalid
@@ -129,7 +148,12 @@ describe('POST /v2/maps/:mapId/journeys', () => {
         started_at: '2026-05-01T09:00:00Z',
         finished_at: '2999-01-01T00:00:00Z'
       })
-    ).toEqual(invalid('The journey cannot finish in the future.'));
+    ).toEqual(
+      invalid(
+        'The journey cannot finish in the future.',
+        'journey_period_in_future'
+      )
+    );
   });
 
   it('tolerates a client clock running a few minutes ahead', async () => {
@@ -149,7 +173,12 @@ describe('POST /v2/maps/:mapId/journeys', () => {
         started_at: minutesFromNow(-60),
         finished_at: minutesFromNow(10)
       })
-    ).toEqual(invalid('The journey cannot finish in the future.'));
+    ).toEqual(
+      invalid(
+        'The journey cannot finish in the future.',
+        'journey_period_in_future'
+      )
+    );
   });
 
   it('answers 404 for a map the viewer may not see', async () => {

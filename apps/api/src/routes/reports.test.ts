@@ -262,7 +262,12 @@ describe('POST /reports', () => {
       })
     ).toEqual({
       status: 400,
-      body: { title: 'BadRequest', detail: 'This content cannot be reported.' }
+      body: {
+        title: 'This content cannot be reported.',
+        status: 400,
+        detail: 'This content cannot be reported.',
+        type: 'tag:qoodish.com,2026:report_type_not_supported'
+      }
     });
   });
 
@@ -289,9 +294,12 @@ describe('POST /reports', () => {
     ).toEqual({
       status: 409,
       body: {
-        title: 'Conflict',
+        title:
+          '対象はすでに報告を受け付けており、確認が完了するまで再度報告することはできません。',
+        status: 409,
         detail:
-          '対象はすでに報告を受け付けており、確認が完了するまで再度報告することはできません。'
+          '対象はすでに報告を受け付けており、確認が完了するまで再度報告することはできません。',
+        type: 'tag:qoodish.com,2026:duplicate_pending_report'
       }
     });
     expect(await reportCount()).toBe(before);
@@ -333,8 +341,10 @@ describe('POST /reports', () => {
     ).toEqual({
       status: 422,
       body: {
-        title: 'UnprocessableContent',
-        detail: 'Reporter is the author and cannot report their own post.'
+        title: 'Reporter is the author and cannot report their own post.',
+        status: 422,
+        detail: 'Reporter is the author and cannot report their own post.',
+        type: 'tag:qoodish.com,2026:report_own_content'
       }
     });
   });

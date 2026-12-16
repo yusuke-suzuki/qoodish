@@ -1157,8 +1157,10 @@ describe('PUT /me/chapters/:id', () => {
     ).toEqual({
       status: 422,
       body: {
-        title: 'UnprocessableContent',
-        detail: 'チャプターの地図が指定されていません。'
+        title: 'チャプターの地図が指定されていません。',
+        status: 422,
+        detail: 'チャプターの地図が指定されていません。',
+        type: 'tag:qoodish.com,2026:chapter_map_not_specified'
       }
     });
     expect(
@@ -1285,13 +1287,23 @@ describe('POST /me/chapters/:id/restore', () => {
 describe('journey writes', () => {
   const secrets = encryptionSecrets(env);
   const feedPin = (index: number) => ids.feedPins + index;
-  const invalid = (detail: string) => ({
+  const invalid = (detail: string, key: string) => ({
     status: 422,
-    body: { title: 'UnprocessableContent', detail }
+    body: {
+      title: detail,
+      status: 422,
+      type: `tag:qoodish.com,2026:${key}`,
+      detail
+    }
   });
-  const conflict = (detail: string) => ({
+  const conflict = (detail: string, key: string) => ({
     status: 409,
-    body: { title: 'Conflict', detail }
+    body: {
+      title: detail,
+      status: 409,
+      type: `tag:qoodish.com,2026:${key}`,
+      detail
+    }
   });
 
   async function newJourney(uid: string, mapId: number): Promise<number> {
@@ -1382,7 +1394,12 @@ describe('journey writes', () => {
     expect(body.updated_at).toBe(body.started_at);
     expect(await send('POST', path, 'alice')).toEqual({
       status: 409,
-      body: { title: 'Conflict', detail: 'The journey has already started.' }
+      body: {
+        title: 'The journey has already started.',
+        status: 409,
+        detail: 'The journey has already started.',
+        type: 'tag:qoodish.com,2026:journey_already_started'
+      }
     });
     expect((await send('POST', '/me/journeys/1/start', 'alice')).status).toBe(
       404
@@ -1397,7 +1414,12 @@ describe('journey writes', () => {
     expect(await send('POST', finish, 'alice', { encoded_path: path })).toEqual(
       {
         status: 409,
-        body: { title: 'Conflict', detail: 'The journey has not started yet.' }
+        body: {
+          title: 'The journey has not started yet.',
+          status: 409,
+          detail: 'The journey has not started yet.',
+          type: 'tag:qoodish.com,2026:journey_not_started'
+        }
       }
     );
     await send('POST', `/me/journeys/${ramenJourney}/start`, 'alice');
@@ -1431,7 +1453,9 @@ describe('journey writes', () => {
 
     expect(
       await send('POST', finish, 'bob', { encoded_path: 'a'.repeat(1_000_001) })
-    ).toEqual(invalid('The journey path is too large.'));
+    ).toEqual(
+      invalid('The journey path is too large.', 'journey_encoded_path_exceed')
+    );
     expect(
       (await send('POST', finish, 'bob', { encoded_path: path })).body
         .encoded_path
@@ -1526,10 +1550,16 @@ describe('journey writes', () => {
       send('POST', `/me/journeys/${journeyId}/milestones`, uid, body);
 
     expect(await add({ pin_id: feedPin(1) })).toEqual(
-      conflict('The pin is already added as a milestone.')
+      conflict(
+        'The pin is already added as a milestone.',
+        'duplicate_milestone'
+      )
     );
     expect(await add({ pin_id: ids.secretPin })).toEqual(
-      invalid('The pin does not belong to the map of the journey.')
+      invalid(
+        'The pin does not belong to the map of the journey.',
+        'pin_not_on_journey_map'
+      )
     );
     expect((await add({ pin_id: ids.deletedPin })).status).toBe(404);
     expect((await add({})).status).toBe(404);
@@ -1555,7 +1585,10 @@ describe('journey writes', () => {
       200, 409
     ]);
     expect(responses.find((response) => response.status === 409)).toEqual(
-      conflict('The pin is already added as a milestone.')
+      conflict(
+        'The pin is already added as a milestone.',
+        'duplicate_milestone'
+      )
     );
     expect(
       (
@@ -1573,7 +1606,7 @@ describe('journey writes', () => {
       send('POST', `/me/journeys/${cafeJourney}/checkins`, uid, body);
 
     expect(await checkIn({ pin_id: feedPin(0) })).toEqual(
-      conflict('The journey has not started yet.')
+      conflict('The journey has not started yet.', 'journey_not_started')
     );
     await send('POST', `/me/journeys/${cafeJourney}/start`, 'alice');
 
@@ -1611,7 +1644,12 @@ describe('journey writes', () => {
 
     expect(
       await checkIn({ pin_id: feedPin(1), request_key: 'not-a-uuid' })
-    ).toEqual(invalid('The checkin request key is not a valid UUID.'));
+    ).toEqual(
+      invalid(
+        'The checkin request key is not a valid UUID.',
+        'checkin_request_key_invalid'
+      )
+    );
 
     const responses = await Promise.all(
       [0, 1, 2].map(() =>
@@ -1635,7 +1673,8 @@ describe('journey writes', () => {
       await checkIn({ pin_id: feedPin(2), request_key: requestKey })
     ).toEqual(
       invalid(
-        'The checkin request key has already been used for another place.'
+        'The checkin request key has already been used for another place.',
+        'checkin_request_key_reused'
       )
     );
 
@@ -1704,23 +1743,38 @@ describe('journey writes', () => {
     bobImage = inserted?.id ?? 0;
 
     expect(await checkIn({ pin_id: ids.secretPin })).toEqual(
-      invalid('The pin does not belong to the map of the journey.')
+      invalid(
+        'The pin does not belong to the map of the journey.',
+        'pin_not_on_journey_map'
+      )
     );
     expect(
       await checkIn({ pin_id: feedPin(1), image_ids: [1, 2, 3, 4, 5] })
-    ).toEqual(invalid('The limit of images per checkin has been reached.'));
+    ).toEqual(
+      invalid(
+        'The limit of images per checkin has been reached.',
+        'images_per_checkin_reached_limit'
+      )
+    );
     expect(
       await checkIn({ pin_id: feedPin(1), image_ids: [bobImage] })
-    ).toEqual(invalid('The image was not uploaded by you.'));
+    ).toEqual(invalid('The image was not uploaded by you.', 'image_not_owned'));
     expect(
       await checkIn({ pin_id: feedPin(1), note: 'a'.repeat(501) })
-    ).toEqual(invalid('The note is too long. (Max: 500)'));
+    ).toEqual(
+      invalid('The note is too long. (Max: 500)', 'checkin_note_exceeded')
+    );
     expect(
       await checkIn({
         pin_id: feedPin(1),
         checked_in_at: '2026-01-01 00:00:00'
       })
-    ).toEqual(invalid('The checkin time is outside the journey period.'));
+    ).toEqual(
+      invalid(
+        'The checkin time is outside the journey period.',
+        'checkin_time_outside_journey_period'
+      )
+    );
     expect((await checkIn({ pin_id: feedPin(1) }, 'bob')).status).toBe(404);
     expect((await checkIn({})).status).toBe(404);
   });
@@ -1753,10 +1807,16 @@ describe('journey writes', () => {
       });
 
     expect(await checkIn({})).toEqual(
-      invalid('The checkin time is outside the journey period.')
+      invalid(
+        'The checkin time is outside the journey period.',
+        'checkin_time_outside_journey_period'
+      )
     );
     expect(await checkIn({ checked_in_at: '2026-01-06T00:00:01Z' })).toEqual(
-      invalid('The checkin time is outside the journey period.')
+      invalid(
+        'The checkin time is outside the journey period.',
+        'checkin_time_outside_journey_period'
+      )
     );
 
     const { status, body } = await checkIn({
@@ -1814,11 +1874,15 @@ describe('journey writes', () => {
       await arrive(1, { arrived_at: during, checked_in_at: during })
     ).toEqual(
       invalid(
-        'An automatic checkin takes its arrival time, not a checkin time.'
+        'An automatic checkin takes its arrival time, not a checkin time.',
+        'checkin_arrival_with_time'
       )
     );
     expect(await arrive(1, { arrived_at: 'yesterday' })).toEqual(
-      invalid('The arrival time is not a valid time.')
+      invalid(
+        'The arrival time is not a valid time.',
+        'checkin_arrival_invalid'
+      )
     );
 
     expect(await recorded(1, { arrived_at: during })).toBe(Date.parse(during));
@@ -1831,7 +1895,10 @@ describe('journey writes', () => {
 
     for (const arrivedAt of [shifted(startedAt, -6), shifted(finishedAt, 6)]) {
       expect(await arrive(1, { arrived_at: arrivedAt })).toEqual(
-        invalid('The checkin time is outside the journey period.')
+        invalid(
+          'The checkin time is outside the journey period.',
+          'checkin_time_outside_journey_period'
+        )
       );
     }
 
@@ -1871,9 +1938,17 @@ describe('journey writes', () => {
     ).toBe(200);
     expect(
       await send('PUT', path, 'alice', { checked_in_at: '2026-01-06 00:00:01' })
-    ).toEqual(invalid('The checkin time is outside the journey period.'));
+    ).toEqual(
+      invalid(
+        'The checkin time is outside the journey period.',
+        'checkin_time_outside_journey_period'
+      )
+    );
     expect(await send('PUT', path, 'alice', { checked_in_at: null })).toEqual(
-      invalid('The checkin time is outside the journey period.')
+      invalid(
+        'The checkin time is outside the journey period.',
+        'checkin_time_outside_journey_period'
+      )
     );
     expect(await checkinRow(retroactiveCheckin)).toEqual(updated);
   });
@@ -1932,7 +2007,10 @@ describe('journey writes', () => {
     ).toBe(200);
 
     expect(await send('PUT', path, 'alice', { pin_id: ids.secretPin })).toEqual(
-      invalid('The pin does not belong to the map of the journey.')
+      invalid(
+        'The pin does not belong to the map of the journey.',
+        'pin_not_on_journey_map'
+      )
     );
     expect((await send('PUT', path, 'alice', { pin_id: 999_999 })).status).toBe(
       404
@@ -1969,7 +2047,10 @@ describe('journey writes', () => {
     const before = await checkinRow(feedCheckin);
 
     expect(await send('PUT', path, 'alice', { pin_id: feedPin(1) })).toEqual(
-      conflict('The pin of an automatic checkin cannot be changed.')
+      conflict(
+        'The pin of an automatic checkin cannot be changed.',
+        'tracked_checkin_pin_fixed'
+      )
     );
     expect(
       await send('PATCH', path, 'alice', { pin_id: feedPin(0) })
@@ -1978,7 +2059,10 @@ describe('journey writes', () => {
   });
 
   it('answers 422 for a checkin time it cannot read', async () => {
-    const notTime = invalid('The checkin time is not a valid time.');
+    const notTime = invalid(
+      'The checkin time is not a valid time.',
+      'checkin_time_invalid'
+    );
 
     expect(
       await send('POST', `/me/journeys/${cafeJourney}/checkins`, 'alice', {
@@ -2012,10 +2096,12 @@ describe('journey writes', () => {
     expect(await checkinImageIdsOf(feedCheckin)).toEqual([ids.shoyuImage]);
     expect(
       await send('PATCH', path, 'alice', { image_ids: [bobImage] })
-    ).toEqual(invalid('The image was not uploaded by you.'));
+    ).toEqual(invalid('The image was not uploaded by you.', 'image_not_owned'));
     expect(
       await send('PATCH', path, 'alice', { note: 'b'.repeat(501) })
-    ).toEqual(invalid('The note is too long. (Max: 500)'));
+    ).toEqual(
+      invalid('The note is too long. (Max: 500)', 'checkin_note_exceeded')
+    );
     expect(await checkinRow(feedCheckin)).toMatchObject({ note: 'Edited' });
     expect(await checkinImageIdsOf(feedCheckin)).toEqual([ids.shoyuImage]);
     expect((await send('PUT', path, 'bob', { note: 'Mine' })).status).toBe(404);
@@ -2106,7 +2192,10 @@ describe('journey writes', () => {
 
   it('rejects a second unfinished journey on a map', async () => {
     expect(await send('POST', `/maps/${ids.cafe}/journeys`, 'alice')).toEqual(
-      conflict('An unfinished journey already exists on this map.')
+      conflict(
+        'An unfinished journey already exists on this map.',
+        'duplicate_unfinished_journey'
+      )
     );
   });
 
@@ -2178,7 +2267,10 @@ describe('journey writes', () => {
 
     expect(replacement.status).toBe(200);
     expect(await send('POST', `${path}/restore`, 'alice')).toEqual(
-      conflict('An unfinished journey already exists on this map.')
+      conflict(
+        'An unfinished journey already exists on this map.',
+        'duplicate_unfinished_journey'
+      )
     );
     expect(
       (await send('DELETE', `/me/journeys/${replacement.body.id}`, 'alice'))
@@ -2274,7 +2366,7 @@ describe('journey writes', () => {
     const path = `/me/journeys/${journey?.id}/milestones/${milestone?.id}/restore`;
 
     expect(await send('POST', path, 'alice')).toEqual(
-      conflict('The journey has already finished.')
+      conflict('The journey has already finished.', 'journey_already_finished')
     );
     expect((await send('POST', path, 'bob')).status).toBe(404);
   });

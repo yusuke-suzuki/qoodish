@@ -109,6 +109,7 @@ describe('authentication', () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({
       title: 'Unauthorized',
+      status: 401,
       detail: '認証エラーが発生しました。'
     });
   });
@@ -121,6 +122,7 @@ describe('authentication', () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({
       title: 'Unauthorized',
+      status: 401,
       detail: 'Authentication has failed.'
     });
   });
@@ -146,6 +148,7 @@ describe('admin authentication', () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({
       title: 'Unauthorized',
+      status: 401,
       detail: '認証エラーが発生しました。'
     });
   });
@@ -168,8 +171,10 @@ describe('errors', () => {
     const res = await request('/guest/nowhere');
 
     expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toBe('application/problem+json');
     expect(await res.json()).toEqual({
-      title: 'NotFound',
+      title: 'Not Found',
+      status: 404,
       detail: "No route matches [GET] '/guest/nowhere'"
     });
   });
@@ -180,18 +185,22 @@ describe('errors', () => {
     });
 
     expect(res.status).toBe(409);
+    expect(res.headers.get('content-type')).toBe('application/problem+json');
     expect(await res.json()).toEqual({
       title: 'Conflict',
+      status: 409,
       detail: 'リクエストの内容が競合しています。'
     });
   });
 
-  it('keeps the status of an HTTPException it has no title for', async () => {
+  it('answers an HTTPException it knows no error for with its status', async () => {
     const res = await request('/guest/too-large');
 
     expect(res.status).toBe(413);
+    expect(res.headers.get('content-type')).toBe('application/problem+json');
     expect(await res.json()).toEqual({
-      title: 'HttpError',
+      title: 'Content Too Large',
+      status: 413,
       detail: 'Payload Too Large'
     });
   });
@@ -202,8 +211,10 @@ describe('errors', () => {
     });
 
     expect(res.status).toBe(500);
+    expect(res.headers.get('content-type')).toBe('application/problem+json');
     expect(await res.json()).toEqual({
-      title: 'InternalServerError',
+      title: 'Internal Server Error',
+      status: 500,
       detail: 'サーバー内部エラーが発生しました。'
     });
   });
