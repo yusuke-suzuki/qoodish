@@ -1,5 +1,6 @@
 'use client';
 
+import { problemType } from '@qoodish/api-contract';
 import { getApps, initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
@@ -11,17 +12,25 @@ import {
 import { useRouter } from 'next/navigation';
 import {
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState
 } from 'react';
+import type { Problem } from '../../../types/index.ts';
 import AuthContext, { type SignOutCleanup } from '../../context/AuthContext.ts';
 import useEmailLinkHandler from '../../hooks/useEmailLinkHandler.ts';
+import useLocalePath from '../../hooks/useLocalePath.ts';
 import { saveViewerUid } from '../../utils/pushViewer.ts';
+import ChooseNameDialog from './ChooseNameDialog.tsx';
+import UnregisteredAccountCheck from './UnregisteredAccountCheck.tsx';
+
+type Registration = 'registered' | 'name-required' | 'failed';
 
 type Props = {
   children: ReactNode;
+  unregisteredPromise: Promise<boolean>;
   serverAuthenticated: boolean;
   serverPending: boolean;
   serverUid: string | null;
@@ -45,6 +54,21 @@ if (!getApps().length) {
   }
 }
 
+function postUser(name?: string): Promise<Response> {
+  return fetch('/api/v1/users', {
+    method: 'POST',
+    ...(name !== undefined && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+}
+
+async function refusalOf(res: Response): Promise<Problem | null> {
+  return res.json().catch(() => null);
+}
+
 function rememberPushViewer(uid: string | null) {
   if (!('caches' in window)) {
     return;
@@ -57,18 +81,23 @@ function rememberPushViewer(uid: string | null) {
 
 function AuthProvider({
   children,
+  unregisteredPromise,
   serverAuthenticated,
   serverPending,
   serverUid
 }: Props) {
   const router = useRouter();
+  const localePath = useLocalePath();
   const [authenticated, setAuthenticated] = useState(serverAuthenticated);
   const [uid, setUid] = useState<string | null>(serverUid);
   const [loading, setLoading] = useState(true);
   const [signInRequired, setSignInRequired] = useState(false);
+  const [nameRequired, setNameRequired] = useState(false);
   const authStateRef = useRef(serverAuthenticated);
   const pendingRegistrationRef = useRef(false);
   const signingOutRef = useRef(false);
+  const registeringRef = useRef(false);
+  const registrationEpochRef = useRef(0);
   // The server withheld both the signed-in and the signed-out page, so this
   // render has to be replaced whichever way the token resolves. Without it a
   // reader whose session has actually ended keeps the placeholder for good.
@@ -88,7 +117,7 @@ function AuthProvider({
     });
   }, []);
 
-  const registerBackendUser = useCallback(async () => {
+  const registerBackendUser = useCallback(async (): Promise<Registration> => {
     // This loop runs between the 10s-bounded session-cookie sync and the
     // first router.refresh() after sign-in; its worst case (3 attempts x
     // 10s + 3s of delays, ~33s) dominates how long the shell can stay in
@@ -99,17 +128,20 @@ function AuthProvider({
 
     for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
       try {
-        const res = await fetch('/api/v1/users', {
-          method: 'POST',
-          signal: AbortSignal.timeout(10000)
-        });
+        const res = await postUser();
 
         if (res.ok) {
-          return true;
+          return 'registered';
+        }
+
+        if (
+          (await refusalOf(res))?.type === problemType('user_name_required')
+        ) {
+          return 'name-required';
         }
 
         if (res.status < 500 || res.status === 503) {
-          return false;
+          return 'failed';
         }
       } catch (error) {
         console.error('Failed to register backend user:', error);
@@ -122,8 +154,34 @@ function AuthProvider({
       }
     }
 
-    return false;
+    return 'failed';
   }, []);
+
+  const completeRegistration = useCallback(
+    async (refreshAnyway: boolean) => {
+      if (registeringRef.current) {
+        return;
+      }
+
+      registeringRef.current = true;
+      const epoch = registrationEpochRef.current;
+      const registration = await registerBackendUser();
+      registeringRef.current = false;
+
+      if (epoch !== registrationEpochRef.current) {
+        return;
+      }
+
+      pendingRegistrationRef.current = registration !== 'registered';
+      setNameRequired(registration === 'name-required');
+
+      if (refreshAnyway || registration === 'registered') {
+        provisionalRenderRef.current = false;
+        router.refresh();
+      }
+    },
+    [registerBackendUser, router]
+  );
 
   const handleIdTokenChanged = useCallback(
     async (user: User | null) => {
@@ -155,19 +213,17 @@ function AuthProvider({
             if (firstAuth || pendingRegistrationRef.current) {
               authStateRef.current = true;
               signingOutRef.current = false;
-              pendingRegistrationRef.current = !(await registerBackendUser());
 
-              if (firstAuth || !pendingRegistrationRef.current) {
-                provisionalRenderRef.current = false;
-                router.refresh();
-              }
+              await completeRegistration(firstAuth);
             }
           }
         } else {
           await syncSessionCookie(null);
 
+          registrationEpochRef.current += 1;
           pendingRegistrationRef.current = false;
 
+          setNameRequired(false);
           setAuthenticated(false);
           setUid(null);
           setLoading(false);
@@ -186,7 +242,7 @@ function AuthProvider({
         setLoading(false);
       }
     },
-    [syncSessionCookie, registerBackendUser, router]
+    [syncSessionCookie, completeRegistration, router]
   );
 
   useEffect(() => {
@@ -194,6 +250,33 @@ function AuthProvider({
     const unsubscribe = onIdTokenChanged(auth, handleIdTokenChanged);
     return () => unsubscribe();
   }, [handleIdTokenChanged]);
+
+  const recoverRegistration = async () => {
+    const user = getAuth().currentUser;
+
+    if (!user) {
+      return;
+    }
+
+    // An ID token outlives the deletion of its account; only a refresh fails.
+    await user.getIdToken(true);
+    await completeRegistration(false);
+  };
+
+  const signUp = async (name: string): Promise<string | undefined> => {
+    const res = await postUser(name);
+
+    if (!res.ok) {
+      return (await refusalOf(res))?.detail ?? '';
+    }
+
+    registrationEpochRef.current += 1;
+    pendingRegistrationRef.current = false;
+    provisionalRenderRef.current = false;
+    setNameRequired(false);
+    router.refresh();
+    return undefined;
+  };
 
   const signOutCleanupsRef = useRef(new Set<SignOutCleanup>());
 
@@ -243,6 +326,30 @@ function AuthProvider({
       }}
     >
       {children}
+      <Suspense>
+        <UnregisteredAccountCheck
+          unregisteredPromise={unregisteredPromise}
+          signedIn={authenticated && !loading}
+          onUnregistered={() => {
+            if (!nameRequired) {
+              recoverRegistration().catch((error) => {
+                console.error('Failed to complete registration:', error);
+              });
+            }
+          }}
+        />
+      </Suspense>
+      <ChooseNameDialog
+        open={nameRequired}
+        onSubmit={signUp}
+        onSignOut={() => {
+          signOut()
+            .then(() => router.push(localePath('/')))
+            .catch((error) => {
+              console.error('Failed to sign out:', error);
+            });
+        }}
+      />
     </AuthContext.Provider>
   );
 }
