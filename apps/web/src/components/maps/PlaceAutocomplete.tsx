@@ -163,8 +163,9 @@ function PlaceAutocomplete({ ref, onChange, label }: Props) {
           placeholder={label}
           inputRef={ref}
           slotProps={{
+            ...params.slotProps,
             input: {
-              ...params.InputProps,
+              ...params.slotProps.input,
               margin: 'none',
               startAdornment: (
                 <InputAdornment position="start">
@@ -174,7 +175,7 @@ function PlaceAutocomplete({ ref, onChange, label }: Props) {
             },
 
             htmlInput: {
-              ...params.inputProps,
+              ...params.slotProps.htmlInput,
               'aria-label': label
             }
           }}

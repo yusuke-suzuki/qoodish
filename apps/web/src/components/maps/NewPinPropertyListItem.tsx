@@ -1,6 +1,6 @@
 'use client';
 
-import { Close, DeleteOutline } from '@mui/icons-material';
+import { Close, DeleteOutlineOutlined } from '@mui/icons-material';
 import {
   Box,
   IconButton,
@@ -197,7 +197,7 @@ export default function NewPinPropertyListItem({
                   }))
                 }
               >
-                <DeleteOutline />
+                <DeleteOutlineOutlined />
               </IconButton>
             }
           >

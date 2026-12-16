@@ -1,6 +1,6 @@
 'use client';
 
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 import {
   Box,
   IconButton,
@@ -103,7 +103,7 @@ export default function PinPropertyListItem({
           title={dictionary.delete}
           onClick={onDelete}
         >
-          <DeleteOutline />
+          <DeleteOutlineOutlined />
         </IconButton>
       </Stack>
 

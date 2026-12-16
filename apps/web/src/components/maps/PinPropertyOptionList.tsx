@@ -1,6 +1,6 @@
 'use client';
 
-import { DeleteOutline } from '@mui/icons-material';
+import { DeleteOutlineOutlined } from '@mui/icons-material';
 import {
   CircularProgress,
   IconButton,
@@ -87,7 +87,7 @@ export default function PinPropertyOptionList({
               title={dictionary.delete}
               onClick={() => onDelete(option)}
             >
-              <DeleteOutline />
+              <DeleteOutlineOutlined />
             </IconButton>
           }
         >

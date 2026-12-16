@@ -99,8 +99,9 @@ function TopBarSearch() {
           placeholder={dictionary.search}
           aria-label={dictionary.search}
           slotProps={{
+            ...params.slotProps,
             input: {
-              ...params.InputProps,
+              ...params.slotProps.input,
               startAdornment: (
                 <InputAdornment position="start">
                   <Search fontSize="small" color="action" />
