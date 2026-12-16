@@ -159,7 +159,10 @@ function referencedFrom(
 const VARIANT_NAME_CHARACTERS =
   'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
-function shownInChapterContent() {
+function shownInChapterContent(
+  chapterCondition?: SQL,
+  revisionCondition?: SQL
+) {
   const delivery = sql`rtrim(${images.url}, ${VARIANT_NAME_CHARACTERS})`;
 
   return or(
@@ -170,7 +173,8 @@ function shownInChapterContent() {
         .where(
           and(
             eq(chapters.userId, images.userId),
-            sql`instr(${chapters.content}, ${delivery}) > 0`
+            sql`instr(${chapters.content}, ${delivery}) > 0`,
+            chapterCondition
           )
         )
     ),
@@ -181,7 +185,8 @@ function shownInChapterContent() {
         .where(
           and(
             eq(chapterRevisions.userId, images.userId),
-            sql`instr(${chapterRevisions.content}, ${delivery}) > 0`
+            sql`instr(${chapterRevisions.content}, ${delivery}) > 0`,
+            revisionCondition
           )
         )
     )
@@ -189,12 +194,14 @@ function shownInChapterContent() {
 }
 
 type ReferenceExceptions = {
+  chapterIds?: SQLWrapper;
   checkinIds?: SQLWrapper;
   mapRevisionIds?: SQLWrapper;
   noteRevisionIds?: SQLWrapper;
 };
 
 function referenced({
+  chapterIds,
   checkinIds,
   mapRevisionIds,
   noteRevisionIds
@@ -212,16 +219,28 @@ function referenced({
       noteRevisionIds &&
         notInArray(noteRevisionImages.noteRevisionId, noteRevisionIds)
     ),
-    referencedFrom({
-      table: chapterRevisionImages,
-      column: chapterRevisionImages.imageId
-    }),
+    referencedFrom(
+      { table: chapterRevisionImages, column: chapterRevisionImages.imageId },
+      chapterIds &&
+        notInArray(
+          chapterRevisionImages.chapterRevisionId,
+          qb
+            .select({ id: chapterRevisions.id })
+            .from(chapterRevisions)
+            .where(inArray(chapterRevisions.chapterId, chapterIds))
+        )
+    ),
     referencedFrom(
       { table: journeyCheckinImages, column: journeyCheckinImages.imageId },
       checkinIds &&
         notInArray(journeyCheckinImages.journeyCheckinId, checkinIds)
     ),
-    shownInChapterContent()
+    chapterIds
+      ? shownInChapterContent(
+          notInArray(chapters.id, chapterIds),
+          notInArray(chapterRevisions.chapterId, chapterIds)
+        )
+      : shownInChapterContent()
   ) as SQL;
 }
 
@@ -286,6 +305,38 @@ export function photosOfMapsQueueing(db: Database, mapIds: SQLWrapper) {
       .from(mapRevisionImages)
       .where(inArray(mapRevisionImages.mapRevisionId, mapRevisionIds)),
     { mapRevisionIds }
+  );
+}
+
+export function photosOfChaptersQueueing(db: Database, chapterIds: SQLWrapper) {
+  const revisionIds = db
+    .select({ id: chapterRevisions.id })
+    .from(chapterRevisions)
+    .where(inArray(chapterRevisions.chapterId, chapterIds));
+
+  return imagesQueueing(
+    db,
+    db
+      .select({ id: images.id })
+      .from(images)
+      .where(
+        or(
+          inArray(
+            images.id,
+            db
+              .select({ id: chapterRevisionImages.imageId })
+              .from(chapterRevisionImages)
+              .where(
+                inArray(chapterRevisionImages.chapterRevisionId, revisionIds)
+              )
+          ),
+          shownInChapterContent(
+            inArray(chapters.id, chapterIds),
+            inArray(chapterRevisions.chapterId, chapterIds)
+          )
+        )
+      ),
+    { chapterIds }
   );
 }
 

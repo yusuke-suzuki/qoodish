@@ -326,6 +326,7 @@ export async function viewerChapterDetails(
   }));
 }
 
+export const CHAPTER_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const CHAPTER_TITLE_LIMIT = 100;
 const CHAPTER_CONTENT_BYTES = 1024 * 1024;
 const CHAPTER_MAP_FEATURES_BYTES = 100 * 1024;

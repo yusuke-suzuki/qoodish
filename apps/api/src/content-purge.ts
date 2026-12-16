@@ -18,7 +18,12 @@ import {
   type SQLWrapper
 } from 'drizzle-orm';
 import { bookmarksDeletion } from './bookmarks.ts';
-import { detachChaptersFromMaps } from './chapters.ts';
+import {
+  CHAPTER_RETENTION_MS,
+  chapterRevisionsDeletion,
+  chaptersDeletion,
+  detachChaptersFromMaps
+} from './chapters.ts';
 import {
   cloudflareImageId,
   deleteCloudflareImage
@@ -38,6 +43,8 @@ import {
   timestampAgo
 } from './db/client.ts';
 import {
+  chapterRevisions,
+  chapters,
   commentRevisions,
   comments,
   mapRevisions,
@@ -51,6 +58,7 @@ import {
 import type { Env } from './env.ts';
 import {
   imageDeletionsCompletion,
+  photosOfChaptersQueueing,
   photosOfCheckinsQueueing,
   photosOfMapsQueueing,
   photosOfNotesQueueing,
@@ -93,12 +101,14 @@ const EXPIRED_COMMENTS_PER_PURGE = 200;
 const EXPIRED_NOTES_PER_PURGE = 100;
 const EXPIRED_PINS_PER_PURGE = 20;
 const EXPIRED_MAPS_PER_PURGE = 5;
+const EXPIRED_CHAPTERS_PER_PURGE = 20;
 
 export type Purge = ExpiredRecords & {
   commentIds?: number[];
   noteIds?: number[];
   pinIds?: number[];
   mapIds?: number[];
+  chapterIds?: number[];
   purgedAt: number;
 };
 
@@ -487,6 +497,91 @@ function expiredMapsPurge(
   ] as const;
 }
 
+function chapterDeletedBefore(db: Database, purgedAt: number) {
+  return and(
+    eq(chapters.status, 'deleted'),
+    exists(
+      db
+        .select({ id: chapterRevisions.id })
+        .from(chapterRevisions)
+        .where(
+          and(
+            eq(chapterRevisions.id, chapters.currentRevisionId),
+            eq(chapterRevisions.status, 'deleted'),
+            lte(
+              chapterRevisions.createdAt,
+              timestampAgo(CHAPTER_RETENTION_MS, purgedAt)
+            )
+          )
+        )
+    )
+  );
+}
+
+function chapterUnheld(db: Database, purgedAt: number) {
+  return and(
+    not(underModeration(db, 'Chapter', chapters.id, purgedAt)),
+    notExists(
+      db
+        .select({ id: comments.id })
+        .from(comments)
+        .where(
+          and(
+            eq(comments.commentableType, 'Chapter'),
+            eq(comments.commentableId, chapters.id),
+            underModeration(db, 'Comment', comments.id, purgedAt)
+          )
+        )
+    )
+  );
+}
+
+async function expiredChapterIds(
+  db: Database,
+  purgedAt: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ id: chapters.id })
+    .from(chapters)
+    .where(and(chapterDeletedBefore(db, purgedAt), chapterUnheld(db, purgedAt)))
+    .orderBy(asc(chapters.id))
+    .limit(EXPIRED_CHAPTERS_PER_PURGE);
+
+  return rows.map(({ id }) => id);
+}
+
+function expiredChaptersPurge(
+  db: Database,
+  chapterIds: readonly number[],
+  purgedAt: number
+) {
+  const expired = db
+    .select({ id: chapters.id })
+    .from(chapters)
+    .where(
+      and(inIds(chapters.id, chapterIds), chapterDeletedBefore(db, purgedAt))
+    );
+  const unrevised = db
+    .select({ id: chapters.id })
+    .from(chapters)
+    .where(
+      and(
+        inIds(chapters.id, chapterIds),
+        eq(chapters.status, 'deleted'),
+        isNull(chapters.currentRevisionId)
+      )
+    );
+
+  return [
+    photosOfChaptersQueueing(db, expired),
+    ...commentsPurge(db, commentsOn('Chapter', expired)),
+    votesOnDeletion(db, 'Chapter', expired),
+    notificationsOnDeletion(db, 'Chapter', expired),
+    ...chapterRevisionsDeletion(db, expired),
+    chaptersDeletion(db, unrevised)
+  ] as const;
+}
+
 export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
   const db = database(env.DB);
 
@@ -496,6 +591,7 @@ export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
     noteIds: await expiredNoteIds(db, purgedAt),
     pinIds: await expiredPinIds(db, purgedAt),
     mapIds: await expiredMapIds(db, purgedAt),
+    chapterIds: await expiredChapterIds(db, purgedAt),
     purgedAt
   };
 }
@@ -513,6 +609,7 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
     ...expiredNotesPurge(db, purge.noteIds ?? [], purge.purgedAt),
     ...expiredPinsPurge(db, purge.pinIds ?? [], purge.purgedAt),
     ...expiredMapsPurge(db, purge.mapIds ?? [], purge.purgedAt),
+    ...expiredChaptersPurge(db, purge.chapterIds ?? [], purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
 }
