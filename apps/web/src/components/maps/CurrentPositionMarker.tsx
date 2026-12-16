@@ -12,10 +12,10 @@ import {
   ListItemIcon,
   ListItemText,
   Popover,
-  styled,
   Tooltip,
   Typography
 } from '@mui/material';
+import { keyframes } from '@mui/material/styles';
 import { useEffect, useRef, useState } from 'react';
 import type { Profile } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
@@ -23,34 +23,16 @@ import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import ProfileAvatar from '../common/ProfileAvatar.tsx';
 import MarkerView from './MarkerView.tsx';
 
-const StyledBadge = styled(Badge)(({ theme }) => ({
-  '& .MuiBadge-badge': {
-    backgroundColor: '#44b700',
-    color: '#44b700',
-    boxShadow: `0 0 0 2px ${(theme.vars ?? theme).palette.background.paper}`,
-    '&::after': {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      width: '100%',
-      height: '100%',
-      borderRadius: '50%',
-      animation: 'ripple 1.2s infinite ease-in-out',
-      border: '1px solid currentColor',
-      content: '""'
-    }
+const ripple = keyframes({
+  '0%': {
+    transform: 'scale(.8)',
+    opacity: 1
   },
-  '@keyframes ripple': {
-    '0%': {
-      transform: 'scale(.8)',
-      opacity: 1
-    },
-    '100%': {
-      transform: 'scale(2.4)',
-      opacity: 0
-    }
+  '100%': {
+    transform: 'scale(2.4)',
+    opacity: 0
   }
-}));
+});
 
 type Props = {
   profile: Profile | null;
@@ -175,16 +157,37 @@ function CurrentPositionMarker({
             ref={ref}
             aria-label={dictionary['current position']}
           >
-            <StyledBadge
+            <Badge
               overlap="circular"
               anchorOrigin={{
                 vertical: 'bottom',
                 horizontal: 'right'
               }}
               variant="dot"
+              slotProps={{
+                badge: {
+                  sx: {
+                    bgcolor: '#44b700',
+                    color: '#44b700',
+                    boxShadow: (theme) =>
+                      `0 0 0 2px ${(theme.vars ?? theme).palette.background.paper}`,
+                    '&::after': {
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      borderRadius: '50%',
+                      animation: `${ripple} 1.2s infinite ease-in-out`,
+                      border: '1px solid currentColor',
+                      content: '""'
+                    }
+                  }
+                }
+              }}
             >
               <ProfileAvatar profile={profile} size={32} />
-            </StyledBadge>
+            </Badge>
           </Avatar>
         </Tooltip>
       </MarkerView>

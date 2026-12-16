@@ -31,6 +31,12 @@ function opensInPlace(event: MouseEvent): boolean {
 }
 const WRITER_SIZE = 24;
 
+const writerSx = {
+  width: WRITER_SIZE,
+  height: WRITER_SIZE,
+  fontSize: 12
+};
+
 type Props = {
   pins: Pin[];
   editable: boolean;
@@ -101,20 +107,15 @@ function MapPinList({ pins, editable, onPinClick }: Props) {
             />
             <AvatarGroup
               max={MAX_WRITERS}
-              sx={{
-                flexShrink: 0,
-                '& .MuiAvatar-root': {
-                  width: WRITER_SIZE,
-                  height: WRITER_SIZE,
-                  fontSize: 12
-                }
-              }}
+              sx={{ flexShrink: 0 }}
+              slotProps={{ surplus: { sx: writerSx } }}
             >
               {noteWriters(pin).map((writer) => (
                 <Avatar
                   key={writer.id}
                   src={writer.image?.avatar}
                   alt={writer.name}
+                  sx={writerSx}
                   slotProps={{
                     img: {
                       loading: 'lazy'

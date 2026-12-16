@@ -172,15 +172,15 @@ function PinMarker({
           }
           color={milestone === 'visited' ? 'success' : 'primary'}
           overlap="circular"
-          sx={[
-            {
-              '& .MuiBadge-badge': {
+          slotProps={{
+            badge: {
+              sx: {
                 border: '2px solid',
                 borderColor: 'background.paper'
               }
-            },
-            offset ? spreadFrom(offset, { collapsed }) : false
-          ]}
+            }
+          }}
+          sx={offset ? spreadFrom(offset, { collapsed }) : undefined}
         >
           {avatars}
         </Badge>

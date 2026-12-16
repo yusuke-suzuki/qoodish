@@ -64,16 +64,20 @@ function SideNavContent({ profile }: ContentProps) {
       sx={{
         display: { xs: 'none', md: 'block' },
         width: RAIL_WIDTH,
-        flexShrink: 0,
-        '& .MuiDrawer-paper': {
-          width: RAIL_WIDTH,
-          // A drawer outranks the bar by default, which would leave the bar's
-          // bottom border drawn over the page but not over the rail.
-          zIndex: (theme) => theme.zIndex.appBar - 1,
-          top: 'var(--chrome-top)',
-          height: 'calc(100% - var(--chrome-top))',
-          overflowX: 'hidden',
-          borderRight: 0
+        flexShrink: 0
+      }}
+      slotProps={{
+        paper: {
+          sx: {
+            width: RAIL_WIDTH,
+            // A drawer outranks the bar by default, which would leave the bar's
+            // bottom border drawn over the page but not over the rail.
+            zIndex: (theme) => theme.zIndex.appBar - 1,
+            top: 'var(--chrome-top)',
+            height: 'calc(100% - var(--chrome-top))',
+            overflowX: 'hidden',
+            borderRight: 0
+          }
         }
       }}
     >
