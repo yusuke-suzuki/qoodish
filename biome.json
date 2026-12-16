@@ -142,5 +142,6 @@
       "indentWidth": 2,
       "lineWidth": 80
     }
-  }
+  },
+  "plugins": ["./biome-plugins/no-mui-class-selector.grit"]
 }
