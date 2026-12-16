@@ -32,6 +32,7 @@ import {
   journeyCheckinImages,
   mapRevisionImages,
   noteRevisionImages,
+  userRevisions,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
@@ -188,6 +189,7 @@ function shownInChapterContent() {
 function referenced(exceptCheckinIds?: SQLWrapper): SQL {
   return or(
     referencedFrom({ table: users, column: users.imageId }),
+    referencedFrom({ table: userRevisions, column: userRevisions.imageId }),
     referencedFrom({
       table: mapRevisionImages,
       column: mapRevisionImages.imageId

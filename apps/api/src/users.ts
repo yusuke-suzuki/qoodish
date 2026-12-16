@@ -39,7 +39,11 @@ import { shownPin, type Viewer, visibleNote } from './visibility.ts';
 const USER_NAME_LIMIT = 50;
 const USER_BIOGRAPHY_LIMIT = 160;
 
-type UserContent = { name: string | null; biography: string | null };
+type UserContent = {
+  name: string | null;
+  biography: string | null;
+  imageId: number | null;
+};
 
 export type SignInClaims = {
   uid: string;
@@ -109,7 +113,7 @@ async function createAccount(
     .slice(0, USER_NAME_LIMIT)
     .join('')
     .trimEnd();
-  const content = { name, biography: null };
+  const content = { name, biography: null, imageId: null };
   const now = currentTimestamp();
   const userId = scalar(
     db.select({ id: users.id }).from(users).where(eq(users.uid, uid))
@@ -212,10 +216,10 @@ async function writeProfile(
   const content: UserContent = {
     name: changes.name ?? user.name,
     biography:
-      changes.biography === undefined ? user.biography : changes.biography
+      changes.biography === undefined ? user.biography : changes.biography,
+    imageId: changes.imageId === undefined ? user.imageId : changes.imageId
   };
-  const imageId =
-    changes.imageId === undefined ? user.imageId : changes.imageId;
+  const { imageId } = content;
 
   if (imageId !== user.imageId && imageId !== null) {
     const [image] = await db
@@ -228,38 +232,29 @@ async function writeProfile(
     }
   }
 
-  const revised =
-    content.name !== user.name || content.biography !== user.biography;
-  const imageChanged = imageId !== user.imageId;
-
-  if (!revised && !imageChanged) {
+  if (
+    content.name === user.name &&
+    content.biography === user.biography &&
+    imageId === user.imageId
+  ) {
     return;
   }
 
   const now = currentTimestamp();
-  const update = db
-    .update(users)
-    .set({
-      ...(revised ? content : {}),
-      ...(imageChanged ? { imageId } : {}),
-      updatedAt: now
+  await db.batch([
+    db
+      .update(users)
+      .set({ ...content, updatedAt: now })
+      .where(eq(users.id, userId)),
+    ...userRevisionStatements(db, {
+      userId: unrevisedRecord(db, users, {
+        id: userId,
+        currentRevisionId: user.currentRevisionId
+      }),
+      content,
+      now
     })
-    .where(eq(users.id, userId));
-  await db.batch(
-    revised
-      ? [
-          update,
-          ...userRevisionStatements(db, {
-            userId: unrevisedRecord(db, users, {
-              id: userId,
-              currentRevisionId: user.currentRevisionId
-            }),
-            content,
-            now
-          })
-        ]
-      : [update]
-  );
+  ]);
 }
 
 export type UserRow = {
