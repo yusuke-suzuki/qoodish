@@ -26,6 +26,9 @@ import {
   milestoneRestorations,
   milestones,
   moderationDecisions,
+  noteRevisionImages,
+  noteRevisions,
+  notes,
   notifications,
   reports,
   votes
@@ -594,6 +597,295 @@ describe('purging deleted comments', () => {
       comments: [restored],
       votes: [restored],
       notifications: [restored]
+    });
+  });
+});
+
+async function deletedNote(
+  body: string,
+  deletedAt: string,
+  imageIds: number[] = []
+) {
+  const [note] = await db()
+    .insert(notes)
+    .values({
+      body,
+      pinId: ids.shoyu,
+      userId: ids.bob,
+      status: 'deleted',
+      createdAt: at(1),
+      updatedAt: deletedAt
+    })
+    .returning({ id: notes.id });
+  const noteId = note?.id ?? 0;
+  const revisions = await db()
+    .insert(noteRevisions)
+    .values([
+      { body, noteId, userId: ids.bob, createdAt: at(1), updatedAt: at(1) },
+      {
+        body,
+        noteId,
+        userId: ids.bob,
+        status: 'deleted',
+        createdAt: deletedAt,
+        updatedAt: deletedAt
+      }
+    ])
+    .returning({ id: noteRevisions.id });
+
+  await db()
+    .update(notes)
+    .set({ currentRevisionId: revisions[1]?.id ?? 0 })
+    .where(eq(notes.id, noteId));
+
+  for (const imageId of imageIds) {
+    await db()
+      .insert(noteRevisionImages)
+      .values(
+        revisions.map(({ id }) => ({
+          noteRevisionId: id,
+          imageId,
+          createdAt: at(1),
+          updatedAt: at(1)
+        }))
+      );
+  }
+
+  await db()
+    .insert(votes)
+    .values({
+      votableType: 'Note',
+      votableId: noteId,
+      voterType: 'User',
+      voterId: ids.alice,
+      voteFlag: true,
+      createdAt: at(2),
+      updatedAt: at(2)
+    });
+  await db().insert(notifications).values({
+    key: 'note_deleted',
+    notifiableType: 'Note',
+    notifiableId: noteId,
+    notifierType: 'User',
+    notifierId: ids.alice,
+    recipientType: 'User',
+    recipientId: ids.bob,
+    createdAt: deletedAt,
+    updatedAt: deletedAt
+  });
+
+  const [comment] = await db()
+    .insert(comments)
+    .values({
+      body: `On ${body}`,
+      commentableType: 'Note',
+      commentableId: noteId,
+      userId: ids.carol,
+      createdAt: at(2),
+      updatedAt: at(2)
+    })
+    .returning({ id: comments.id });
+  const commentId = comment?.id ?? 0;
+  const [commentRevision] = await db()
+    .insert(commentRevisions)
+    .values({
+      body: `On ${body}`,
+      commentId,
+      userId: ids.carol,
+      createdAt: at(2),
+      updatedAt: at(2)
+    })
+    .returning({ id: commentRevisions.id });
+
+  await db()
+    .update(comments)
+    .set({ currentRevisionId: commentRevision?.id ?? 0 })
+    .where(eq(comments.id, commentId));
+  await db()
+    .insert(votes)
+    .values({
+      votableType: 'Comment',
+      votableId: commentId,
+      voterType: 'User',
+      voterId: ids.bob,
+      voteFlag: true,
+      createdAt: at(2),
+      updatedAt: at(2)
+    });
+
+  return { noteId, commentId };
+}
+
+async function noteImage(name: string) {
+  const [image] = await db()
+    .insert(images)
+    .values({
+      userId: ids.bob,
+      url: `${IMAGE_BASE}/${name}/public`,
+      createdAt: at(1),
+      updatedAt: at(1)
+    })
+    .returning({ id: images.id });
+
+  return image?.id ?? 0;
+}
+
+async function leftOfNotes(noteIds: number[]) {
+  const [noteRows, revisionRows, voteRows, notificationRows, commentRows] =
+    await db().batch([
+      db()
+        .select({ id: notes.id })
+        .from(notes)
+        .where(inArray(notes.id, noteIds)),
+      db()
+        .select({ id: noteRevisions.noteId })
+        .from(noteRevisions)
+        .where(inArray(noteRevisions.noteId, noteIds)),
+      db()
+        .select({ id: votes.votableId })
+        .from(votes)
+        .where(
+          and(eq(votes.votableType, 'Note'), inArray(votes.votableId, noteIds))
+        ),
+      db()
+        .select({ id: notifications.notifiableId })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.notifiableType, 'Note'),
+            inArray(notifications.notifiableId, noteIds)
+          )
+        ),
+      db()
+        .select({ id: comments.commentableId })
+        .from(comments)
+        .where(
+          and(
+            eq(comments.commentableType, 'Note'),
+            inArray(comments.commentableId, noteIds)
+          )
+        )
+    ]);
+  const distinct = (rows: { id: number | null }[]) =>
+    [...new Set(rows.map(({ id }) => id))].sort();
+
+  return {
+    notes: distinct(noteRows),
+    revisions: distinct(revisionRows),
+    votes: distinct(voteRows),
+    notifications: distinct(notificationRows),
+    comments: distinct(commentRows)
+  };
+}
+
+function reportOn(type: 'Note' | 'Comment', id: number, reportedAt: string) {
+  return db().insert(reports).values({
+    category: 'spam',
+    locale: 'en',
+    moderatableType: type,
+    moderatableId: id,
+    reporterId: ids.carol,
+    createdAt: reportedAt
+  });
+}
+
+describe('purging deleted notes', () => {
+  it('purges a note deleted more than 30 days ago with its revisions, images, comments, likes and notices', async () => {
+    const onlyHere = await noteImage('only-on-expired-note');
+    const sharedWithRecent = await noteImage('also-on-recent-note');
+    const deleteImages = mockImageDeletions();
+    const expired = await deletedNote(
+      'Expired note',
+      timestampAgo(30 * DAY_MS + HOUR_MS),
+      [onlyHere, sharedWithRecent]
+    );
+    const recent = await deletedNote('Recent note', timestampAgo(29 * DAY_MS), [
+      sharedWithRecent
+    ]);
+
+    const { planned } = await purge();
+
+    expect(planned.noteIds).toEqual([expired.noteId]);
+    expect(await leftOfNotes([expired.noteId, recent.noteId])).toEqual({
+      notes: [recent.noteId],
+      revisions: [recent.noteId],
+      votes: [recent.noteId],
+      notifications: [recent.noteId],
+      comments: [recent.noteId]
+    });
+    expect(
+      await db()
+        .select({ id: votes.votableId })
+        .from(votes)
+        .where(
+          and(
+            eq(votes.votableType, 'Comment'),
+            eq(votes.votableId, expired.commentId)
+          )
+        )
+    ).toEqual([]);
+    expect(await remainingImages([onlyHere, sharedWithRecent])).toEqual([
+      sharedWithRecent
+    ]);
+    expect(deleteImages()).toEqual([['DELETE', 'only-on-expired-note']]);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps a deleted note while a report on it or on a comment on it can still be acted on', async () => {
+    const reported = await deletedNote(
+      'Reported note',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const reportedComment = await deletedNote(
+      'Note with a reported comment',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+
+    await reportOn('Note', reported.noteId, timestampAgo(31 * DAY_MS));
+    await reportOn(
+      'Comment',
+      reportedComment.commentId,
+      timestampAgo(31 * DAY_MS)
+    );
+
+    const { planned } = await purge();
+
+    expect(planned.noteIds).toEqual([]);
+    expect(
+      (await leftOfNotes([reported.noteId, reportedComment.noteId])).notes
+    ).toEqual([reported.noteId, reportedComment.noteId].sort());
+  });
+
+  it('keeps a planned note that was restored before the purge ran', async () => {
+    const { noteId } = await deletedNote(
+      'Restored note',
+      timestampAgo(30 * DAY_MS + HOUR_MS)
+    );
+    const planned = await planPurge(env, Date.now());
+    const [revision] = await db()
+      .insert(noteRevisions)
+      .values({
+        body: 'Restored note',
+        noteId,
+        userId: ids.bob,
+        createdAt: timestampAgo(0),
+        updatedAt: timestampAgo(0)
+      })
+      .returning({ id: noteRevisions.id });
+
+    await db()
+      .update(notes)
+      .set({ status: 'published', currentRevisionId: revision?.id ?? 0 })
+      .where(eq(notes.id, noteId));
+    await purgeRecords(env, planned);
+
+    expect(planned.noteIds).toEqual([noteId]);
+    expect(await leftOfNotes([noteId])).toEqual({
+      notes: [noteId],
+      revisions: [noteId],
+      votes: [noteId],
+      notifications: [noteId],
+      comments: [noteId]
     });
   });
 });

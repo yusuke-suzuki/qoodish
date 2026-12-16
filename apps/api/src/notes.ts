@@ -35,6 +35,8 @@ import { feedPage, first } from './routing.ts';
 import { imageIds } from './validation.ts';
 import { postablePinBy, visible, visibleNote } from './visibility.ts';
 
+export const NOTE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
 export type NoteContent = {
   body: string;
   status: 'published' | 'deleted';
@@ -278,17 +280,26 @@ function noteRevisionStatements(
   ] as const;
 }
 
-export function notesDeletion(db: Database, noteIds: SQLWrapper) {
-  const revisionIds = db
-    .select({ id: noteRevisions.id })
-    .from(noteRevisions)
-    .where(inArray(noteRevisions.noteId, noteIds));
-
+export function noteRevisionsDeletion(db: Database, noteIds: SQLWrapper) {
   return [
     db
       .delete(noteRevisionImages)
-      .where(inArray(noteRevisionImages.noteRevisionId, revisionIds)),
-    db.delete(noteRevisions).where(inArray(noteRevisions.noteId, noteIds)),
+      .where(
+        inArray(
+          noteRevisionImages.noteRevisionId,
+          db
+            .select({ id: noteRevisions.id })
+            .from(noteRevisions)
+            .where(inArray(noteRevisions.noteId, noteIds))
+        )
+      ),
+    db.delete(noteRevisions).where(inArray(noteRevisions.noteId, noteIds))
+  ] as const;
+}
+
+export function notesDeletion(db: Database, noteIds: SQLWrapper) {
+  return [
+    ...noteRevisionsDeletion(db, noteIds),
     db.delete(notes).where(inArray(notes.id, noteIds))
   ] as const;
 }
