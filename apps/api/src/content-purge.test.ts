@@ -1748,3 +1748,109 @@ describe('purging deleted chapters', () => {
     );
   });
 });
+
+async function tag(
+  name: string,
+  { deletedAt, propertyId }: { deletedAt?: string; propertyId?: number } = {}
+) {
+  const status = deletedAt ? 'deleted' : 'published';
+  const stamp = { createdAt: at(1), updatedAt: deletedAt ?? at(1) };
+
+  if (propertyId) {
+    const [option] = await db()
+      .insert(pinPropertyOptions)
+      .values({ pinPropertyId: propertyId, name, status, ...stamp })
+      .returning({ id: pinPropertyOptions.id });
+
+    return option?.id ?? 0;
+  }
+
+  const [property] = await db()
+    .insert(pinProperties)
+    .values({ mapId: ids.ramen, name, status, ...stamp })
+    .returning({ id: pinProperties.id });
+
+  return property?.id ?? 0;
+}
+
+async function shownByPin(optionId: number) {
+  const [revision] = await db()
+    .select({ id: pinRevisions.id })
+    .from(pinRevisions)
+    .where(eq(pinRevisions.pinId, ids.shoyu))
+    .limit(1);
+
+  await db()
+    .insert(pinRevisionPropertyOptions)
+    .values({
+      pinRevisionId: revision?.id ?? 0,
+      pinPropertyOptionId: optionId,
+      createdAt: at(1),
+      updatedAt: at(1)
+    });
+}
+
+describe('purging deleted tags', () => {
+  it('purges a tag group or a tag deleted more than a day ago unless a pin revision shows it', async () => {
+    const longAgo = timestampAgo(DAY_MS + HOUR_MS);
+    const expiredGroup = await tag('Expired group', { deletedAt: longAgo });
+    const inExpiredGroup = await tag('In expired group', {
+      propertyId: expiredGroup
+    });
+    const liveGroup = await tag('Live group');
+    const expiredTag = await tag('Expired tag', {
+      propertyId: liveGroup,
+      deletedAt: longAgo
+    });
+    const shownTag = await tag('Shown tag', {
+      propertyId: liveGroup,
+      deletedAt: longAgo
+    });
+    const shownGroup = await tag('Shown group', { deletedAt: longAgo });
+    const inShownGroup = await tag('In shown group', {
+      propertyId: shownGroup
+    });
+    const recentGroup = await tag('Recent group', {
+      deletedAt: timestampAgo(HOUR_MS)
+    });
+
+    await shownByPin(shownTag);
+    await shownByPin(inShownGroup);
+
+    const { planned } = await purge();
+
+    expect(planned.propertyIds).toEqual([expiredGroup]);
+    expect(planned.optionIds).toEqual([expiredTag]);
+    expect(
+      (
+        await db()
+          .select({ id: pinProperties.id })
+          .from(pinProperties)
+          .where(
+            inArray(pinProperties.id, [
+              expiredGroup,
+              liveGroup,
+              shownGroup,
+              recentGroup
+            ])
+          )
+      ).map(({ id }) => id)
+    ).toEqual([liveGroup, shownGroup, recentGroup]);
+    expect(
+      (
+        await db()
+          .select({ id: pinPropertyOptions.id })
+          .from(pinPropertyOptions)
+          .where(
+            inArray(pinPropertyOptions.id, [
+              inExpiredGroup,
+              expiredTag,
+              shownTag,
+              inShownGroup
+            ])
+          )
+      ).map(({ id }) => id)
+    ).toEqual([shownTag, inShownGroup]);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+});

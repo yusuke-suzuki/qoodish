@@ -14,6 +14,7 @@ import {
   maps,
   notifications,
   pinProperties,
+  pinPropertyOptions,
   pins
 } from '../db/schema.ts';
 import { get, idsOf, send } from '../test/client.ts';
@@ -1008,6 +1009,37 @@ describe('pin properties', () => {
         ({ name }: { name: string }) => name
       )
     ).toEqual(['Mild']);
+    expect(
+      (await send('POST', `${propertyPath}/restore`, 'alice')).status
+    ).toBe(404);
+  });
+
+  it('stops restoring a property or an option a day after it was deleted', async () => {
+    const base = `/maps/${ids.ramen}/pin_properties`;
+    const property = await send('POST', base, 'alice', { name: 'Broth' });
+    const propertyPath = `${base}/${property.body.id}`;
+    const option = await send('POST', `${propertyPath}/options`, 'alice', {
+      name: 'Pork'
+    });
+    const optionPath = `${propertyPath}/options/${option.body.id}`;
+    const dayAgo = timestampAgo(24 * 60 * 60 * 1000 + 60 * 1000);
+
+    await send('DELETE', optionPath, 'alice');
+    await db()
+      .update(pinPropertyOptions)
+      .set({ updatedAt: dayAgo })
+      .where(eq(pinPropertyOptions.id, option.body.id));
+
+    expect((await send('POST', `${optionPath}/restore`, 'alice')).status).toBe(
+      404
+    );
+
+    await send('DELETE', propertyPath, 'alice');
+    await db()
+      .update(pinProperties)
+      .set({ updatedAt: dayAgo })
+      .where(eq(pinProperties.id, property.body.id));
+
     expect(
       (await send('POST', `${propertyPath}/restore`, 'alice')).status
     ).toBe(404);

@@ -13,6 +13,7 @@ import {
   lte,
   not,
   notExists,
+  notInArray,
   or,
   type SQL,
   type SQLWrapper
@@ -52,6 +53,8 @@ import {
   noteRevisions,
   notes,
   pinProperties,
+  pinPropertyOptions,
+  pinRevisionPropertyOptions,
   pinRevisions,
   pins
 } from './db/schema.ts';
@@ -86,7 +89,11 @@ import {
   notesDeletion
 } from './notes.ts';
 import { notificationsOnDeletion } from './notifications.ts';
-import { pinPropertiesDeletion } from './pin-properties.ts';
+import {
+  pinPropertiesDeletion,
+  pinPropertyOptionsDeletion,
+  TAG_RETENTION_MS
+} from './pin-properties.ts';
 import {
   PIN_RETENTION_MS,
   pinRevisionsDeletion,
@@ -102,6 +109,7 @@ const EXPIRED_NOTES_PER_PURGE = 100;
 const EXPIRED_PINS_PER_PURGE = 20;
 const EXPIRED_MAPS_PER_PURGE = 5;
 const EXPIRED_CHAPTERS_PER_PURGE = 20;
+const EXPIRED_TAGS_PER_PURGE = 100;
 
 export type Purge = ExpiredRecords & {
   commentIds?: number[];
@@ -109,6 +117,8 @@ export type Purge = ExpiredRecords & {
   pinIds?: number[];
   mapIds?: number[];
   chapterIds?: number[];
+  propertyIds?: number[];
+  optionIds?: number[];
   purgedAt: number;
 };
 
@@ -582,6 +592,100 @@ function expiredChaptersPurge(
   ] as const;
 }
 
+function tagDeletedBefore(
+  table: typeof pinProperties | typeof pinPropertyOptions,
+  purgedAt: number
+) {
+  return and(
+    eq(table.status, 'deleted'),
+    lte(table.updatedAt, timestampAgo(TAG_RETENTION_MS, purgedAt))
+  );
+}
+
+function optionsShownByPins(db: Database) {
+  return db
+    .select({ id: pinRevisionPropertyOptions.pinPropertyOptionId })
+    .from(pinRevisionPropertyOptions);
+}
+
+function noOptionShownByPins(db: Database) {
+  return notExists(
+    db
+      .select({ id: pinPropertyOptions.id })
+      .from(pinPropertyOptions)
+      .where(
+        and(
+          eq(pinPropertyOptions.pinPropertyId, pinProperties.id),
+          inArray(pinPropertyOptions.id, optionsShownByPins(db))
+        )
+      )
+  );
+}
+
+async function expiredTagIds(
+  db: Database,
+  purgedAt: number
+): Promise<{ propertyIds: number[]; optionIds: number[] }> {
+  const [properties, options] = await db.batch([
+    db
+      .select({ id: pinProperties.id })
+      .from(pinProperties)
+      .where(
+        and(tagDeletedBefore(pinProperties, purgedAt), noOptionShownByPins(db))
+      )
+      .orderBy(asc(pinProperties.id))
+      .limit(EXPIRED_TAGS_PER_PURGE),
+    db
+      .select({ id: pinPropertyOptions.id })
+      .from(pinPropertyOptions)
+      .where(
+        and(
+          tagDeletedBefore(pinPropertyOptions, purgedAt),
+          notInArray(pinPropertyOptions.id, optionsShownByPins(db))
+        )
+      )
+      .orderBy(asc(pinPropertyOptions.id))
+      .limit(EXPIRED_TAGS_PER_PURGE)
+  ]);
+
+  return {
+    propertyIds: properties.map(({ id }) => id),
+    optionIds: options.map(({ id }) => id)
+  };
+}
+
+function expiredTagsPurge(
+  db: Database,
+  { propertyIds = [], optionIds = [] }: Purge,
+  purgedAt: number
+) {
+  const expiredProperties = db
+    .select({ id: pinProperties.id })
+    .from(pinProperties)
+    .where(
+      and(
+        inIds(pinProperties.id, propertyIds),
+        tagDeletedBefore(pinProperties, purgedAt),
+        noOptionShownByPins(db)
+      )
+    );
+  const expiredOptions = db
+    .select({ id: pinPropertyOptions.id })
+    .from(pinPropertyOptions)
+    .where(
+      and(
+        inIds(pinPropertyOptions.id, optionIds),
+        tagDeletedBefore(pinPropertyOptions, purgedAt),
+        notInArray(pinPropertyOptions.id, optionsShownByPins(db))
+      )
+    );
+
+  return [
+    pinPropertyOptionsDeletion(db, expiredOptions),
+    ...pinPropertiesDeletion(db, expiredProperties)
+  ] as const;
+}
+
 export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
   const db = database(env.DB);
 
@@ -592,6 +696,7 @@ export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
     pinIds: await expiredPinIds(db, purgedAt),
     mapIds: await expiredMapIds(db, purgedAt),
     chapterIds: await expiredChapterIds(db, purgedAt),
+    ...(await expiredTagIds(db, purgedAt)),
     purgedAt
   };
 }
@@ -610,6 +715,7 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
     ...expiredPinsPurge(db, purge.pinIds ?? [], purge.purgedAt),
     ...expiredMapsPurge(db, purge.mapIds ?? [], purge.purgedAt),
     ...expiredChaptersPurge(db, purge.chapterIds ?? [], purge.purgedAt),
+    ...expiredTagsPurge(db, purge, purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
 }
