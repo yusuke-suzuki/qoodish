@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
-import { exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose';
+import {
+  exportJWK,
+  generateKeyPair,
+  type JWK,
+  SignJWT,
+  UnsecuredJWT
+} from 'jose';
 
 const PROJECT_ID = 'qoodish-test';
 
-const { verifiedUid } = await import('./firebaseIdToken.ts');
+const { emulatorUid, verifiedUid } = await import('./firebaseIdToken.ts');
 
 async function signingKey(kid: string) {
   const { privateKey, publicKey } = await generateKeyPair('RS256');
@@ -232,5 +238,44 @@ describe('verifiedUid', () => {
 
     assert.equal(await verifiedUid(await key.sign(), PROJECT_ID), 'user-1');
     assert.equal(logged.mock.callCount(), 1);
+  });
+});
+
+describe('emulatorUid', () => {
+  function emulatorToken(claims: { aud?: string; exp?: string } = {}) {
+    return new UnsecuredJWT({})
+      .setIssuer(`https://securetoken.google.com/${PROJECT_ID}`)
+      .setAudience(claims.aud ?? PROJECT_ID)
+      .setSubject('user-1')
+      .setIssuedAt()
+      .setExpirationTime(claims.exp ?? '1h')
+      .encode();
+  }
+
+  it('gives the subject of an unsigned token for the project', () => {
+    assert.equal(emulatorUid(emulatorToken(), PROJECT_ID), 'user-1');
+  });
+
+  it('rejects a token issued for another project', () => {
+    assert.equal(
+      emulatorUid(emulatorToken({ aud: 'other' }), PROJECT_ID),
+      null
+    );
+  });
+
+  it('rejects an expired token', () => {
+    const token = emulatorToken({ exp: '-1s' });
+
+    assert.equal(emulatorUid(token, PROJECT_ID), null);
+  });
+
+  it('rejects a signed token', async () => {
+    const key = await signingKey('emulator');
+
+    assert.equal(emulatorUid(await key.sign(), PROJECT_ID), null);
+  });
+
+  it('rejects every token without a project', () => {
+    assert.equal(emulatorUid(emulatorToken(), undefined), null);
   });
 });

@@ -2,6 +2,7 @@
 
 import { getApps, initializeApp } from 'firebase/app';
 import {
+  connectAuthEmulator,
   getAuth,
   onIdTokenChanged,
   signOut as signOutOfFirebase,
@@ -34,6 +35,14 @@ if (!getApps().length) {
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
   });
+
+  if (process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST) {
+    connectAuthEmulator(
+      getAuth(),
+      `http://${process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST}`,
+      { disableWarnings: true }
+    );
+  }
 }
 
 function rememberPushViewer(uid: string | null) {

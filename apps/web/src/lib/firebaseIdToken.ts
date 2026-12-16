@@ -1,4 +1,11 @@
-import { createLocalJWKSet, errors, type JSONWebKeySet, jwtVerify } from 'jose';
+import {
+  createLocalJWKSet,
+  errors,
+  type JSONWebKeySet,
+  type JWTPayload,
+  jwtVerify,
+  UnsecuredJWT
+} from 'jose';
 import describeError from '../utils/describeError.ts';
 
 const SIGNING_KEYS_URL =
@@ -102,17 +109,46 @@ function rotatedKeys(): Promise<JSONWebKeySet> | null {
   return fetchSigningKeys();
 }
 
-async function verify(idToken: string, projectId: string, jwks: JSONWebKeySet) {
-  const { payload } = await jwtVerify(idToken, createLocalJWKSet(jwks), {
+function claimOptions(projectId: string) {
+  return {
     issuer: `https://securetoken.google.com/${projectId}`,
     audience: projectId,
-    algorithms: ['RS256'],
     requiredClaims: ['exp', 'iat', 'sub']
-  });
+  };
+}
 
+function subjectOf(payload: JWTPayload): string | null {
   return typeof payload.sub === 'string' && payload.sub.length > 0
     ? payload.sub
     : null;
+}
+
+async function verify(idToken: string, projectId: string, jwks: JSONWebKeySet) {
+  const { payload } = await jwtVerify(idToken, createLocalJWKSet(jwks), {
+    ...claimOptions(projectId),
+    algorithms: ['RS256']
+  });
+
+  return subjectOf(payload);
+}
+
+// The Auth emulator signs nothing: its ID tokens carry `alg: none`, and the
+// Admin SDK reads them unverified too when it is pointed at an emulator.
+export function emulatorUid(
+  idToken: string,
+  projectId: string | undefined
+): string | null {
+  if (!projectId) {
+    return null;
+  }
+
+  try {
+    return subjectOf(
+      UnsecuredJWT.decode(idToken, claimOptions(projectId)).payload
+    );
+  } catch {
+    return null;
+  }
 }
 
 export async function verifiedUid(

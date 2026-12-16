@@ -104,6 +104,20 @@ async function selectWorker(mode: string | undefined, isPreview: boolean) {
     return defineWebWorker('dev-qoodish-web', PREVIEW);
   }
 
+  // The e2e build trusts the Auth emulator's unsigned ID tokens, so it is a
+  // worker of its own with no domain, bound to the e2e API worker.
+  if (mode === 'e2e') {
+    return {
+      ...(await defineWebWorker('e2e-qoodish-web', {
+        ...DEVELOPMENT,
+        apiWorker: 'e2e-qoodish-api'
+      })),
+      triggers: [triggers.queue({ name: DEVELOPMENT.visibilityChangesQueue })],
+      workersDev: false,
+      previewUrls: false
+    };
+  }
+
   if (mode === 'production') {
     return {
       ...(await defineWebWorker('prod-qoodish-web', PRODUCTION)),
