@@ -20,6 +20,7 @@ import {
   notes,
   pinRevisions,
   pins,
+  reportContentSnapshots,
   reports,
   staffMembers,
   users
@@ -33,7 +34,11 @@ import {
   MODERATION_OUTCOMES
 } from '../../moderation-decisions.ts';
 import { answerablePinEditor } from '../../pins.ts';
-import { moderatableType, pendingReport } from '../../reports.ts';
+import {
+  moderatableType,
+  pendingReport,
+  reportSnapshot
+} from '../../reports.ts';
 import { first } from '../../routing.ts';
 import { withoutCarriageReturns } from '../../text.ts';
 import { id, jsonBody, pathParams } from '../../validation.ts';
@@ -299,11 +304,15 @@ app.get(
           ...reportSummary,
           locale: reports.locale,
           details: reports.details,
-          contentSnapshot: reports.contentSnapshot,
+          contentSnapshot: reportSnapshot(),
           reportedRevisionId: reports.reportedRevisionId
         })
         .from(reports)
         .leftJoin(users, eq(users.id, reports.reporterId))
+        .leftJoin(
+          reportContentSnapshots,
+          eq(reportContentSnapshots.reportId, reports.id)
+        )
         .where(eq(reports.id, c.req.valid('param').id))
     );
     const onTarget = (table: typeof reports | typeof moderationDecisions) =>

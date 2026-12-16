@@ -1,7 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { chunks, database, inIds, uniqueIds } from './db/client.ts';
-import { moderationDecisions, reports, users } from './db/schema.ts';
+import {
+  moderationDecisionContentSnapshots,
+  moderationDecisions,
+  reportContentSnapshots,
+  reports,
+  users
+} from './db/schema.ts';
 import type { Env } from './env.ts';
 import {
   DEFAULT_LOCALE,
@@ -10,6 +16,8 @@ import {
   type Locale,
   translate
 } from './i18n/index.ts';
+import { decisionSnapshot } from './moderation-decisions.ts';
+import { reportSnapshot } from './reports.ts';
 import { present } from './routing.ts';
 
 const recordId = z.int().positive();
@@ -372,7 +380,7 @@ async function loadRecords(
         moderatableId: reports.moderatableId,
         locale: reports.locale,
         details: reports.details,
-        contentSnapshot: reports.contentSnapshot,
+        contentSnapshot: reportSnapshot(),
         createdAt: reports.createdAt,
         reporterId: reports.reporterId,
         reporterName: users.name,
@@ -380,19 +388,30 @@ async function loadRecords(
       })
       .from(reports)
       .leftJoin(users, eq(users.id, reports.reporterId))
+      .leftJoin(
+        reportContentSnapshots,
+        eq(reportContentSnapshots.reportId, reports.id)
+      )
       .where(inIds(reports.id, reportIds)),
     db
       .select({
         id: moderationDecisions.id,
         outcome: moderationDecisions.outcome,
         reason: moderationDecisions.reason,
-        contentSnapshot: moderationDecisions.contentSnapshot,
+        contentSnapshot: decisionSnapshot(),
         createdAt: moderationDecisions.createdAt,
         authorEmail: users.email,
         authorLocale: users.locale
       })
       .from(moderationDecisions)
       .leftJoin(users, eq(users.id, moderationDecisions.authorId))
+      .leftJoin(
+        moderationDecisionContentSnapshots,
+        eq(
+          moderationDecisionContentSnapshots.moderationDecisionId,
+          moderationDecisions.id
+        )
+      )
       .where(inIds(moderationDecisions.id, decisionIds))
   ]);
 

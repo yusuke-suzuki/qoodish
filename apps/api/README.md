@@ -150,7 +150,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - Purging a checkin deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of one of the traveller's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
 - Deleting an account deletes at once everything the account owns, deleted content included.
-- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. A report and a moderation decision are kept as the record of what was reported and decided, but the snapshot of the content they hold is deleted when the content is purged.
+- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. A report and a moderation decision are kept as the record of what was reported and decided, but the snapshot of the content they hold, kept apart from them in `report_content_snapshots` and `moderation_decision_content_snapshots`, is deleted when the content is purged.
 - Purging is in place for journeys, checkins and milestones. Other deleted content is kept until its purge is in place, which brings the hold for reported content along with the first reportable content it purges.
 
 ## Data model
@@ -207,6 +207,7 @@ erDiagram
   milestone_deletions ||..o| milestone_restorations : "milestone_deletion_id"
   journeys ||..o{ milestones : "journey_id"
   pins |o..o{ milestones : "pin_id"
+  moderation_decisions ||--o| moderation_decision_content_snapshots : "moderation_decision_id"
   staff_members |o..o{ moderation_decisions : "staff_member_id"
   users |o..o{ moderation_decisions : "author_id"
   users |o..o{ moderation_decisions : "moderator_id"
@@ -229,6 +230,7 @@ erDiagram
   pin_revisions |o..o{ pins : "current_revision_id"
   users ||..o{ pins : "user_id"
   users ||..o{ push_registrations : "user_id"
+  reports ||--o| report_content_snapshots : "report_id"
   users |o..o{ reports : "reporter_id"
   roles ||..o{ role_permissions : "role_id"
   roles ||..o{ staff_member_roles : "role_id"
@@ -469,10 +471,13 @@ erDiagram
     integer position
     text updated_at
   }
+  moderation_decision_content_snapshots {
+    integer moderation_decision_id PK, FK
+    text body
+  }
   moderation_decisions {
     integer id PK
     integer author_id FK
-    text content_snapshot
     text created_at
     integer moderatable_id
     text moderatable_type
@@ -586,10 +591,13 @@ erDiagram
     text updated_at
     integer user_id FK
   }
+  report_content_snapshots {
+    integer report_id PK, FK
+    text body
+  }
   reports {
     integer id PK
     text category
-    text content_snapshot
     text created_at
     text details
     text locale

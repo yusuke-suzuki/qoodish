@@ -4,8 +4,19 @@ import type {
   ModerationOutcome
 } from '@qoodish/api-contract';
 import { and, asc, desc, eq, gte, lt, lte, or, sql } from 'drizzle-orm';
-import { currentTimestamp, type Database, scalar } from './db/client.ts';
-import { moderationDecisions, reports, users } from './db/schema.ts';
+import {
+  currentTimestamp,
+  type Database,
+  scalar,
+  selected
+} from './db/client.ts';
+import {
+  moderationDecisionContentSnapshots,
+  moderationDecisions,
+  reportContentSnapshots,
+  reports,
+  users
+} from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
@@ -13,7 +24,8 @@ import {
   contentSnapshot,
   type ModeratableContent,
   moderatableContent,
-  moderatableType
+  moderatableType,
+  reportSnapshot
 } from './reports.ts';
 import { first, present } from './routing.ts';
 import type { ActingStaffMember } from './staff-members.ts';
@@ -107,6 +119,14 @@ function answeredReports(
     .orderBy(asc(reports.createdAt), asc(reports.id));
 }
 
+export function decisionSnapshot() {
+  return sql<
+    string | null
+  >`coalesce(${moderationDecisionContentSnapshots.body}, "moderation_decisions"."content_snapshot")`.as(
+    'decision_snapshot'
+  );
+}
+
 export async function decideReport(
   db: Database,
   queue: Queue<MailMessage>,
@@ -122,10 +142,14 @@ export async function decideReport(
       .select({
         moderatableType: reports.moderatableType,
         moderatableId: reports.moderatableId,
-        contentSnapshot: reports.contentSnapshot,
+        contentSnapshot: reportSnapshot(),
         reportedRevisionId: reports.reportedRevisionId
       })
       .from(reports)
+      .leftJoin(
+        reportContentSnapshots,
+        eq(reportContentSnapshots.reportId, reports.id)
+      )
       .where(eq(reports.id, input.reportId))
   );
   const type = moderatableType(report.moderatableType);
@@ -156,23 +180,46 @@ export async function decideReport(
           contentSnapshot: report.contentSnapshot,
           reviewedRevisionId: report.reportedRevisionId
         };
-  const recorded = first(
-    await db
+  const { contentSnapshot: snapshot, ...decided } = reviewed;
+  const now = currentTimestamp();
+  const [inserted] = await db.batch([
+    db
       .insert(moderationDecisions)
       .values({
-        ...reviewed,
+        ...decided,
         moderatableType: report.moderatableType,
         moderatableId: report.moderatableId,
         outcome,
         reason,
         staffMemberId: staffMember.id,
-        createdAt: currentTimestamp()
+        createdAt: now
       })
       .returning({
         id: moderationDecisions.id,
         createdAt: moderationDecisions.createdAt
-      })
-  );
+      }),
+    db
+      .insert(moderationDecisionContentSnapshots)
+      .select(
+        db
+          .select({
+            moderationDecisionId: moderationDecisions.id,
+            body: selected(snapshot ?? '', 'body')
+          })
+          .from(moderationDecisions)
+          .where(
+            and(
+              present(snapshot) ? undefined : sql`false`,
+              eq(moderationDecisions.staffMemberId, staffMember.id),
+              eq(moderationDecisions.moderatableType, report.moderatableType),
+              eq(moderationDecisions.moderatableId, report.moderatableId),
+              eq(moderationDecisions.createdAt, now)
+            )
+          )
+      )
+      .onConflictDoNothing()
+  ]);
+  const recorded = first(inserted);
   const [answered, author] = await db.batch([
     answeredReports(db, { ...report, ...recorded }),
     db

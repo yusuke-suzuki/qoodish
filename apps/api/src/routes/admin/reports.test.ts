@@ -1,12 +1,14 @@
 import { env } from 'cloudflare:test';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, getTableColumns, inArray, type SQL } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../../db/client.ts';
 import {
   comments,
+  moderationDecisionContentSnapshots,
   moderationDecisions,
   pinRevisions,
   pins,
+  reportContentSnapshots,
   reports,
   users
 } from '../../db/schema.ts';
@@ -38,8 +40,8 @@ function report(
   moderatableId: number,
   reporterId: number | null,
   createdAt: string,
-  overrides: Partial<typeof reports.$inferInsert> = {}
-): typeof reports.$inferInsert {
+  overrides: Partial<FiledReport> = {}
+): FiledReport {
   return {
     id,
     moderatableType,
@@ -52,16 +54,58 @@ function report(
   };
 }
 
-async function file(rows: (typeof reports.$inferInsert)[]): Promise<void> {
-  for (const row of rows) {
-    await db().insert(reports).values(row);
+type FiledReport = typeof reports.$inferInsert & { contentSnapshot?: string };
+
+async function file(rows: FiledReport[]): Promise<void> {
+  for (const { contentSnapshot, ...row } of rows) {
+    const [filed] = await db()
+      .insert(reports)
+      .values(row)
+      .returning({ id: reports.id });
+
+    if (filed && contentSnapshot !== undefined) {
+      await db()
+        .insert(reportContentSnapshots)
+        .values({ reportId: filed.id, body: contentSnapshot });
+    }
   }
+}
+
+async function discardReports(reportIds: number[]): Promise<void> {
+  await db()
+    .delete(reportContentSnapshots)
+    .where(inArray(reportContentSnapshots.reportId, reportIds));
+  await db().delete(reports).where(inArray(reports.id, reportIds));
+}
+
+async function discardDecisions(where: SQL | undefined): Promise<void> {
+  const decided = db()
+    .select({ id: moderationDecisions.id })
+    .from(moderationDecisions)
+    .where(where);
+
+  await db()
+    .delete(moderationDecisionContentSnapshots)
+    .where(
+      inArray(moderationDecisionContentSnapshots.moderationDecisionId, decided)
+    );
+  await db().delete(moderationDecisions).where(where);
 }
 
 async function recorded(id: number) {
   const [row] = await db()
-    .select()
+    .select({
+      ...getTableColumns(moderationDecisions),
+      contentSnapshot: moderationDecisionContentSnapshots.body
+    })
     .from(moderationDecisions)
+    .leftJoin(
+      moderationDecisionContentSnapshots,
+      eq(
+        moderationDecisionContentSnapshots.moderationDecisionId,
+        moderationDecisions.id
+      )
+    )
     .where(eq(moderationDecisions.id, id));
 
   return row;
@@ -374,7 +418,7 @@ describe('GET /admin/reports/:id', () => {
 
       expect(body.moderatable_parent).toEqual({ type: 'Pin', id: ids.shoyu });
     } finally {
-      await db().delete(reports).where(eq(reports.id, 100));
+      await discardReports([100]);
       await db()
         .delete(comments)
         .where(eq(comments.id, comment?.id ?? 0));
@@ -397,7 +441,7 @@ describe('GET /admin/reports/:id', () => {
         target_available: true
       });
     } finally {
-      await db().delete(reports).where(eq(reports.id, 104));
+      await discardReports([104]);
     }
   });
 
@@ -455,9 +499,7 @@ describe('GET /admin/reports/:id', () => {
         map: null
       });
     } finally {
-      await db()
-        .delete(reports)
-        .where(inArray(reports.id, [105, 106]));
+      await discardReports([105, 106]);
     }
   });
 
@@ -512,10 +554,8 @@ describe('GET /admin/reports/:id', () => {
         reviewedRevisionId: revision.id
       });
     } finally {
-      await db()
-        .delete(moderationDecisions)
-        .where(eq(moderationDecisions.moderatableId, pin.id));
-      await db().delete(reports).where(eq(reports.id, 105));
+      await discardDecisions(eq(moderationDecisions.moderatableId, pin.id));
+      await discardReports([105]);
     }
   });
 
@@ -660,10 +700,8 @@ describe('POST /admin/reports/:report_id/decision', () => {
         { body: { mail: 'content_removed', decisionId: body.id } }
       ]);
     } finally {
-      await db()
-        .delete(moderationDecisions)
-        .where(eq(moderationDecisions.moderatableType, 'Note'));
-      await db().delete(reports).where(eq(reports.id, 105));
+      await discardDecisions(eq(moderationDecisions.moderatableType, 'Note'));
+      await discardReports([105]);
     }
   });
 
@@ -787,6 +825,35 @@ describe('POST /admin/reports/:report_id/decision', () => {
       status: 'unavailable',
       decisions: [{ id: body.id, reviewed_as_filed: true }]
     });
+  });
+
+  it('reads and keeps a snapshot taken before snapshots had their own tables', async () => {
+    await env.DB.prepare(
+      `INSERT INTO reports (id, category, content_snapshot, created_at, locale, moderatable_id, moderatable_type, reporter_id)
+       VALUES (120, 'spam', 'Old gone pin', ?1, 'en', 997, 'Pin', ?2)`
+    )
+      .bind(at(22), ids.bob)
+      .run();
+
+    try {
+      expect(
+        (await sendAsStaff('GET', '/admin/reports/120', STAFF.reader.email))
+          .body
+      ).toMatchObject({ content_snapshot: 'Old gone pin' });
+
+      const { status, body } = await decide(120, {
+        outcome: 'unavailable',
+        reason: 'The author deleted the pin.'
+      });
+
+      expect(status).toBe(201);
+      expect(await recorded(body.id)).toMatchObject({
+        contentSnapshot: 'Old gone pin'
+      });
+    } finally {
+      await discardDecisions(eq(moderationDecisions.moderatableId, 997));
+      await discardReports([120]);
+    }
   });
 
   it('answers every reason a decision is refused, with 409 for the state of its target', async () => {

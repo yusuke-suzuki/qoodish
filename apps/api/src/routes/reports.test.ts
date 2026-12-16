@@ -1,11 +1,12 @@
 import { env } from 'cloudflare:test';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../db/client.ts';
 import {
   blocks,
   comments,
   moderationDecisions,
+  reportContentSnapshots,
   reports
 } from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
@@ -15,7 +16,17 @@ import { at, IMAGE_BASE, ids, seedWorld } from '../test/world.ts';
 const db = () => database(env.DB);
 
 async function filed(id: number) {
-  const [row] = await db().select().from(reports).where(eq(reports.id, id));
+  const [row] = await db()
+    .select({
+      ...getTableColumns(reports),
+      contentSnapshot: reportContentSnapshots.body
+    })
+    .from(reports)
+    .leftJoin(
+      reportContentSnapshots,
+      eq(reportContentSnapshots.reportId, reports.id)
+    )
+    .where(eq(reports.id, id));
 
   return row;
 }

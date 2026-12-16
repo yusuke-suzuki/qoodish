@@ -2,7 +2,13 @@ import { env } from 'cloudflare:test';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { database } from './db/client.ts';
-import { moderationDecisions, reports, users } from './db/schema.ts';
+import {
+  moderationDecisionContentSnapshots,
+  moderationDecisions,
+  reportContentSnapshots,
+  reports,
+  users
+} from './db/schema.ts';
 import { deliverMails, enqueueMails } from './mail.ts';
 import { at, ids, seedWorld } from './test/world.ts';
 
@@ -91,8 +97,7 @@ beforeAll(async () => {
       id: REPORTS.english,
       reporterId: ids.bob,
       locale: 'en',
-      details: 'Targets me by name.',
-      contentSnapshot: 'Shoyu Ramen\nNotes on Shoyu Ramen'
+      details: 'Targets me by name.'
     },
     { ...report, id: REPORTS.japanese, reporterId: ids.carol, locale: 'ja' },
     { ...report, id: REPORTS.orphaned, reporterId: null, locale: 'en' },
@@ -118,7 +123,6 @@ beforeAll(async () => {
       outcome: 'removed',
       reason: 'Harassment.',
       authorId: ids.bob,
-      contentSnapshot: 'Shoyu Ramen\nNotes on Shoyu Ramen',
       createdAt: at(29, 654321)
     },
     {
@@ -146,6 +150,14 @@ beforeAll(async () => {
       createdAt: at(30)
     }
   ]);
+  await db.insert(reportContentSnapshots).values({
+    reportId: REPORTS.english,
+    body: 'Shoyu Ramen\nNotes on Shoyu Ramen'
+  });
+  await db.insert(moderationDecisionContentSnapshots).values({
+    moderationDecisionId: DECISIONS.removed,
+    body: 'Shoyu Ramen\nNotes on Shoyu Ramen'
+  });
 });
 
 describe('deliverMails', () => {
@@ -195,6 +207,38 @@ ${env.ADMIN_ENDPOINT}/en/reports/${REPORTS.english}
       'Details:\n(none)\n\nSnapshot of the content at the time of the report:\n(none)\n'
     );
     expect(sent[1]?.text).toContain('Details:\n(none)\n');
+  });
+
+  it('falls back to a snapshot taken before snapshots had their own tables', async () => {
+    await env.DB.batch([
+      env.DB.prepare(
+        'UPDATE reports SET content_snapshot = ?1 WHERE id = ?2'
+      ).bind('Old report snapshot', REPORTS.withoutDetails),
+      env.DB.prepare(
+        'UPDATE moderation_decisions SET content_snapshot = ?1 WHERE id = ?2'
+      ).bind('Old decision snapshot', DECISIONS.kept)
+    ]);
+
+    try {
+      const { sent } = await deliver([
+        { mail: 'report_received', reportId: REPORTS.withoutDetails },
+        { mail: 'content_removed', decisionId: DECISIONS.kept }
+      ]);
+
+      expect(sent[0]?.text).toContain(
+        'at the time of the report:\nOld report snapshot\n'
+      );
+      expect(sent[1]?.text).toContain('Old decision snapshot\n');
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare(
+          'UPDATE reports SET content_snapshot = NULL WHERE id = ?1'
+        ).bind(REPORTS.withoutDetails),
+        env.DB.prepare(
+          'UPDATE moderation_decisions SET content_snapshot = NULL WHERE id = ?1'
+        ).bind(DECISIONS.kept)
+      ]);
+    }
   });
 
   it('answers the reporter in the locale of the report', async () => {

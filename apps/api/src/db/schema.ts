@@ -1064,7 +1064,6 @@ export const reports = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     category: text('category').notNull(),
-    contentSnapshot: text('content_snapshot'),
     createdAt: text('created_at').notNull(),
     details: text('details'),
     locale: text('locale').notNull(),
@@ -1082,12 +1081,18 @@ export const reports = sqliteTable(
   ]
 );
 
+export const reportContentSnapshots = sqliteTable('report_content_snapshots', {
+  reportId: integer('report_id')
+    .primaryKey()
+    .references(() => reports.id),
+  body: text('body').notNull()
+});
+
 export const moderationDecisions = sqliteTable(
   'moderation_decisions',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     authorId: integer('author_id').references(() => users.id),
-    contentSnapshot: text('content_snapshot'),
     createdAt: text('created_at').notNull(),
     moderatableId: integer('moderatable_id').notNull(),
     moderatableType: text('moderatable_type').notNull(),
@@ -1107,4 +1112,14 @@ export const moderationDecisions = sqliteTable(
     index('index_moderation_decisions_on_moderator_id').on(t.moderatorId),
     index('index_moderation_decisions_on_staff_member_id').on(t.staffMemberId)
   ]
+);
+
+export const moderationDecisionContentSnapshots = sqliteTable(
+  'moderation_decision_content_snapshots',
+  {
+    moderationDecisionId: integer('moderation_decision_id')
+      .primaryKey()
+      .references(() => moderationDecisions.id),
+    body: text('body').notNull()
+  }
 );

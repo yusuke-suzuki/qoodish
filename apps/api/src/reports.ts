@@ -35,6 +35,7 @@ import {
   notes,
   pinRevisions,
   pins,
+  reportContentSnapshots,
   reports,
   users
 } from './db/schema.ts';
@@ -346,6 +347,14 @@ export function moderatableContent(
   }
 }
 
+export function reportSnapshot() {
+  return sql<
+    string | null
+  >`coalesce(${reportContentSnapshots.body}, "reports"."content_snapshot")`.as(
+    'report_snapshot'
+  );
+}
+
 export function contentSnapshot({
   body,
   imageUrls
@@ -396,39 +405,58 @@ export async function fileReport(
   }
 
   const now = currentTimestamp();
-  const [report] = await db
-    .insert(reports)
-    .select(
-      db
-        .select({
-          id: generatedId(),
-          category: selected(input.category, 'category'),
-          contentSnapshot: selected(
-            contentSnapshot(content),
-            'content_snapshot'
-          ),
-          createdAt: selected(now, 'created_at'),
-          details: selected(input.details ?? null, 'details'),
-          locale: selected(input.locale, 'locale'),
-          moderatableId: selected(moderatableId, 'moderatable_id'),
-          moderatableType: selected(moderatableType, 'moderatable_type'),
-          reportedRevisionId: selected(
-            content.currentRevisionId,
-            'reported_revision_id'
-          ),
-          reporterId: users.id
-        })
-        .from(users)
-        .where(
-          and(
-            eq(users.id, viewer.id),
-            notExists(
-              pendingReportBy(db, viewer.id, moderatableType, moderatableId)
+  const snapshot = contentSnapshot(content);
+  const [[report]] = await db.batch([
+    db
+      .insert(reports)
+      .select(
+        db
+          .select({
+            id: generatedId(),
+            category: selected(input.category, 'category'),
+            createdAt: selected(now, 'created_at'),
+            details: selected(input.details ?? null, 'details'),
+            locale: selected(input.locale, 'locale'),
+            moderatableId: selected(moderatableId, 'moderatable_id'),
+            moderatableType: selected(moderatableType, 'moderatable_type'),
+            reportedRevisionId: selected(
+              content.currentRevisionId,
+              'reported_revision_id'
+            ),
+            reporterId: users.id
+          })
+          .from(users)
+          .where(
+            and(
+              eq(users.id, viewer.id),
+              notExists(
+                pendingReportBy(db, viewer.id, moderatableType, moderatableId)
+              )
             )
           )
-        )
-    )
-    .returning({ id: reports.id, createdAt: reports.createdAt });
+      )
+      .returning({ id: reports.id, createdAt: reports.createdAt }),
+    db
+      .insert(reportContentSnapshots)
+      .select(
+        db
+          .select({
+            reportId: reports.id,
+            body: selected(snapshot ?? '', 'body')
+          })
+          .from(reports)
+          .where(
+            and(
+              present(snapshot) ? undefined : sql`false`,
+              eq(reports.reporterId, viewer.id),
+              eq(reports.moderatableType, moderatableType),
+              eq(reports.moderatableId, moderatableId),
+              eq(reports.createdAt, now)
+            )
+          )
+      )
+      .onConflictDoNothing()
+  ]);
 
   if (report === undefined) {
     throw ApiError.refused(['duplicate_pending_report']);
