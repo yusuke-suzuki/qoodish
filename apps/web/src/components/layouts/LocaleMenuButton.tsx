@@ -49,7 +49,7 @@ export default function LocaleMenuButton({ variant, onNavigate }: Props) {
         >
           <ListItemText
             primary={dictionary.language}
-            slotProps={{ primary: { color: 'text.secondary' } }}
+            slotProps={{ primary: { color: 'textSecondary' } }}
           />
         </ListItemButton>
       )}

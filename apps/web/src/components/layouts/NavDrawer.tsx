@@ -162,7 +162,7 @@ function NavDrawerContent({
             <ListItemText
               primary={dictionary.logout}
               slotProps={{
-                primary: { color: 'text.secondary' }
+                primary: { color: 'textSecondary' }
               }}
             />
           </ListItemButton>
@@ -175,7 +175,7 @@ function NavDrawerContent({
             <ListItemText
               primary={dictionary.login}
               slotProps={{
-                primary: { color: 'text.secondary' }
+                primary: { color: 'textSecondary' }
               }}
             />
           </ListItemButton>
@@ -192,7 +192,7 @@ function NavDrawerContent({
           <ListItemText
             primary={dictionary['terms of service']}
             slotProps={{
-              primary: { color: 'text.secondary' }
+              primary: { color: 'textSecondary' }
             }}
           />
         </ListItemButton>
@@ -206,7 +206,7 @@ function NavDrawerContent({
           <ListItemText
             primary={dictionary['privacy policy']}
             slotProps={{
-              primary: { color: 'text.secondary' }
+              primary: { color: 'textSecondary' }
             }}
           />
         </ListItemButton>
@@ -219,7 +219,7 @@ function NavDrawerContent({
           <ListItemText
             primary={dictionary.contact}
             slotProps={{
-              primary: { color: 'text.secondary' }
+              primary: { color: 'textSecondary' }
             }}
           />
         </ListItemButton>

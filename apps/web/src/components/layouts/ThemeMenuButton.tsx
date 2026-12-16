@@ -71,7 +71,7 @@ export default function ThemeMenuButton({ variant, onSelect }: Props) {
         >
           <ListItemText
             primary={dictionary.theme}
-            slotProps={{ primary: { color: 'text.secondary' } }}
+            slotProps={{ primary: { color: 'textSecondary' } }}
           />
         </ListItemButton>
       )}

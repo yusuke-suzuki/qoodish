@@ -42,7 +42,7 @@ function BlockUserDialog({ open, loading, onClose, onConfirm }: Props) {
           <ListItem key={effect} disableGutters>
             <ListItemText
               primary={effect}
-              slotProps={{ primary: { color: 'text.secondary' } }}
+              slotProps={{ primary: { color: 'textSecondary' } }}
             />
           </ListItem>
         ))}
