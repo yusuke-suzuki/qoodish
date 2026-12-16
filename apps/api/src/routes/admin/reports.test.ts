@@ -176,7 +176,11 @@ describe('admin authorization', () => {
       await sendAsStaff('GET', '/admin/reports', undefined, undefined, 'ja')
     ).toEqual({
       status: 401,
-      body: { title: 'Unauthorized', detail: '認証エラーが発生しました。' }
+      body: {
+        title: 'Unauthorized',
+        status: 401,
+        detail: '認証エラーが発生しました。'
+      }
     });
   });
 
@@ -199,7 +203,11 @@ describe('admin authorization', () => {
     ]) {
       expect(await sendAsStaff('GET', '/admin/reports', email)).toEqual({
         status: 403,
-        body: { title: 'Forbidden', detail: 'Operation not allowed.' }
+        body: {
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Operation not allowed.'
+        }
       });
     }
   });
@@ -820,7 +828,8 @@ describe('POST /admin/reports/:report_id/decision', () => {
       return {
         status: res.status,
         title: res.body.title,
-        detail: res.body.detail
+        detail: res.body.detail,
+        type: res.body.type
       };
     };
     const detailOf = async (
@@ -830,10 +839,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
     ) => {
       const refusal = await refusalOf(reportId, body, language);
 
-      expect(refusal).toMatchObject({
-        status: 422,
-        title: 'UnprocessableContent'
-      });
+      expect(refusal.status).toBe(422);
       return refusal.detail;
     };
 
@@ -853,9 +859,11 @@ describe('POST /admin/reports/:report_id/decision', () => {
     );
     expect(await refusalOf(108, { outcome: 'kept', reason: 'x' })).toEqual({
       status: 409,
-      title: 'Conflict',
+      title:
+        'Target is gone. Choose "Close because the content is gone" instead.',
       detail:
-        'Target is gone. Choose "Close because the content is gone" instead.'
+        'Target is gone. Choose "Close because the content is gone" instead.',
+      type: 'tag:qoodish.com,2026:decision_target_gone'
     });
     expect(
       await refusalOf(REPORTS.shoyuByBob, {
@@ -864,9 +872,11 @@ describe('POST /admin/reports/:report_id/decision', () => {
       })
     ).toEqual({
       status: 409,
-      title: 'Conflict',
+      title:
+        'Target is still there. Choose "Keep the content" or "Remove the content" instead.',
       detail:
-        'Target is still there. Choose "Keep the content" or "Remove the content" instead.'
+        'Target is still there. Choose "Keep the content" or "Remove the content" instead.',
+      type: 'tag:qoodish.com,2026:decision_target_present'
     });
     expect(
       await detailOf(REPORTS.shoyuByBob, { outcome: 'deleted' }, 'ja')

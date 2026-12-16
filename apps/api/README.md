@@ -26,6 +26,22 @@ The end-to-end tests of `apps/web` run this worker with `vite dev --mode e2e`, w
 
 Paths without a version prefix are v1.
 
+## Errors
+
+Every error is answered as an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details object, with `Content-Type: application/problem+json`.
+
+| Member   | Content                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`   | `tag:qoodish.com,2026:<message key>`, the problem type of a refusal, named by a message key of `src/i18n`. Absent, and so `about:blank`, for any other error. |
+| `title`  | For a refusal, the localized message of its problem type. Otherwise the phrase of the response status, such as `Not Found`.                                   |
+| `status` | The response status.                                                                                                                                          |
+| `detail` | The localized message of every message key the refusal reports, or what went wrong for any other error.                                                       |
+
+Clients tell refusals apart by `type`, never by `title` or `detail`.
+The problem types are the message keys of `src/i18n/en.ts`, each titled by the message it states.
+A refusal answers 409 when every key it reports is a conflict with the current state (`STATE_CONFLICTS` in `src/errors.ts`), 400 for an unsupported report target, and 422 otherwise.
+When a refusal reports several keys, `type` and `title` name the first, as RFC 9457 recommends naming the most relevant problem, and `detail` states them all.
+
 ## Authorization
 
 Who may do what is decided in the API, and the app offers only what the API accepts: a map lists the viewer's `permissions`, a pin and a note say whether they are `editable` and `deletable`, a comment whether it is `deletable`, and a pin whether it is `reportable`.

@@ -13,7 +13,6 @@ import type { SerializedEditorState } from 'lexical';
 
 export type {
   ApiCursorPage,
-  ApiError,
   AppMap,
   BlockedAccount,
   ChapterAuthor,
@@ -61,6 +60,7 @@ export type {
   PointGeometry,
   PostAuthor,
   PreferencesUpdate,
+  Problem,
   Profile,
   PublicUser,
   ReportCategory,

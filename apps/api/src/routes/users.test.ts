@@ -149,8 +149,10 @@ describe('POST /users', () => {
 
     expect(status).toBe(422);
     expect(body).toEqual({
-      title: 'UnprocessableContent',
-      detail: 'Name is required.'
+      title: 'Name is required.',
+      status: 422,
+      detail: 'Name is required.',
+      type: 'tag:qoodish.com,2026:user_name_required'
     });
     expect(await accountOf('nameless')).toBeUndefined();
   });
