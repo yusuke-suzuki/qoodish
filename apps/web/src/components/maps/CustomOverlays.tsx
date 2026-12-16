@@ -9,7 +9,7 @@ import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import CreatePinDialog from '../pins/CreatePinDialog.tsx';
 import CurrentPositionMarker from './CurrentPositionMarker.tsx';
 import CustomMapControls from './CustomMapControls.tsx';
-import { MARKER_SIZE } from './constants.ts';
+import { MARKER_SIZE, SPREAD_Z_INDEX } from './constants.ts';
 import PinGroupLegs from './PinGroupLegs.tsx';
 import PinMarker from './PinMarker.tsx';
 import PinPopup from './PinPopup.tsx';
@@ -19,8 +19,6 @@ import PositionPopup from './PositionPopup.tsx';
 // The room between spread markers.
 const SPREAD_GAP = 8;
 // Spread markers stand above the markers around them.
-const SPREAD_Z_INDEX = 1000;
-
 type Props = {
   map: AppMap | null;
   pinGroups: Pin[][];
