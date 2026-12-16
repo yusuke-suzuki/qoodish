@@ -41,6 +41,7 @@ import { SEARCH_LIMIT, searchCondition } from '../search.ts';
 import {
   findUser,
   signIn,
+  signUpInput,
   userColumns,
   userProfile,
   userSummary
@@ -48,6 +49,7 @@ import {
 import {
   feedCursorQuery,
   id,
+  optionalJsonBody,
   pathParams,
   queryParams,
   searchInput
@@ -67,12 +69,13 @@ const app = new Hono<ViewerEnv>();
 
 app.get('*', authenticateUser);
 
-app.post('/', async (c) => {
+app.post('/', optionalJsonBody(signUpInput), async (c) => {
   const db = c.get('db');
   const { sub, name, email } = c.get('idToken');
+  const chosen = c.req.valid('json');
   const userId = await signIn(db, {
     uid: sub,
-    name,
+    name: chosen.name ?? name,
     email,
     locale: c.get('language')
   });
