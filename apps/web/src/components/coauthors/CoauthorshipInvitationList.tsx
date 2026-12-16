@@ -1,6 +1,6 @@
 'use client';
 
-import { MailOutline } from '@mui/icons-material';
+import { MailOutlineOutlined } from '@mui/icons-material';
 import { Button, Card, CardActions, CardHeader, Stack } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
@@ -72,7 +72,10 @@ function CoauthorshipInvitationList({ invitations }: Props) {
 
   if (invitations.length < 1) {
     return (
-      <NoContents icon={MailOutline} message={dictionary['no invites here']} />
+      <NoContents
+        icon={MailOutlineOutlined}
+        message={dictionary['no invites here']}
+      />
     );
   }
 

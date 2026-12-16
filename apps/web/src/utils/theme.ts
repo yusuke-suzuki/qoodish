@@ -83,9 +83,16 @@ export function createAppTheme(lang: string) {
         },
         MuiDrawer: {
           styleOverrides: {
-            paperAnchorBottom: {
-              borderTopLeftRadius: 16,
-              borderTopRightRadius: 16
+            paper: {
+              variants: [
+                {
+                  props: { anchor: 'bottom' },
+                  style: {
+                    borderTopLeftRadius: 16,
+                    borderTopRightRadius: 16
+                  }
+                }
+              ]
             }
           }
         }
