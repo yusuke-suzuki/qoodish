@@ -36,10 +36,20 @@ pnpm preview
 
 ```bash
 pnpm test        # unit tests (node:test)
-pnpm e2e         # Playwright smoke tests
+pnpm e2e         # Playwright end-to-end tests
 ```
 
-`pnpm e2e` serves the worker with `pnpm preview`, and the local API Worker beside it, unless `E2E_BASE_URL` points at a running app, so build it with `pnpm cf:build:dev` and seed the local API first. The tests find content through the app's own guest API routes. Pull requests run the smoke tests in CI.
+`pnpm e2e` serves the worker with `pnpm preview`, the local API Worker and a Firebase Auth emulator beside it, unless `E2E_BASE_URL` points at a running app. Build the worker with `pnpm cf:build:e2e` and seed the local API (`pnpm db:reset:local` in `apps/api`) first. Pull requests run them in CI.
+
+The smoke tests read as a guest and find content through the app's own guest API routes. The other tests sign in and write: each signs in as a new account at the emulator through an email link, so tests running side by side never share records, and they write to private maps, which the guest smoke tests never read.
+
+The e2e mode trusts the unsigned ID tokens the emulator issues:
+
+- `pnpm cf:build:e2e` builds the worker against the emulator, whatever Firebase project the shell is configured for. Every other build refuses to start with `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` set.
+- The e2e mode of each worker is a worker of its own, `e2e-qoodish-web` and `e2e-qoodish-api`, with no domain, so a mistaken deploy of it replaces no worker that serves users.
+- The API Worker accepts emulator tokens only in its `e2e` mode, and never with `APP_ENV` set to `production`.
+
+A running dev server is reused outside CI, so stop an API Worker started with `pnpm dev` before running the tests: it does not accept emulator tokens. Tests that sign in are skipped against `E2E_BASE_URL`.
 
 ## Deploy
 
