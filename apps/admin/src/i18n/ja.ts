@@ -44,7 +44,7 @@ export const ja: Dictionary = {
   openTarget: '対象を開く',
   targetGone: '報告された対象はすでに存在しません。',
   editedSinceFiled:
-    'この報告の後に対象が編集されています。下のスナップショットは報告時点の内容です。',
+    'この報告の後に対象が編集されています。下に表示しているのは報告時点の内容です。',
   reporter: '報告者',
   deletedReporter: '退会したユーザー',
   filedAt: '受付日時',

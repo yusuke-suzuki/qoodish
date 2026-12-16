@@ -71,6 +71,22 @@ dt { font-size: 0.8125rem; color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 
 .prewrap { white-space: pre-wrap; margin: 0; overflow-wrap: anywhere; }
+.reported-images {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reported-images img {
+  display: block;
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
 .muted { color: var(--muted); font-size: 0.875rem; }
 .warning { color: var(--warning); font-size: 0.875rem; }
 

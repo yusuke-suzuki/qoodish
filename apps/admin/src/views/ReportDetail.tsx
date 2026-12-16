@@ -39,6 +39,31 @@ function Field({ label, children }: { label: string; children: Child }) {
   );
 }
 
+function ReportedContent({
+  content,
+  none
+}: {
+  content: ReportDetailData['reported_content'];
+  none: string;
+}) {
+  return (
+    <>
+      <p class="prewrap">{content?.body.trim() ? content.body : none}</p>
+      {content && content.image_urls.length > 0 && (
+        <ul class="reported-images">
+          {content.image_urls.map((url) => (
+            <li key={url}>
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                <img src={url} alt="" loading="lazy" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 export function ReportDetail({
   locale,
   timeZone,
@@ -95,7 +120,10 @@ export function ReportDetail({
             <p class="prewrap">{report.details || dict.none}</p>
           </Field>
           <Field label={dict.snapshot}>
-            <p class="prewrap">{report.content_snapshot || dict.none}</p>
+            <ReportedContent
+              content={report.reported_content}
+              none={dict.none}
+            />
           </Field>
         </dl>
       </section>

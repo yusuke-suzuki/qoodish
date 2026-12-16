@@ -44,7 +44,7 @@ export const en: Dictionary = {
   openTarget: 'Open the content',
   targetGone: 'The reported content no longer exists.',
   editedSinceFiled:
-    'The content was edited after this report was filed. The snapshot below shows it as reported.',
+    'The content was edited after this report was filed. The content below is shown as reported.',
   reporter: 'Reporter',
   deletedReporter: 'Deleted account',
   filedAt: 'Filed at',
