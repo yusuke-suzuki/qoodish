@@ -95,6 +95,7 @@ Deleting content keeps it, so that the deletion can be undone. `POST …/restore
 - Restoring something that is not deleted, that the viewer did not delete, that they could no longer delete, or whose restorable period under [Deleting content](#deleting-content) has ended answers 404.
 - A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 409. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
 - A journey comes back with its milestones, checkins and the link from its chapter, which its deletion only hid. Restoring an unfinished journey answers 409 while another unfinished journey exists on its map.
+- A milestone comes back only while its journey is unfinished, as removing one is allowed then. Restoring one of a finished journey answers 409.
 - Adding a deleted milestone's pin to the journey again restores that milestone at the end of the plan, with the pin's current name and position.
 - Restoring a map brings back its pins, and restoring a pin the notes it hid; a pin or a note deleted on its own before stays deleted.
 

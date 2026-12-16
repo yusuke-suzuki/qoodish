@@ -1254,6 +1254,29 @@ export async function restoreMilestone(
     db.select().from(milestones).where(eq(milestones.id, owner.milestoneId))
   ]);
 
+  if (restored.length === 0) {
+    const [ofFinishedJourney] = await db
+      .select({ id: milestones.id })
+      .from(milestones)
+      .where(
+        and(
+          eq(milestones.id, owner.milestoneId),
+          inArray(
+            milestones.journeyId,
+            db
+              .select({ id: journeys.id })
+              .from(journeys)
+              .where(ownedJourney(owner, isNotNull(journeys.finishedAt)))
+          ),
+          exists(unrestoredMilestoneDeletion(milestones.id))
+        )
+      );
+
+    if (ofFinishedJourney) {
+      throw ApiError.refused(['journey_already_finished']);
+    }
+  }
+
   first(restored);
 
   return milestoneOf(first(restoredMilestones));

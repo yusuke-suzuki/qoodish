@@ -2216,6 +2216,45 @@ describe('journey writes', () => {
     ).toBe(404);
   });
 
+  it('refuses to restore a milestone of a finished journey', async () => {
+    const [journey] = await db()
+      .insert(journeys)
+      .values({
+        userId: ids.alice,
+        mapId: null,
+        startedAt: at(30),
+        finishedAt: at(31),
+        createdAt: at(30),
+        updatedAt: at(31)
+      })
+      .returning({ id: journeys.id });
+    const [milestone] = await db()
+      .insert(milestones)
+      .values({
+        journeyId: journey?.id ?? 0,
+        pinId: null,
+        name: 'Stall',
+        latitude: 35.6,
+        longitude: 139.6,
+        position: 0,
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning({ id: milestones.id });
+    await db()
+      .insert(milestoneDeletions)
+      .values({
+        milestoneId: milestone?.id ?? 0,
+        createdAt: timestampAgo(HOUR_MS)
+      });
+    const path = `/me/journeys/${journey?.id}/milestones/${milestone?.id}/restore`;
+
+    expect(await send('POST', path, 'alice')).toEqual(
+      conflict('The journey has already finished.')
+    );
+    expect((await send('POST', path, 'bob')).status).toBe(404);
+  });
+
   it('restores a journey for 30 days and a milestone for a day after deleting it', async () => {
     const journeyIds = await db()
       .insert(journeys)
