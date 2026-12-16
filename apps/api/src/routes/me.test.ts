@@ -475,23 +475,47 @@ describe('PUT /me/profile', () => {
     expect(account?.user.currentRevisionId).toBe(account?.revisions[1]?.id);
   });
 
-  it('sets the avatar from the first image id and clears it with an empty list', async () => {
-    const set = await send(
-      'PUT',
-      '/me/profile',
-      { sub: 'alice' },
-      { image_ids: [ids.aliceImage] }
-    );
+  it('clears the avatar with an empty list and sets it from the first image id, revising the profile each time', async () => {
     const cleared = await send(
       'PUT',
       '/me/profile',
       { sub: 'alice' },
       { image_ids: [] }
     );
+    const set = await send(
+      'PUT',
+      '/me/profile',
+      { sub: 'alice' },
+      { image_ids: [ids.aliceImage] }
+    );
+    const account = await accountOf('alice');
 
-    expect(set.body.image_url).toMatch(/alice\/public$/);
     expect(cleared.body).toMatchObject({ image: null, image_url: '' });
-    expect((await accountOf('alice'))?.revisions).toHaveLength(0);
+    expect(set.body.image_url).toMatch(/alice\/public$/);
+    expect(
+      account?.revisions.map(({ name, biography, imageId }) => [
+        name,
+        biography,
+        imageId
+      ])
+    ).toEqual([
+      ['Alice', 'Ramen walker', null],
+      ['Alice', 'Ramen walker', ids.aliceImage]
+    ]);
+    expect(account?.user.currentRevisionId).toBe(account?.revisions[1]?.id);
+  });
+
+  it('leaves the profile unrevised when the same avatar is set again', async () => {
+    const before = (await accountOf('alice'))?.revisions.length;
+
+    await send(
+      'PUT',
+      '/me/profile',
+      { sub: 'alice' },
+      { image_ids: [ids.aliceImage] }
+    );
+
+    expect((await accountOf('alice'))?.revisions).toHaveLength(before ?? 0);
   });
 
   it('refuses a blank name', async () => {

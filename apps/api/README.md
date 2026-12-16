@@ -234,6 +234,7 @@ erDiagram
   roles ||..o{ staff_member_roles : "role_id"
   staff_members ||..o{ staff_member_roles : "staff_member_id"
   users ||..o{ user_preferences : "user_id"
+  images |o..o{ user_revisions : "image_id"
   users ||..o{ user_revisions : "user_id"
   images |o..o{ users : "image_id"
   user_revisions |o..o{ users : "current_revision_id"
@@ -637,6 +638,7 @@ erDiagram
     integer id PK
     text biography
     text created_at
+    integer image_id FK
     text name
     text updated_at
     integer user_id FK

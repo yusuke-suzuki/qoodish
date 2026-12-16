@@ -42,6 +42,7 @@ export const userRevisions = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     biography: text('biography'),
     createdAt: text('created_at').notNull(),
+    imageId: integer('image_id').references((): AnySQLiteColumn => images.id),
     name: text('name'),
     updatedAt: text('updated_at').notNull(),
     userId: integer('user_id')
@@ -49,6 +50,7 @@ export const userRevisions = sqliteTable(
       .references(() => users.id)
   },
   (t) => [
+    index('index_user_revisions_on_image_id').on(t.imageId),
     index('index_user_revisions_on_user_id_and_id').on(t.userId, t.id),
     index('index_user_revisions_on_user_id').on(t.userId)
   ]
