@@ -10,6 +10,7 @@ import { deleteJourney, restoreJourney } from '../../actions/journeys.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
+import { JOURNEY_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import DiscoverButton from '../common/DiscoverButton.tsx';
@@ -78,7 +79,8 @@ function UserJourneys({
           return next;
         });
         router.refresh();
-      }
+      },
+      JOURNEY_RESTORABLE_FOR_MS
     );
     setDeleteTarget(null);
     router.refresh();

@@ -35,6 +35,8 @@ export function useUndo() {
 
 let shownUndo: SnackbarKey | undefined;
 
+const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
+
 export default function useUndoSnackbar() {
   const dictionary = useDictionary();
   const router = useRouter();
@@ -43,18 +45,40 @@ export default function useUndoSnackbar() {
   return <T,>(
     message: string,
     restore: Restore<T>,
-    onRestored: (restored?: T | null) => void = () => router.refresh()
+    onRestored: (restored?: T | null) => void = () => router.refresh(),
+    restorableForMs = Number.POSITIVE_INFINITY
   ) => {
     let undone = false;
+    const restorableUntil = Date.now() + restorableForMs;
 
     if (shownUndo !== undefined) {
       closeSnackbar(shownUndo);
     }
 
+    let closeTimer: ReturnType<typeof setTimeout> | undefined;
+    const closeWhenRestorePeriodEnds = (snackbarId: SnackbarKey) => {
+      const remaining = restorableUntil - Date.now();
+
+      if (remaining <= 0) {
+        closeSnackbar(snackbarId);
+        return;
+      }
+
+      if (remaining === Number.POSITIVE_INFINITY) {
+        return;
+      }
+
+      closeTimer = setTimeout(
+        () => closeWhenRestorePeriodEnds(snackbarId),
+        Math.min(remaining, LONGEST_TIMEOUT_MS)
+      );
+    };
+
     shownUndo = enqueueSnackbar(message, {
       variant: 'success',
       preventDuplicate: false,
       persist: true,
+      onClose: () => clearTimeout(closeTimer),
       action: (snackbarId) => (
         <>
           <Button
@@ -67,6 +91,11 @@ export default function useUndoSnackbar() {
               }
 
               undone = true;
+
+              if (Date.now() > restorableUntil) {
+                return;
+              }
+
               undo(restore, onRestored);
             }}
           >
@@ -78,5 +107,7 @@ export default function useUndoSnackbar() {
         </>
       )
     });
+
+    closeWhenRestorePeriodEnds(shownUndo);
   };
 }

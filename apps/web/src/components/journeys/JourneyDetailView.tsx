@@ -76,6 +76,10 @@ import { deletePaused } from '../../utils/journeyPauseStorage.ts';
 import { deleteTrail, loadTrail } from '../../utils/journeyTrailStorage.ts';
 import { visitedSpots } from '../../utils/mapFeatures.ts';
 import { decodePath, encodePath } from '../../utils/polyline.ts';
+import {
+  CHECKIN_RESTORABLE_FOR_MS,
+  JOURNEY_RESTORABLE_FOR_MS
+} from '../../utils/restorablePeriods.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
@@ -364,7 +368,8 @@ export default function JourneyDetailView({
             a.checked_in_at.localeCompare(b.checked_in_at) || a.id - b.id
         );
         setCheckins(checkinsRef.current);
-      }
+      },
+      CHECKIN_RESTORABLE_FOR_MS
     );
   };
 
@@ -409,8 +414,11 @@ export default function JourneyDetailView({
       return;
     }
 
-    showUndo(dictionary['delete journey success'], () =>
-      restoreJourney(journey.id)
+    showUndo(
+      dictionary['delete journey success'],
+      () => restoreJourney(journey.id),
+      undefined,
+      JOURNEY_RESTORABLE_FOR_MS
     );
     setDeleteOpen(false);
     router.replace(`/${lang}/journeys`);
