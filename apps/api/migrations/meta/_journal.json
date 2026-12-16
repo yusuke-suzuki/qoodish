@@ -253,6 +253,13 @@
       "when": 1797437617271,
       "tag": "0035_user_revision_images",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1797460517148,
+      "tag": "0036_drop_content_snapshots",
+      "breakpoints": true
     }
   ]
 }
