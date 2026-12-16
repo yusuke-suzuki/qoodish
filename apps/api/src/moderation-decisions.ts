@@ -9,12 +9,8 @@ import { moderationDecisions, reports, users } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
-import {
-  contentSnapshot,
-  type ModeratableContent,
-  moderatableContent,
-  moderatableType
-} from './reports.ts';
+import { moderatableType } from './moderated-revisions.ts';
+import { type ModeratableContent, moderatableContent } from './reports.ts';
 import { first, present } from './routing.ts';
 import type { ActingStaffMember } from './staff-members.ts';
 
@@ -122,7 +118,6 @@ export async function decideReport(
       .select({
         moderatableType: reports.moderatableType,
         moderatableId: reports.moderatableId,
-        contentSnapshot: reports.contentSnapshot,
         reportedRevisionId: reports.reportedRevisionId
       })
       .from(reports)
@@ -148,12 +143,10 @@ export async function decideReport(
               .from(users)
               .where(eq(users.id, target.authorId))
           ),
-          contentSnapshot: contentSnapshot(target),
           reviewedRevisionId: target.currentRevisionId
         }
       : {
           authorId: null,
-          contentSnapshot: report.contentSnapshot,
           reviewedRevisionId: report.reportedRevisionId
         };
   const recorded = first(

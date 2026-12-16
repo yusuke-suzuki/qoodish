@@ -12,7 +12,7 @@ import {
 } from '../../db/schema.ts';
 import { sendAsStaff } from '../../test/client.ts';
 import { STAFF, seedStaff } from '../../test/staff.ts';
-import { at, IMAGE_BASE, ids, seedWorld } from '../../test/world.ts';
+import { at, ids, seedWorld } from '../../test/world.ts';
 
 const db = () => database(env.DB);
 
@@ -96,8 +96,7 @@ beforeAll(async () => {
 
   await file([
     report(REPORTS.shoyuByBob, 'Pin', ids.shoyu, ids.bob, at(28, 1), {
-      reportedRevisionId: 1,
-      contentSnapshot: 'Shoyu Ramen'
+      reportedRevisionId: 1
     }),
     report(
       REPORTS.pinCommentOrphaned,
@@ -113,8 +112,7 @@ beforeAll(async () => {
     report(REPORTS.latteByCarol, 'Pin', ids.latte, ids.carol, at(12), {
       category: 'other',
       details: 'Offensive.',
-      locale: 'ja',
-      contentSnapshot: 'Matcha Latte\nNotes on Matcha Latte'
+      locale: 'ja'
     }),
     report(REPORTS.latteByBob, 'Pin', ids.latte, ids.bob, at(13)),
     report(
@@ -126,7 +124,6 @@ beforeAll(async () => {
     ),
     report(REPORTS.journal, 'Journal', 1, ids.bob, at(15)),
     report(REPORTS.missingPin, 'Pin', 999, ids.bob, at(18), {
-      contentSnapshot: 'Gone pin',
       reportedRevisionId: 42
     }),
     report(REPORTS.editedUser, 'User', ids.carol, ids.bob, at(19), {
@@ -284,7 +281,8 @@ describe('GET /admin/reports/:id', () => {
       status: 'pending',
       locale: 'ja',
       details: 'Offensive.',
-      content_snapshot: 'Matcha Latte\nNotes on Matcha Latte',
+      content_snapshot: null,
+      reported_content: null,
       target_available: true,
       moderatable_parent: null,
       target_author_id: ids.bob,
@@ -508,7 +506,6 @@ describe('GET /admin/reports/:id', () => {
 
       expect(await recorded(decided.body.id)).toMatchObject({
         authorId: ids.carol,
-        contentSnapshot: 'Renamed Ramen',
         reviewedRevisionId: revision.id
       });
     } finally {
@@ -537,6 +534,8 @@ describe('GET /admin/reports/:id', () => {
       other_pending_reports: []
     });
     expect(await show(REPORTS.shoyuByBob)).toMatchObject({
+      content_snapshot: 'Shoyu Ramen',
+      reported_content: { body: 'Shoyu Ramen', image_urls: [] },
       target_available: true,
       edited_since_filed: false
     });
@@ -609,7 +608,6 @@ describe('POST /admin/reports/:report_id/decision', () => {
       staffMemberId: STAFF.moderator.id,
       outcome: 'removed',
       reason: 'Hate\nspeech.',
-      contentSnapshot: `Tokyo Ramen\nAbout Tokyo Ramen\n${IMAGE_BASE}/ramen/public`,
       reviewedRevisionId: 1,
       createdAt: body.created_at
     });
@@ -642,11 +640,6 @@ describe('POST /admin/reports/:report_id/decision', () => {
         moderatableId: ids.shoyuNote,
         authorId: ids.alice,
         outcome: 'removed',
-        contentSnapshot: [
-          'Notes on Shoyu Ramen',
-          `${IMAGE_BASE}/shoyu/public`,
-          `${IMAGE_BASE}/shoyu-2/public`
-        ].join('\n'),
         reviewedRevisionId: 1
       });
       expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
@@ -704,7 +697,6 @@ describe('POST /admin/reports/:report_id/decision', () => {
       moderatableType: 'Journal',
       moderatableId: 1,
       authorId: ids.alice,
-      contentSnapshot: "Alice's journal\n",
       reviewedRevisionId: null
     });
     expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
@@ -731,8 +723,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
     expect(await recorded(body.id)).toMatchObject({
       moderatableType: 'User',
       moderatableId: ids.bob,
-      authorId: ids.bob,
-      contentSnapshot: 'Bob\n'
+      authorId: ids.bob
     });
     expect(sendBatch).not.toHaveBeenCalled();
   });
@@ -750,8 +741,7 @@ describe('POST /admin/reports/:report_id/decision', () => {
 
     expect(status).toBe(201);
     expect(await recorded(body.id)).toMatchObject({
-      authorId: ids.carol,
-      contentSnapshot: 'Comment 3'
+      authorId: ids.carol
     });
     expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
       {
@@ -771,7 +761,6 @@ describe('POST /admin/reports/:report_id/decision', () => {
       moderatableType: 'Pin',
       moderatableId: 999,
       authorId: null,
-      contentSnapshot: 'Gone pin',
       reviewedRevisionId: 42,
       staffMemberId: STAFF.moderator.id
     });

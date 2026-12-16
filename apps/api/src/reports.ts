@@ -5,15 +5,13 @@ import type {
 } from '@qoodish/api-contract';
 import {
   and,
-  asc,
   eq,
   gte,
   inArray,
   ne,
   notExists,
   or,
-  type SQL,
-  sql
+  type SQL
 } from 'drizzle-orm';
 import { commentsOn } from './comments.ts';
 import {
@@ -23,15 +21,11 @@ import {
   selected
 } from './db/client.ts';
 import {
-  chapterRevisionImages,
   chapters,
   comments,
-  images,
   journals,
-  mapRevisionImages,
   maps,
   moderationDecisions,
-  noteRevisionImages,
   notes,
   pinRevisions,
   pins,
@@ -43,8 +37,6 @@ import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
 import { noteIdsOn, notesOn } from './notes.ts';
 import { answerablePinEditor } from './pins.ts';
-import { present } from './routing.ts';
-import { truncate } from './text.ts';
 import {
   notBlocking,
   referenceableChapter,
@@ -76,28 +68,10 @@ export const DETAILS_REQUIRED_CATEGORIES: readonly ReportCategory[] = [
 
 export const MAX_REPORT_DETAILS_LENGTH = 2000;
 
-const MAX_CONTENT_SNAPSHOT_LENGTH = 1000;
-
-export const MODERATABLE_TYPES = [
-  'Pin',
-  'Note',
-  'Comment',
-  'Map',
-  'Chapter',
-  'Journal',
-  'User'
-] as const satisfies readonly ModeratableType[];
-
 export type ModeratableContent = {
   authorId: number;
   currentRevisionId: number | null;
-  body: string;
-  imageUrls: string[];
 };
-
-function urls(rows: readonly { url: string }[]): string[] {
-  return rows.map((row) => row.url);
-}
 
 async function moderatablePin(
   db: Database,
@@ -107,14 +81,13 @@ async function moderatablePin(
   const [pin] = await db
     .select({
       authorId: answerablePinEditor(),
-      currentRevisionId: pins.currentRevisionId,
-      body: pins.name
+      currentRevisionId: pins.currentRevisionId
     })
     .from(pins)
     .leftJoin(pinRevisions, eq(pinRevisions.id, pins.currentRevisionId))
     .where(and(eq(pins.id, id), viewer && referenceablePin(viewer)));
 
-  return pin && { ...pin, imageUrls: [] };
+  return pin;
 }
 
 function reportableNote(db: Database, viewer: Viewer) {
@@ -133,28 +106,15 @@ async function moderatableNote(
   id: number,
   viewer: Viewer | undefined
 ): Promise<ModeratableContent | undefined> {
-  const [[note], noteImages] = await db.batch([
-    db
-      .select({
-        authorId: notes.userId,
-        currentRevisionId: notes.currentRevisionId,
-        body: notes.body
-      })
-      .from(notes)
-      .where(and(eq(notes.id, id), viewer && reportableNote(db, viewer))),
-    db
-      .select({ url: images.url })
-      .from(notes)
-      .innerJoin(
-        noteRevisionImages,
-        eq(noteRevisionImages.noteRevisionId, notes.currentRevisionId)
-      )
-      .innerJoin(images, eq(images.id, noteRevisionImages.imageId))
-      .where(eq(notes.id, id))
-      .orderBy(asc(images.id))
-  ]);
+  const [note] = await db
+    .select({
+      authorId: notes.userId,
+      currentRevisionId: notes.currentRevisionId
+    })
+    .from(notes)
+    .where(and(eq(notes.id, id), viewer && reportableNote(db, viewer)));
 
-  return note && { ...note, imageUrls: urls(noteImages) };
+  return note;
 }
 
 function reportableComment(db: Database, viewer: Viewer) {
@@ -187,13 +147,12 @@ async function moderatableComment(
   const [comment] = await db
     .select({
       authorId: comments.userId,
-      currentRevisionId: comments.currentRevisionId,
-      body: comments.body
+      currentRevisionId: comments.currentRevisionId
     })
     .from(comments)
     .where(and(eq(comments.id, id), viewer && reportableComment(db, viewer)));
 
-  return comment && { ...comment, imageUrls: [] };
+  return comment;
 }
 
 async function moderatableMap(
@@ -201,35 +160,15 @@ async function moderatableMap(
   id: number,
   viewer: Viewer | undefined
 ): Promise<ModeratableContent | undefined> {
-  const [[map], mapImages] = await db.batch([
-    db
-      .select({
-        authorId: maps.userId,
-        currentRevisionId: maps.currentRevisionId,
-        name: maps.name,
-        description: maps.description
-      })
-      .from(maps)
-      .where(and(eq(maps.id, id), viewer && referenceableMap(viewer))),
-    db
-      .select({ url: images.url })
-      .from(maps)
-      .innerJoin(
-        mapRevisionImages,
-        eq(mapRevisionImages.mapRevisionId, maps.currentRevisionId)
-      )
-      .innerJoin(images, eq(images.id, mapRevisionImages.imageId))
-      .where(eq(maps.id, id))
-      .orderBy(asc(images.id))
-  ]);
+  const [map] = await db
+    .select({
+      authorId: maps.userId,
+      currentRevisionId: maps.currentRevisionId
+    })
+    .from(maps)
+    .where(and(eq(maps.id, id), viewer && referenceableMap(viewer)));
 
-  return (
-    map && {
-      ...map,
-      body: [map.name, map.description].join('\n'),
-      imageUrls: urls(mapImages)
-    }
-  );
+  return map;
 }
 
 async function moderatableChapter(
@@ -237,37 +176,15 @@ async function moderatableChapter(
   id: number,
   viewer: Viewer | undefined
 ): Promise<ModeratableContent | undefined> {
-  const [[chapter], chapterImages] = await db.batch([
-    db
-      .select({
-        authorId: chapters.userId,
-        currentRevisionId: chapters.currentRevisionId,
-        title: chapters.title,
-        text: sql<
-          string | null
-        >`(SELECT group_concat(value, ' ') FROM (SELECT value FROM json_tree(${chapters.content}) WHERE key = 'text' ORDER BY id))`
-      })
-      .from(chapters)
-      .where(and(eq(chapters.id, id), viewer && referenceableChapter(viewer))),
-    db
-      .select({ url: images.url })
-      .from(chapters)
-      .innerJoin(
-        chapterRevisionImages,
-        eq(chapterRevisionImages.chapterRevisionId, chapters.currentRevisionId)
-      )
-      .innerJoin(images, eq(images.id, chapterRevisionImages.imageId))
-      .where(eq(chapters.id, id))
-      .orderBy(asc(images.id))
-  ]);
+  const [chapter] = await db
+    .select({
+      authorId: chapters.userId,
+      currentRevisionId: chapters.currentRevisionId
+    })
+    .from(chapters)
+    .where(and(eq(chapters.id, id), viewer && referenceableChapter(viewer)));
 
-  return (
-    chapter && {
-      ...chapter,
-      body: [chapter.title, chapter.text ?? ''].join('\n'),
-      imageUrls: urls(chapterImages)
-    }
-  );
+  return chapter;
 }
 
 async function moderatableJournal(
@@ -277,20 +194,12 @@ async function moderatableJournal(
   const [journal] = await db
     .select({
       authorId: journals.userId,
-      currentRevisionId: journals.currentRevisionId,
-      title: journals.title,
-      description: journals.description
+      currentRevisionId: journals.currentRevisionId
     })
     .from(journals)
     .where(eq(journals.id, id));
 
-  return (
-    journal && {
-      ...journal,
-      body: [journal.title, journal.description ?? ''].join('\n'),
-      imageUrls: []
-    }
-  );
+  return journal;
 }
 
 async function moderatableUser(
@@ -300,26 +209,12 @@ async function moderatableUser(
   const [user] = await db
     .select({
       authorId: users.id,
-      currentRevisionId: users.currentRevisionId,
-      name: users.name,
-      biography: users.biography,
-      imageUrl: images.url
+      currentRevisionId: users.currentRevisionId
     })
     .from(users)
-    .leftJoin(images, eq(images.id, users.imageId))
     .where(eq(users.id, id));
 
-  return (
-    user && {
-      ...user,
-      body: [user.name ?? '', user.biography ?? ''].join('\n'),
-      imageUrls: user.imageUrl === null ? [] : [user.imageUrl]
-    }
-  );
-}
-
-export function moderatableType(type: string): ModeratableType | undefined {
-  return MODERATABLE_TYPES.find((candidate) => candidate === type);
+  return user;
 }
 
 export function moderatableContent(
@@ -344,18 +239,6 @@ export function moderatableContent(
     case 'User':
       return moderatableUser(db, id);
   }
-}
-
-export function contentSnapshot({
-  body,
-  imageUrls
-}: ModeratableContent): string | null {
-  const lines = [
-    truncate(body, MAX_CONTENT_SNAPSHOT_LENGTH),
-    ...imageUrls
-  ].filter(present);
-
-  return lines.length > 0 ? lines.join('\n') : null;
 }
 
 export async function fileReport(
@@ -403,10 +286,6 @@ export async function fileReport(
         .select({
           id: generatedId(),
           category: selected(input.category, 'category'),
-          contentSnapshot: selected(
-            contentSnapshot(content),
-            'content_snapshot'
-          ),
           createdAt: selected(now, 'created_at'),
           details: selected(input.details ?? null, 'details'),
           locale: selected(input.locale, 'locale'),

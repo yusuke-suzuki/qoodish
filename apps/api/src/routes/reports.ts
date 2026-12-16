@@ -5,11 +5,11 @@ import {
   authenticateUser,
   type ViewerEnv
 } from '../middleware/authenticate-user.ts';
+import { MODERATABLE_TYPES } from '../moderated-revisions.ts';
 import {
   DETAILS_REQUIRED_CATEGORIES,
   fileReport,
   MAX_REPORT_DETAILS_LENGTH,
-  MODERATABLE_TYPES,
   REPORT_CATEGORIES
 } from '../reports.ts';
 import { present } from '../routing.ts';
