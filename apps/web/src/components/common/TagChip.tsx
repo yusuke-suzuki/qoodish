@@ -31,12 +31,14 @@ function tagColorSx(tagColor: string | null, outlined: boolean): SxEntry {
     return {
       bgcolor: palette.main,
       color: palette.contrastText,
+      // biome-ignore-start lint/plugin: A tag's color is any hex the user picks, so it cannot be a theme palette color that Chip's color prop takes, and Chip offers no slot for its icon or delete icon.
       '& .MuiChip-icon': { color: 'inherit' },
       '& .MuiChip-deleteIcon': {
         color: alpha(palette.contrastText, 0.7),
         '&:hover': { color: palette.contrastText }
       },
       '&.MuiChip-clickable:hover, &.Mui-focusVisible': { bgcolor: palette.dark }
+      // biome-ignore-end lint/plugin: See the start of this range.
     };
   };
 }

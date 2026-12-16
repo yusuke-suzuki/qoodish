@@ -1,0 +1,10 @@
+language js
+
+or {
+  JsStringLiteralExpression(),
+  JsTemplateExpression(),
+  JsLiteralMemberName()
+} as $selector where {
+  $selector <: r"(?s).*&[^,]*\.Mui[A-Z].*",
+  register_diagnostic(span=$selector, message="Do not style MUI's internals through its class names. Use a prop, then slotProps, then sx on the element itself.", severity="error")
+}
