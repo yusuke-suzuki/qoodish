@@ -4,7 +4,8 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import { runBuildCommand } from '@serwist/cli';
 import { responseStoreAdapter } from '@vinext/cloudflare/cache/response-store-adapter';
 import vinext from 'vinext';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { AUTH_EMULATOR_BUILD_ENV } from './e2e/authEmulatorConfig.ts';
 import serwistConfig from './serwist.config.mts';
 
 function serviceWorker(): Plugin {
@@ -31,23 +32,47 @@ function serviceWorker(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [
-    vinext({
-      cache: responseStoreAdapter({
-        mode: 'self-contained',
-        // Every Worker in the account shares 5 edge purge requests a minute,
-        // so each worker version sends a minute's purges together.
-        purgeBatchWindow: 60
-      }),
-      react: { compiler: true }
-    }),
-    cloudflare({
-      viteEnvironment: {
-        name: 'rsc',
-        childEnvironments: ['ssr']
+// Pointed at the Auth emulator, the server trusts unsigned ID tokens.
+function refuseAuthEmulatorOutsideE2e(): Plugin {
+  return {
+    name: 'qoodish:refuse-auth-emulator-outside-e2e',
+    apply: 'build',
+    configResolved({ mode, envDir, root }) {
+      const env = loadEnv(mode, envDir || root, 'NEXT_PUBLIC_');
+
+      if (mode !== 'e2e' && env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST) {
+        throw new Error(
+          `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST must not be set for a ${mode} build`
+        );
       }
-    }),
-    serviceWorker()
-  ]
+    }
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  if (mode === 'e2e') {
+    Object.assign(process.env, AUTH_EMULATOR_BUILD_ENV);
+  }
+
+  return {
+    plugins: [
+      refuseAuthEmulatorOutsideE2e(),
+      vinext({
+        cache: responseStoreAdapter({
+          mode: 'self-contained',
+          // Every Worker in the account shares 5 edge purge requests a minute,
+          // so each worker version sends a minute's purges together.
+          purgeBatchWindow: 60
+        }),
+        react: { compiler: true }
+      }),
+      cloudflare({
+        viteEnvironment: {
+          name: 'rsc',
+          childEnvironments: ['ssr']
+        }
+      }),
+      serviceWorker()
+    ]
+  };
 });

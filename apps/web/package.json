@@ -8,6 +8,7 @@
     "preview": "vite preview --port 8787",
     "cf:build": "vite build",
     "cf:build:dev": "vite build --mode dev",
+    "cf:build:e2e": "vite build --mode e2e",
     "cf:deploy": "vinext-cloudflare deploy --skip-build",
     "cf:deploy:dev": "vinext-cloudflare deploy --skip-build --env dev",
     "cf:preview": "vinext-cloudflare previews deploy",

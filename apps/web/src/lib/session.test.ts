@@ -151,6 +151,25 @@ describe('renewIdToken', () => {
     });
   });
 
+  it('exchanges the refresh token at the Auth emulator when one is set', async (t) => {
+    t.after(() => {
+      delete process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST;
+    });
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+    const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+      Response.json({ id_token: 'id-2', refresh_token: 'refresh-2' })
+    );
+
+    await renewIdToken('refresh-1');
+
+    const [url] = fetchMock.mock.calls[0].arguments as FetchArgs;
+
+    assert.match(
+      String(url),
+      /^http:\/\/127\.0\.0\.1:9099\/securetoken\.googleapis\.com\/v1\/token\?key=/
+    );
+  });
+
   it('reports a refresh token the service rejects as revoked', async (t) => {
     t.mock.method(globalThis, 'fetch', async () =>
       Response.json({ error: { message: 'TOKEN_EXPIRED' } }, { status: 400 })

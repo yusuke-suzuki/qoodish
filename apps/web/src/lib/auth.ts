@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { cache } from 'react';
-import { verifiedUid } from './firebaseIdToken.ts';
+import { authEmulatorHost } from './authEmulator.ts';
+import { emulatorUid, verifiedUid } from './firebaseIdToken.ts';
 import { REFRESH_TOKEN_COOKIE, SESSION_COOKIE } from './session.ts';
 
 type ServerAuthState = {
@@ -10,8 +11,12 @@ type ServerAuthState = {
   token?: string;
 };
 
-function resolveUid(idToken: string): Promise<string | null> {
-  return verifiedUid(idToken, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+async function resolveUid(idToken: string): Promise<string | null> {
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+
+  return authEmulatorHost()
+    ? emulatorUid(idToken, projectId)
+    : verifiedUid(idToken, projectId);
 }
 
 export async function verifyIdToken(idToken: string): Promise<boolean> {

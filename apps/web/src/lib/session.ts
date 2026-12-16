@@ -1,4 +1,5 @@
 import describeError from '../utils/describeError.ts';
+import { authEmulatorHost } from './authEmulator.ts';
 
 export const SESSION_COOKIE = '__session';
 export const REFRESH_TOKEN_COOKIE = 'refresh_token';
@@ -111,10 +112,18 @@ async function errorMessage(response: Response): Promise<string> {
   }
 }
 
+function secureTokenOrigin(): string {
+  const emulatorHost = authEmulatorHost();
+
+  return emulatorHost
+    ? `http://${emulatorHost}/securetoken.googleapis.com`
+    : 'https://securetoken.googleapis.com';
+}
+
 export async function renewIdToken(refreshToken: string): Promise<Renewal> {
   try {
     const response = await fetch(
-      `https://securetoken.googleapis.com/v1/token?key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`,
+      `${secureTokenOrigin()}/v1/token?key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`,
       {
         method: 'POST',
         body: new URLSearchParams({
