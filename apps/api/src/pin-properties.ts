@@ -6,6 +6,7 @@ import {
   and,
   asc,
   eq,
+  gt,
   inArray,
   type SQL,
   type SQLWrapper,
@@ -16,7 +17,8 @@ import {
   changedColumns,
   currentTimestamp,
   type Database,
-  scalar
+  scalar,
+  timestampAgo
 } from './db/client.ts';
 import { pinProperties, pinPropertyOptions } from './db/schema.ts';
 import { ApiError } from './errors.ts';
@@ -53,6 +55,7 @@ const optionName = tagName({
   exceed: 'pin_property_option_name_exceed'
 });
 
+export const TAG_RETENTION_MS = 24 * 60 * 60 * 1000;
 const ICON_LENGTH_LIMIT = 32;
 
 function tagIcon(invalid: MessageKey) {
@@ -365,6 +368,7 @@ export async function restorePinProperty(
         and(
           eq(pinProperties.id, id),
           eq(pinProperties.status, 'deleted'),
+          gt(pinProperties.updatedAt, timestampAgo(TAG_RETENTION_MS)),
           eq(pinProperties.mapId, mapId)
         )
       )
@@ -384,7 +388,8 @@ export async function restorePinPropertyOption(
         and(
           eq(pinPropertyOptions.id, id),
           eq(pinPropertyOptions.pinPropertyId, propertyId),
-          eq(pinPropertyOptions.status, 'deleted')
+          eq(pinPropertyOptions.status, 'deleted'),
+          gt(pinPropertyOptions.updatedAt, timestampAgo(TAG_RETENTION_MS))
         )
       )
       .returning({ id: pinPropertyOptions.id })
@@ -452,6 +457,15 @@ export async function pinPropertyOptionDetail(
         .where(eq(pinPropertyOptions.id, optionId))
     )
   );
+}
+
+export function pinPropertyOptionsDeletion(
+  db: Database,
+  optionIds: SQLWrapper
+) {
+  return db
+    .delete(pinPropertyOptions)
+    .where(inArray(pinPropertyOptions.id, optionIds));
 }
 
 export function pinPropertiesDeletion(db: Database, propertyIds: SQLWrapper) {

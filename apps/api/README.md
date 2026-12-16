@@ -151,7 +151,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
 - Deleting an account deletes at once everything the account owns, deleted content included. A journal, which each account has one of, is deleted only with its account.
 - Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be appealed. Content that would take reported content with it, such as a note with a reported comment or a map with a reported pin, is kept for as long. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
-- Purging is in place for journeys, checkins, milestones, comments, notes, pins, maps and chapters. Other deleted content is kept until its purge is in place.
+- A tag group or a tag that a revision of a pin still shows is kept for as long as that revision, so that the pin's history keeps showing it. A tag group goes with its tags.
 
 ## Data model
 
