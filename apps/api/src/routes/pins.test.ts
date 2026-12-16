@@ -8,6 +8,7 @@ import {
   comments,
   moderationDecisions,
   mutes,
+  noteRevisions,
   notes,
   notifications,
   votes
@@ -1254,6 +1255,26 @@ describe('restoring deleted pins and notes', () => {
       carolNote
     );
     expect((await restore('alice')).status).toBe(404);
+  });
+
+  it('stops restoring a note 30 days after it was deleted', async () => {
+    const { pinId, carolNote } = await sharedPin();
+
+    await send('DELETE', `/pins/${pinId}/notes/${carolNote}`, 'carol');
+    await db()
+      .update(noteRevisions)
+      .set({ createdAt: timestampAgo(30 * DAY_MS + 60 * 1000) })
+      .where(
+        and(
+          eq(noteRevisions.noteId, carolNote ?? 0),
+          eq(noteRevisions.status, 'deleted')
+        )
+      );
+
+    expect(
+      (await send('POST', `/pins/${pinId}/notes/${carolNote}/restore`, 'carol'))
+        .status
+    ).toBe(404);
   });
 
   const deletionNotices = (noteId: number | undefined) =>

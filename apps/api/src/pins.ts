@@ -15,6 +15,7 @@ import {
   asc,
   eq,
   exists,
+  gt,
   inArray,
   max,
   ne,
@@ -44,6 +45,7 @@ import {
   inIds,
   reviseUntilCurrent,
   scalar,
+  timestampAgo,
   uniqueIds,
   unrevisedRecord
 } from './db/client.ts';
@@ -67,6 +69,7 @@ import { mapsPermitting } from './map-roles.ts';
 import {
   createNote,
   NOTE_IMAGE_LIMIT,
+  NOTE_RETENTION_MS,
   type NoteRow,
   newNoteStatements,
   noteAuthorIdsOn,
@@ -1130,7 +1133,8 @@ function noteRestorePermitted(db: Database, viewer: Viewer): SQL | undefined {
         .where(
           and(
             eq(noteRevisions.id, notes.currentRevisionId),
-            eq(noteRevisions.userId, viewer.id)
+            eq(noteRevisions.userId, viewer.id),
+            gt(noteRevisions.createdAt, timestampAgo(NOTE_RETENTION_MS))
           )
         )
     )

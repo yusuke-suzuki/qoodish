@@ -3,7 +3,17 @@ import {
   type WorkflowEvent,
   type WorkflowStep
 } from 'cloudflare:workers';
-import { and, asc, eq, exists, isNull, lte, not } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  isNull,
+  lte,
+  not,
+  notExists,
+  type SQLWrapper
+} from 'drizzle-orm';
 import {
   cloudflareImageId,
   deleteCloudflareImage
@@ -11,7 +21,8 @@ import {
 import {
   COMMENT_RETENTION_MS,
   commentRevisionsDeletion,
-  commentsDeletion
+  commentsDeletion,
+  commentsOn
 } from './comments.ts';
 import {
   chunks,
@@ -20,11 +31,17 @@ import {
   inIds,
   timestampAgo
 } from './db/client.ts';
-import { commentRevisions, comments } from './db/schema.ts';
+import {
+  commentRevisions,
+  comments,
+  noteRevisions,
+  notes
+} from './db/schema.ts';
 import type { Env } from './env.ts';
 import {
   imageDeletionsCompletion,
   photosOfCheckinsQueueing,
+  photosOfNotesQueueing,
   queuedImageDeletionsQuery,
   queuedImagesDeletion
 } from './images.ts';
@@ -34,6 +51,11 @@ import {
   expiredRecordsPurge,
   purgedCheckinIdsQuery
 } from './journeys.ts';
+import {
+  NOTE_RETENTION_MS,
+  noteRevisionsDeletion,
+  notesDeletion
+} from './notes.ts';
 import { notificationsOnDeletion } from './notifications.ts';
 import { underModeration } from './reports.ts';
 import { votesOnDeletion } from './votes.ts';
@@ -41,9 +63,11 @@ import { votesOnDeletion } from './votes.ts';
 const IMAGES_PER_PURGE = 50;
 const IMAGE_DELETION_CONCURRENCY = 6;
 const EXPIRED_COMMENTS_PER_PURGE = 200;
+const EXPIRED_NOTES_PER_PURGE = 100;
 
 export type Purge = ExpiredRecords & {
   commentIds?: number[];
+  noteIds?: number[];
   purgedAt: number;
 };
 
@@ -113,12 +137,110 @@ function expiredCommentsPurge(
   ] as const;
 }
 
+function noteUnheld(db: Database, purgedAt: number) {
+  return and(
+    not(underModeration(db, 'Note', notes.id, purgedAt)),
+    notExists(
+      db
+        .select({ id: comments.id })
+        .from(comments)
+        .where(
+          and(
+            eq(comments.commentableType, 'Note'),
+            eq(comments.commentableId, notes.id),
+            underModeration(db, 'Comment', comments.id, purgedAt)
+          )
+        )
+    )
+  );
+}
+
+function noteDeletedBefore(db: Database, purgedAt: number) {
+  return and(
+    eq(notes.status, 'deleted'),
+    exists(
+      db
+        .select({ id: noteRevisions.id })
+        .from(noteRevisions)
+        .where(
+          and(
+            eq(noteRevisions.id, notes.currentRevisionId),
+            eq(noteRevisions.status, 'deleted'),
+            lte(
+              noteRevisions.createdAt,
+              timestampAgo(NOTE_RETENTION_MS, purgedAt)
+            )
+          )
+        )
+    )
+  );
+}
+
+async function expiredNoteIds(
+  db: Database,
+  purgedAt: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(and(noteDeletedBefore(db, purgedAt), noteUnheld(db, purgedAt)))
+    .orderBy(asc(notes.id))
+    .limit(EXPIRED_NOTES_PER_PURGE);
+
+  return rows.map(({ id }) => id);
+}
+
+function noteDependentsPurge(db: Database, noteIds: SQLWrapper) {
+  const commentsOnNotes = db
+    .select({ id: comments.id })
+    .from(comments)
+    .where(commentsOn('Note', noteIds));
+
+  return [
+    photosOfNotesQueueing(db, noteIds),
+    votesOnDeletion(db, 'Comment', commentsOnNotes),
+    notificationsOnDeletion(db, 'Comment', commentsOnNotes),
+    commentRevisionsDeletion(db, commentsOnNotes),
+    commentsDeletion(db, commentsOnNotes),
+    votesOnDeletion(db, 'Note', noteIds),
+    notificationsOnDeletion(db, 'Note', noteIds)
+  ] as const;
+}
+
+function expiredNotesPurge(
+  db: Database,
+  noteIds: readonly number[],
+  purgedAt: number
+) {
+  const expired = db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(and(inIds(notes.id, noteIds), noteDeletedBefore(db, purgedAt)));
+  const unrevised = db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(
+      and(
+        inIds(notes.id, noteIds),
+        eq(notes.status, 'deleted'),
+        isNull(notes.currentRevisionId)
+      )
+    );
+
+  return [
+    ...noteDependentsPurge(db, expired),
+    ...noteRevisionsDeletion(db, expired),
+    ...notesDeletion(db, unrevised)
+  ] as const;
+}
+
 export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
   const db = database(env.DB);
 
   return {
     ...(await expiredRecordIds(db, purgedAt)),
     commentIds: await expiredCommentIds(db, purgedAt),
+    noteIds: await expiredNoteIds(db, purgedAt),
     purgedAt
   };
 }
@@ -133,6 +255,7 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
     ),
     ...expiredRecordsPurge(db, purge, purge.purgedAt),
     ...expiredCommentsPurge(db, purge.commentIds ?? [], purge.purgedAt),
+    ...expiredNotesPurge(db, purge.noteIds ?? [], purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
 }

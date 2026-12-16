@@ -32,6 +32,7 @@ import {
   journeyCheckinImages,
   mapRevisionImages,
   noteRevisionImages,
+  noteRevisions,
   userRevisions,
   users
 } from './db/schema.ts';
@@ -186,9 +187,15 @@ function shownInChapterContent() {
   );
 }
 
-type ReferenceExceptions = { checkinIds?: SQLWrapper };
+type ReferenceExceptions = {
+  checkinIds?: SQLWrapper;
+  noteRevisionIds?: SQLWrapper;
+};
 
-function referenced({ checkinIds }: ReferenceExceptions = {}): SQL {
+function referenced({
+  checkinIds,
+  noteRevisionIds
+}: ReferenceExceptions = {}): SQL {
   return or(
     referencedFrom({ table: users, column: users.imageId }),
     referencedFrom({ table: userRevisions, column: userRevisions.imageId }),
@@ -196,10 +203,11 @@ function referenced({ checkinIds }: ReferenceExceptions = {}): SQL {
       table: mapRevisionImages,
       column: mapRevisionImages.imageId
     }),
-    referencedFrom({
-      table: noteRevisionImages,
-      column: noteRevisionImages.imageId
-    }),
+    referencedFrom(
+      { table: noteRevisionImages, column: noteRevisionImages.imageId },
+      noteRevisionIds &&
+        notInArray(noteRevisionImages.noteRevisionId, noteRevisionIds)
+    ),
     referencedFrom({
       table: chapterRevisionImages,
       column: chapterRevisionImages.imageId
@@ -242,6 +250,22 @@ export function photosOfCheckinsQueueing(db: Database, checkinIds: SQLWrapper) {
       .from(journeyCheckinImages)
       .where(inArray(journeyCheckinImages.journeyCheckinId, checkinIds)),
     { checkinIds }
+  );
+}
+
+export function photosOfNotesQueueing(db: Database, noteIds: SQLWrapper) {
+  const noteRevisionIds = db
+    .select({ id: noteRevisions.id })
+    .from(noteRevisions)
+    .where(inArray(noteRevisions.noteId, noteIds));
+
+  return imagesQueueing(
+    db,
+    db
+      .select({ id: noteRevisionImages.imageId })
+      .from(noteRevisionImages)
+      .where(inArray(noteRevisionImages.noteRevisionId, noteRevisionIds)),
+    { noteRevisionIds }
   );
 }
 
