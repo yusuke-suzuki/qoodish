@@ -388,7 +388,6 @@ erDiagram
     text origin
     integer pin_id FK
     text request_key
-    text status
     text updated_at
   }
   journey_deletions {

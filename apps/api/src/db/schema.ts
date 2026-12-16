@@ -583,7 +583,6 @@ export const journeyCheckins = sqliteTable(
       .default('tracked'),
     pinId: integer('pin_id').references(() => pins.id),
     requestKey: text('request_key'),
-    status: text('status').notNull().default('recorded'),
     updatedAt: text('updated_at').notNull()
   },
   (t) => [

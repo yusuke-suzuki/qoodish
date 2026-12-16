@@ -1573,8 +1573,7 @@ describe('journey writes', () => {
 
     expect(await checkinRow(feedCheckin)).toMatchObject({
       note: 'First\nvisit',
-      checkedInAt: body.checked_in_at,
-      status: 'recorded'
+      checkedInAt: body.checked_in_at
     });
     expect(await checkinImageIdsOf(feedCheckin)).toEqual([checkinImage]);
   });
@@ -2018,8 +2017,13 @@ describe('journey writes', () => {
     expect((await send('DELETE', path, 'bob')).status).toBe(404);
     expect((await send('DELETE', path, 'alice')).status).toBe(204);
     expect((await send('DELETE', path, 'alice')).status).toBe(404);
+    expect(
+      await db()
+        .select({ id: journeyCheckinDeletions.id })
+        .from(journeyCheckinDeletions)
+        .where(eq(journeyCheckinDeletions.journeyCheckinId, feedCheckin))
+    ).toHaveLength(1);
     expect(await checkinRow(feedCheckin)).toMatchObject({
-      status: 'deleted',
       pinId: feedPin(0),
       name: 'Feed 0',
       note: 'Edited'
@@ -2048,7 +2052,6 @@ describe('journey writes', () => {
       status: 200,
       body: { id: feedCheckin, note: 'Edited' }
     });
-    expect(await checkinRow(feedCheckin)).toMatchObject({ status: 'recorded' });
     expect(
       (await get(`/me/journeys/${cafeJourney}`, 'alice')).body.checkins.map(
         ({ id }: { id: number }) => id
@@ -2075,51 +2078,6 @@ describe('journey writes', () => {
     expect(
       (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
     ).toBe(404);
-    expect(await checkinRow(2)).toMatchObject({ status: 'deleted' });
-  });
-
-  it('restores a checkin discarded before discarding was recorded', async () => {
-    await db()
-      .update(journeyCheckins)
-      .set({ updatedAt: timestampAgo(HOUR_MS) })
-      .where(eq(journeyCheckins.id, 2));
-
-    expect(
-      (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
-    ).toBe(200);
-    expect(await checkinRow(2)).toMatchObject({ status: 'recorded' });
-    expect(
-      await db()
-        .select()
-        .from(journeyCheckinDeletions)
-        .where(eq(journeyCheckinDeletions.journeyCheckinId, 2))
-    ).toEqual([]);
-  });
-
-  it('discards a checkin whose status was restored without closing its deletion, from now', async () => {
-    const [stale] = await db()
-      .insert(journeyCheckinDeletions)
-      .values({ journeyCheckinId: 2, createdAt: at(20) })
-      .returning();
-
-    expect(
-      (await send('DELETE', '/me/journeys/1/checkins/2', 'alice')).status
-    ).toBe(204);
-    expect(await checkinRow(2)).toMatchObject({ status: 'deleted' });
-    expect(
-      await db()
-        .select({ id: journeyCheckinRestorations.journeyCheckinDeletionId })
-        .from(journeyCheckinRestorations)
-        .where(
-          eq(
-            journeyCheckinRestorations.journeyCheckinDeletionId,
-            stale?.id ?? 0
-          )
-        )
-    ).toHaveLength(1);
-    expect(
-      (await send('POST', '/me/journeys/1/checkins/2/restore', 'alice')).status
-    ).toBe(200);
   });
 
   it('rejects a second unfinished journey on a map', async () => {
