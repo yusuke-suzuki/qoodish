@@ -186,7 +186,9 @@ function shownInChapterContent() {
   );
 }
 
-function referenced(exceptCheckinIds?: SQLWrapper): SQL {
+type ReferenceExceptions = { checkinIds?: SQLWrapper };
+
+function referenced({ checkinIds }: ReferenceExceptions = {}): SQL {
   return or(
     referencedFrom({ table: users, column: users.imageId }),
     referencedFrom({ table: userRevisions, column: userRevisions.imageId }),
@@ -204,14 +206,18 @@ function referenced(exceptCheckinIds?: SQLWrapper): SQL {
     }),
     referencedFrom(
       { table: journeyCheckinImages, column: journeyCheckinImages.imageId },
-      exceptCheckinIds &&
-        notInArray(journeyCheckinImages.journeyCheckinId, exceptCheckinIds)
+      checkinIds &&
+        notInArray(journeyCheckinImages.journeyCheckinId, checkinIds)
     ),
     shownInChapterContent()
   ) as SQL;
 }
 
-export function photosOfCheckinsQueueing(db: Database, checkinIds: SQLWrapper) {
+function imagesQueueing(
+  db: Database,
+  imageIds: SQLWrapper,
+  exceptions: ReferenceExceptions
+) {
   return db
     .insert(imageDeletions)
     .select(
@@ -223,22 +229,20 @@ export function photosOfCheckinsQueueing(db: Database, checkinIds: SQLWrapper) {
           url: images.url
         })
         .from(images)
-        .where(
-          and(
-            inArray(
-              images.id,
-              db
-                .select({ id: journeyCheckinImages.imageId })
-                .from(journeyCheckinImages)
-                .where(
-                  inArray(journeyCheckinImages.journeyCheckinId, checkinIds)
-                )
-            ),
-            not(referenced(checkinIds))
-          )
-        )
+        .where(and(inArray(images.id, imageIds), not(referenced(exceptions))))
     )
     .onConflictDoNothing();
+}
+
+export function photosOfCheckinsQueueing(db: Database, checkinIds: SQLWrapper) {
+  return imagesQueueing(
+    db,
+    db
+      .select({ id: journeyCheckinImages.imageId })
+      .from(journeyCheckinImages)
+      .where(inArray(journeyCheckinImages.journeyCheckinId, checkinIds)),
+    { checkinIds }
+  );
 }
 
 export function queuedImagesDeletion(db: Database) {
