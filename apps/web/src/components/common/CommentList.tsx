@@ -16,6 +16,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import { COMMENT_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import AuthorAvatar from './AuthorAvatar.tsx';
 import CommentEditForm from './CommentEditForm.tsx';
 import CommentMenuButton from './CommentMenuButton.tsx';
@@ -63,7 +64,8 @@ const CommentList = ({ subject, comments, onChanged, onLiked }: Props) => {
     showUndo(
       dictionary['delete comment success'],
       () => restoreComment(subject, comment.id),
-      onChanged
+      onChanged,
+      { restorableForMs: COMMENT_RESTORABLE_FOR_MS }
     );
   };
 
