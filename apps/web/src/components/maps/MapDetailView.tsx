@@ -25,6 +25,10 @@ import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
+import {
+  CHECKIN_RESTORABLE_FOR_MS,
+  MILESTONE_RESTORABLE_FOR_MS
+} from '../../utils/restorablePeriods.ts';
 import ReportDialog from '../common/ReportDialog.tsx';
 import EndJourneyDialog from '../journeys/EndJourneyDialog.tsx';
 import JourneyFab from '../journeys/JourneyFab.tsx';
@@ -197,7 +201,10 @@ export default function MapDetailView({
 
         return { success: true };
       },
-      () => {}
+      () => {},
+      checkinJourneyId !== null
+        ? CHECKIN_RESTORABLE_FOR_MS
+        : MILESTONE_RESTORABLE_FOR_MS
     );
   };
 
