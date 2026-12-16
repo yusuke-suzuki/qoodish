@@ -132,7 +132,13 @@ function ProvidersCard() {
           <Typography variant="h5" component="h2" gutterBottom>
             {dictionary['authentication providers']}
           </Typography>
-          <Typography component="p" color="text.secondary" gutterBottom>
+          <Typography
+            component="p"
+            gutterBottom
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             {dictionary['authentication providers detail']}
           </Typography>
 

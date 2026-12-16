@@ -47,7 +47,12 @@ function PropertyFilterChip({ property, value, onChange }: ChipProps) {
       <Chip
         icon={<PinPropertyIcon icon={property.icon} />}
         label={
-          <Stack direction="row" alignItems="center">
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: 'center'
+            }}
+          >
             {active ? `${property.name} (${chosenIds.length})` : property.name}
             <ArrowDropDown fontSize="small" />
           </Stack>

@@ -127,7 +127,12 @@ const SearchDialog = ({ open, onClose }: Props) => {
             key={group.type}
             disablePadding
             subheader={
-              <Typography variant="subtitle1" color="text.secondary">
+              <Typography
+                variant="subtitle1"
+                sx={{
+                  color: 'text.secondary'
+                }}
+              >
                 {dictionary[group.label]}
               </Typography>
             }
@@ -154,11 +159,13 @@ const SearchDialog = ({ open, onClose }: Props) => {
 
         {active && !isLoading && results.length < 1 && (
           <Box
-            display="flex"
-            justifyContent="center"
-            alignItems="center"
-            width="100%"
-            height="100%"
+            sx={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              width: '100%',
+              height: '100%'
+            }}
           >
             <NoContents
               icon={failed ? SearchOff : Search}

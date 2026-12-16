@@ -81,8 +81,10 @@ function TopBarSearch() {
               <Typography
                 variant="caption"
                 component="div"
-                color="text.secondary"
                 noWrap
+                sx={{
+                  color: 'text.secondary'
+                }}
               >
                 {option.detail}
               </Typography>

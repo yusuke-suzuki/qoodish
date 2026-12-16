@@ -146,7 +146,12 @@ function PositionForm({ onChange, defaultValue }: Props) {
           borderColor: 'divider'
         }}
       >
-        <Typography variant="body2" color="text.secondary">
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary'
+          }}
+        >
           {dictionary['choose position hint']}
         </Typography>
         <Button

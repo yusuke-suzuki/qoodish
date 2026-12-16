@@ -37,7 +37,13 @@ export default function AutocompleteListItem({
           disableTypography
           secondary={
             secondary && (
-              <Typography variant="body2" color="text.secondary" noWrap>
+              <Typography
+                variant="body2"
+                noWrap
+                sx={{
+                  color: 'text.secondary'
+                }}
+              >
                 {secondary}
               </Typography>
             )

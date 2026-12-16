@@ -104,8 +104,11 @@ export default function CheckinDraftItem({
 
             <Typography
               variant="caption"
-              color="text.secondary"
-              sx={{ display: 'block', mt: 0.5 }}
+              sx={{
+                color: 'text.secondary',
+                display: 'block',
+                mt: 0.5
+              }}
             >
               {timeRange}
             </Typography>

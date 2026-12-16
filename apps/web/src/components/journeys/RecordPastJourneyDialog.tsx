@@ -493,12 +493,22 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
                 {drafts.length > 0 && phase !== 'reading' && (
                   <>
                     <Box>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: 'text.secondary'
+                        }}
+                      >
                         {dictionary['photos to checkins']
                           .replace('{photos}', String(selectedPhotoCount))
                           .replace('{checkins}', String(drafts.length))}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: 'text.secondary'
+                        }}
+                      >
                         {dictionary['choose checkin pins']}
                       </Typography>
                     </Box>
@@ -527,8 +537,10 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
                   <Box>
                     <Typography
                       variant="body2"
-                      color="text.secondary"
-                      sx={{ mb: 1 }}
+                      sx={{
+                        color: 'text.secondary',
+                        mb: 1
+                      }}
                     >
                       {dictionary['recording checkins']
                         .replace('{done}', String(progress.done))

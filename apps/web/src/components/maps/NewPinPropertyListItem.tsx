@@ -109,7 +109,12 @@ export default function NewPinPropertyListItem({
       onBlur={handleBlur}
       sx={{ display: 'block', px: 0, py: 2 }}
     >
-      <Stack direction="row" alignItems="center">
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: 'center'
+        }}
+      >
         <ListItemIcon>
           <PinPropertyIconPicker
             icon={draft.icon}

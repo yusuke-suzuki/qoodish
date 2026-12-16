@@ -105,8 +105,13 @@ export default function JourneyCard({
           direction="row"
           spacing={1}
           useFlexGap
-          flexWrap="wrap"
-          sx={{ position: 'absolute', top: 8, left: 8, right: 8 }}
+          sx={{
+            flexWrap: 'wrap',
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            right: 8
+          }}
         >
           {active && (
             <Chip
@@ -132,8 +137,8 @@ export default function JourneyCard({
           <Typography
             variant="subtitle1"
             component="h2"
-            fontWeight="bold"
             sx={{
+              fontWeight: 'bold',
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
@@ -143,18 +148,34 @@ export default function JourneyCard({
             {journeyHeadline(journey, dictionary['untitled chapter']) ??
               dictionary['untitled journey']}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             {formatLocal(
               journey.started_at ?? journey.created_at,
               DATE_OPTIONS
             )}
           </Typography>
           {journey.map?.name && (
-            <Typography variant="body2" color="text.secondary" noWrap>
+            <Typography
+              variant="body2"
+              noWrap
+              sx={{
+                color: 'text.secondary'
+              }}
+            >
               {journey.map.name}
             </Typography>
           )}
-          <Typography variant="caption" color="text.secondary">
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             {started
               ? dictionary['checkins count'].replace(
                   '{count}',

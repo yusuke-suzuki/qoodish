@@ -61,7 +61,12 @@ export default function ChapterFeed({ initialChapters, nextCursor }: Props) {
 
       <ChapterList chapters={chapters} />
 
-      <Stack alignItems="center" sx={{ mt: 2 }}>
+      <Stack
+        sx={{
+          alignItems: 'center',
+          mt: 2
+        }}
+      >
         {canLoadMore && (
           <Button ref={loadMoreRef} onClick={loadMore} color="secondary">
             {dictionary['load more']}

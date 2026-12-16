@@ -124,7 +124,12 @@ function ReportDialog({
   };
 
   const termsLink = (
-    <Typography variant="caption" color="text.secondary">
+    <Typography
+      variant="caption"
+      sx={{
+        color: 'text.secondary'
+      }}
+    >
       <MuiLink component={Link} href={localePath('/terms')} target="_blank">
         {dictionary['report terms notice']}
       </MuiLink>
@@ -151,7 +156,12 @@ function ReportDialog({
             {SUPPORT_EMAIL}
           </MuiLink>
 
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary'
+            }}
+          >
             {dictionary['report guest required info']}
           </Typography>
 

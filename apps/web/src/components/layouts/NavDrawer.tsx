@@ -91,16 +91,30 @@ function NavDrawerContent({
         </Toolbar>
 
         <Box sx={{ p: 2 }}>
-          <Stack gap={1}>
+          <Stack
+            sx={{
+              gap: 1
+            }}
+          >
             <ProfileAvatar size={48} profile={profile} />
 
             {profile ? (
               <Box>
-                <Typography variant="subtitle1" fontWeight={600}>
+                <Typography
+                  variant="subtitle1"
+                  sx={{
+                    fontWeight: 600
+                  }}
+                >
                   {profile.name}
                 </Typography>
 
-                <Typography variant="subtitle2" color="text.secondary">
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    color: 'text.secondary'
+                  }}
+                >
                   {getAuth().currentUser?.email}
                 </Typography>
               </Box>
