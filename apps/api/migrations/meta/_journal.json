@@ -239,6 +239,13 @@
       "when": 1797417339221,
       "tag": "0033_image_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797431867827,
+      "tag": "0034_drop_checkin_status",
+      "breakpoints": true
     }
   ]
 }

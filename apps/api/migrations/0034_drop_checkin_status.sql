@@ -1,0 +1,1 @@
+ALTER TABLE `journey_checkins` DROP COLUMN `status`;
