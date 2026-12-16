@@ -12,6 +12,8 @@ pnpm test
 pnpm typecheck
 ```
 
+The end-to-end tests of `apps/web` run this worker with `vite dev --mode e2e`, which accepts the unsigned ID tokens of a Firebase Auth emulator; see the [web README](../web/README.md#tests).
+
 ## Routes
 
 | Paths                                                                                                | For                                                                                                                                                                                                                   | Authentication                                                                                                                                            |

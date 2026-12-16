@@ -7,6 +7,7 @@ export interface Env {
   WEB_ENDPOINT: string;
   ADMIN_ENDPOINT: string;
   GOOGLE_PROJECT_ID: string;
+  FIREBASE_AUTH_EMULATOR_HOST?: string;
   CF_ACCESS_TEAM_DOMAIN: string;
   CF_ACCESS_AUD: string;
   MAIL_FROM: string;

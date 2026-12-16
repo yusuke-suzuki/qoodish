@@ -1,7 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEVELOPMENT } from '../../environments.ts';
 import { createSigner, firebaseClaims, type Signer } from '../test/jwt.ts';
-import { verifyFirebaseIdToken } from './firebase.ts';
+import {
+  decodeEmulatorIdToken,
+  usesAuthEmulator,
+  verifyFirebaseIdToken
+} from './firebase.ts';
 
 const PROJECT_ID = DEVELOPMENT.googleProjectId;
 
@@ -90,5 +94,66 @@ describe('verifyFirebaseIdToken', () => {
     expect(
       await verifyFirebaseIdToken('not.a.jwt.at.all', PROJECT_ID, signer.keys)
     ).toBeNull();
+  });
+});
+
+describe('decodeEmulatorIdToken', () => {
+  it('returns the payload of an unsigned token', () => {
+    const token = signer.signUnsigned(firebaseClaims(PROJECT_ID));
+
+    expect(decodeEmulatorIdToken(token, PROJECT_ID)?.sub).toBe('firebase-uid');
+  });
+
+  it('rejects a signed token', async () => {
+    const token = await signer.sign(firebaseClaims(PROJECT_ID));
+
+    expect(decodeEmulatorIdToken(token, PROJECT_ID)).toBeNull();
+  });
+
+  it('rejects a token issued for another project', () => {
+    const token = signer.signUnsigned(firebaseClaims('another-project'));
+
+    expect(decodeEmulatorIdToken(token, PROJECT_ID)).toBeNull();
+  });
+
+  it('rejects an expired token', () => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const token = signer.signUnsigned(
+      firebaseClaims(PROJECT_ID, { exp: nowSeconds - 1 })
+    );
+
+    expect(decodeEmulatorIdToken(token, PROJECT_ID)).toBeNull();
+  });
+
+  it('rejects a token without a subject', () => {
+    const token = signer.signUnsigned(firebaseClaims(PROJECT_ID, { sub: '' }));
+
+    expect(decodeEmulatorIdToken(token, PROJECT_ID)).toBeNull();
+  });
+});
+
+describe('usesAuthEmulator', () => {
+  const host = '127.0.0.1:9099';
+
+  it('is on when an emulator is set outside production', () => {
+    expect(
+      usesAuthEmulator({
+        APP_ENV: 'development',
+        FIREBASE_AUTH_EMULATOR_HOST: host
+      })
+    ).toBe(true);
+  });
+
+  it('is off without an emulator', () => {
+    expect(usesAuthEmulator({ APP_ENV: 'development' })).toBe(false);
+  });
+
+  it('is off in production even with an emulator set', () => {
+    expect(
+      usesAuthEmulator({
+        APP_ENV: 'production',
+        FIREBASE_AUTH_EMULATOR_HOST: host
+      })
+    ).toBe(false);
   });
 });
