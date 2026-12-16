@@ -1544,7 +1544,35 @@ export async function discardCheckin(
           journeyCheckinId: journeyCheckins.id
         })
         .from(journeyCheckins)
-        .where(live)
+        .where(
+          and(
+            live,
+            notExists(
+              qb
+                .select({ id: journeyCheckinDeletions.id })
+                .from(journeyCheckinDeletions)
+                .where(
+                  and(
+                    eq(
+                      journeyCheckinDeletions.journeyCheckinId,
+                      journeyCheckins.id
+                    ),
+                    notExists(
+                      qb
+                        .select({ id: journeyCheckinRestorations.id })
+                        .from(journeyCheckinRestorations)
+                        .where(
+                          eq(
+                            journeyCheckinRestorations.journeyCheckinDeletionId,
+                            journeyCheckinDeletions.id
+                          )
+                        )
+                    )
+                  )
+                )
+            )
+          )
+        )
     ),
     db
       .update(journeyCheckins)

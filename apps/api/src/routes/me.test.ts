@@ -2082,6 +2082,23 @@ describe('journey writes', () => {
     ).toEqual([]);
   });
 
+  it('discards a checkin whose status was restored without closing its deletion', async () => {
+    await db()
+      .insert(journeyCheckinDeletions)
+      .values({ journeyCheckinId: 2, createdAt: at(20) });
+
+    expect(
+      (await send('DELETE', '/me/journeys/1/checkins/2', 'alice')).status
+    ).toBe(204);
+    expect(await checkinRow(2)).toMatchObject({ status: 'deleted' });
+    expect(
+      await db()
+        .select()
+        .from(journeyCheckinDeletions)
+        .where(eq(journeyCheckinDeletions.journeyCheckinId, 2))
+    ).toHaveLength(1);
+  });
+
   it('rejects a second unfinished journey on a map', async () => {
     expect(await send('POST', `/maps/${ids.cafe}/journeys`, 'alice')).toEqual(
       conflict('An unfinished journey already exists on this map.')
