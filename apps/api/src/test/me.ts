@@ -6,6 +6,7 @@ import {
   coauthorshipInvitations,
   images,
   journalBookmarks,
+  journeyCheckinDeletions,
   journeyCheckinImages,
   journeyCheckins,
   journeys,
@@ -115,7 +116,7 @@ export async function seedMe(binding: D1Database): Promise<void> {
       ...stamp
     }
   ]);
-  const checkin = (id: number, checkedInAt: string, status = 'recorded') => ({
+  const checkin = (id: number, checkedInAt: string) => ({
     id,
     journeyId: 1,
     pinId: null,
@@ -124,16 +125,18 @@ export async function seedMe(binding: D1Database): Promise<void> {
     longitude: 139.5,
     note: `Note ${id}`,
     checkedInAt,
-    status,
     ...stamp
   });
   await db
     .insert(journeyCheckins)
     .values([
       checkin(1, at(5, 10)),
-      checkin(2, at(5, 1), 'deleted'),
+      checkin(2, at(5, 1)),
       checkin(3, at(5, 5))
     ]);
+  await db
+    .insert(journeyCheckinDeletions)
+    .values({ journeyCheckinId: 2, createdAt: stamp.createdAt });
   await db.insert(images).values({
     id: checkinImage,
     userId: ids.alice,

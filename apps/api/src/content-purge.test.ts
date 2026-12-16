@@ -127,33 +127,42 @@ async function addImage(name: string, journeyCheckinIds: number[]) {
 }
 
 describe('purging deleted journeys', () => {
-  it('keeps what was still restorable when it started, and purges a checkin discarded before deletions were recorded', async () => {
+  it('keeps what was still restorable when it started', async () => {
     await db()
       .insert(milestoneDeletions)
       .values({ milestoneId: 2, createdAt: timestampAgo(DAY_MS + HOUR_MS) });
-    const [rediscarded] = await db()
+    const [discarded] = await db()
       .insert(journeyCheckins)
       .values({
         journeyId: 2,
-        name: 'Rediscarded',
+        name: 'Discarded',
         latitude: 35.5,
         longitude: 139.5,
         checkedInAt: at(8),
-        status: 'deleted',
         createdAt: at(8),
-        updatedAt: timestampAgo(3 * HOUR_MS)
+        updatedAt: at(8)
       })
       .returning({ id: journeyCheckins.id });
     await db()
       .insert(journeyCheckinDeletions)
-      .values({ journeyCheckinId: rediscarded?.id ?? 0, createdAt: at(20) });
+      .values({
+        journeyCheckinId: discarded?.id ?? 0,
+        createdAt: timestampAgo(DAY_MS + HOUR_MS)
+      });
 
     const { planned, deleted } = await purge(Date.now() - 2 * HOUR_MS);
 
     expect(planned).toMatchObject({ milestoneIds: [], checkinIds: [2] });
     expect(deleted).toEqual([]);
     expect(await idsOf(milestones)).toEqual([1, 2]);
-    expect(await idsOf(journeyCheckins)).toEqual([1, 3, rediscarded?.id]);
+    expect(await idsOf(journeyCheckins)).toEqual([1, 3, discarded?.id]);
+
+    await db()
+      .delete(journeyCheckinDeletions)
+      .where(eq(journeyCheckinDeletions.journeyCheckinId, discarded?.id ?? 0));
+    await db()
+      .delete(journeyCheckins)
+      .where(eq(journeyCheckins.id, discarded?.id ?? 0));
   });
 
   it('purges checkins and milestones deleted more than a day ago with their photos, keeping the rest', async () => {
@@ -173,10 +182,6 @@ describe('purging deleted journeys', () => {
         { journeyCheckinId: 1, createdAt: timestampAgo(DAY_MS - HOUR_MS) },
         { journeyCheckinId: 3, createdAt: timestampAgo(DAY_MS + HOUR_MS) }
       ]);
-    await db()
-      .update(journeyCheckins)
-      .set({ status: 'deleted' })
-      .where(inArray(journeyCheckins.id, [1, 3]));
     await db()
       .insert(journeyDeletions)
       .values({ journeyId: 2, createdAt: timestampAgo(29 * DAY_MS) });
@@ -333,6 +338,17 @@ describe('purging deleted journeys', () => {
       .update(journeyDeletions)
       .set({ createdAt: timestampAgo(31 * DAY_MS) })
       .where(eq(journeyDeletions.journeyId, 2));
+    await db()
+      .insert(journeyCheckins)
+      .values({
+        journeyId: 2,
+        name: 'Second stop',
+        latitude: 35.5,
+        longitude: 139.5,
+        checkedInAt: at(8),
+        createdAt: at(8),
+        updatedAt: at(8)
+      });
     const journeyTwo = async () =>
       db().select({ id: journeys.id }).from(journeys).where(eq(journeys.id, 2));
     const checkinsOfJourneyTwo = await checkinIdsOfJourney(2);
