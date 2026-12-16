@@ -6,7 +6,9 @@ import { languageDetector } from 'hono/language';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AccessClaims } from './auth/access.ts';
 import {
+  decodeEmulatorIdToken,
   type FirebaseIdToken,
+  usesAuthEmulator,
   verifyFirebaseIdToken
 } from './auth/firebase.ts';
 import type { Database } from './db/client.ts';
@@ -77,11 +79,13 @@ export function createApp(options: AppOptions = {}) {
       ID_TOKEN_EXEMPT_PATHS,
       bearerAuth({
         verifyToken: async (token, c) => {
-          const idToken = await verifyFirebaseIdToken(
-            token,
-            c.env.GOOGLE_PROJECT_ID,
-            options.firebaseKeys
-          );
+          const idToken = usesAuthEmulator(c.env)
+            ? decodeEmulatorIdToken(token, c.env.GOOGLE_PROJECT_ID)
+            : await verifyFirebaseIdToken(
+                token,
+                c.env.GOOGLE_PROJECT_ID,
+                options.firebaseKeys
+              );
 
           if (!idToken) {
             return false;

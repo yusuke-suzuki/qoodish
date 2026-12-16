@@ -130,6 +130,47 @@ describe('authentication', () => {
   });
 });
 
+describe('authentication against the Firebase Auth emulator', () => {
+  function emulatorRequest(token: string, appEnv = env.APP_ENV) {
+    return appWithProbes().request(
+      '/probe',
+      { headers: { authorization: `Bearer ${token}` } },
+      { ...env, APP_ENV: appEnv, FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099' }
+    );
+  }
+
+  it('resolves the subject of an unsigned emulator token', async () => {
+    const token = signer.signUnsigned(firebaseClaims(env.GOOGLE_PROJECT_ID));
+
+    const res = await emulatorRequest(token);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ uid: 'firebase-uid' });
+  });
+
+  it('answers 401 for an unsigned token without an emulator', async () => {
+    const token = signer.signUnsigned(firebaseClaims(env.GOOGLE_PROJECT_ID));
+
+    const res = await request('/probe', {
+      headers: { authorization: `Bearer ${token}` }
+    });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('answers 401 for an unsigned token in production', async () => {
+    const token = signer.signUnsigned(firebaseClaims(env.GOOGLE_PROJECT_ID));
+
+    expect((await emulatorRequest(token, 'production')).status).toBe(401);
+  });
+
+  it('answers 401 for an emulator token of another project', async () => {
+    const token = signer.signUnsigned(firebaseClaims('another-project'));
+
+    expect((await emulatorRequest(token)).status).toBe(401);
+  });
+});
+
 describe('admin authentication', () => {
   it('resolves the staff email from a valid Access assertion', async () => {
     const res = await adminRequest('/admin/probe');
