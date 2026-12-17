@@ -1,5 +1,5 @@
 import { Close } from '@mui/icons-material';
-import { Box, Grow, IconButton, Paper, useMediaQuery } from '@mui/material';
+import { Box, Grow, IconButton, Paper } from '@mui/material';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -105,8 +105,6 @@ function BrowserMapPopup({
       cancelled = true;
     };
   }, [loadLibrary, content]);
-
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const [shownPosition, setShownPosition] = useState<{
     lat: number;
@@ -336,7 +334,7 @@ function BrowserMapPopup({
       <Grow
         key={shownKey}
         in={open && laidOut}
-        timeout={reduceMotion ? 0 : 'auto'}
+        timeout="auto"
         style={{
           transformOrigin: `50% calc(100% + ${ARROW_SIZE / Math.SQRT2}px)`
         }}
