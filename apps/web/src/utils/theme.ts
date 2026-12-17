@@ -42,6 +42,11 @@ export function createAppTheme(lang: string) {
           }
         }
       },
+      // Not primary, MUI's default: the amber reads only 1.79:1 against white,
+      // under the 3:1 a focus indicator needs.
+      focusVisible: {
+        outlineColor: 'var(--mui-palette-secondary-main)'
+      },
       motion: {
         reducedMotion: 'system'
       },
