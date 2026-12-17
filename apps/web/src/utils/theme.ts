@@ -42,6 +42,9 @@ export function createAppTheme(lang: string) {
           }
         }
       },
+      motion: {
+        reducedMotion: 'system'
+      },
       shape: {
         borderRadius: 12
       },
