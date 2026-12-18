@@ -48,6 +48,7 @@ export const MODERATION_OUTCOMES = [
 export type DecisionInput = {
   outcome: ModerationOutcome;
   reason: string;
+  objection_id?: number | null;
 };
 
 const UNREMOVABLE_TYPES = new Set<ModeratableType>(['User', 'Journal']);

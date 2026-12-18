@@ -1,5 +1,9 @@
 import { ACCESS_JWT_HEADER } from './access.ts';
 import type { Locale } from './i18n/index.ts';
+import type {
+  ModerationObjection,
+  ModerationObjectionInput
+} from './objections.ts';
 import type { DecisionInput, Report, ReportDetail } from './reports.ts';
 import type { GrantInput, Role, StaffMember } from './staff.ts';
 
@@ -78,6 +82,22 @@ export function decideReport(
     `/admin/reports/${encodeURIComponent(reportId)}/decision`,
     { method: 'POST', body: JSON.stringify(decision) }
   );
+}
+
+export function listPendingObjections(
+  context: ApiContext
+): Promise<ApiResponse<ModerationObjection[]>> {
+  return request(context, '/admin/moderation_objections');
+}
+
+export function recordObjection(
+  context: ApiContext,
+  objection: ModerationObjectionInput
+): Promise<ApiResponse<ModerationObjection>> {
+  return request(context, '/admin/moderation_objections', {
+    method: 'POST',
+    body: JSON.stringify(objection)
+  });
 }
 
 export function listStaffMembers(
