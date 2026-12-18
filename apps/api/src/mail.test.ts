@@ -338,7 +338,7 @@ Harassment.
 The content at the time of removal:
 Shoyu Ramen
 
-If you believe this measure is wrong, you may object by writing to support@qoodish.com with the decision number. We will examine your objection and reconsider the measure where we find it necessary.
+If you believe this measure is wrong, you may object by writing to support@qoodish.com with the decision number by the end of 2027-07-08, Japan time. We will examine your objection and reconsider the measure where we find it necessary. Unless you object by then, the removed post is erased after that day and can no longer be restored.
 
 Qoodish
 https://qoodish.com
@@ -360,13 +360,29 @@ https://qoodish.com
 削除時点の投稿内容:
 (none)
 
-この措置に誤りがあるとお考えの場合は、措置番号を添えて support@qoodish.com へ異議を申し出ることができます。異議の内容を確認し、必要と認めるときは措置を見直します。
+この措置に誤りがあるとお考えの場合は、2027-07-08 (日本時間) までに措置番号を添えて support@qoodish.com へ異議を申し出ることができます。異議の内容を確認し、必要と認めるときは措置を見直します。期限までに異議がなければ、削除した投稿は期限の翌日以降に消去され、復元できなくなります。
 
 Qoodish
 https://qoodish.com
 `
       }
     ]);
+  });
+
+  it('counts the deadline from the day the removal mail is sent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-03-01T15:30:00Z'));
+
+    try {
+      const { sent } = await deliver([
+        { mail: 'content_removed', decisionId: DECISIONS.removed }
+      ]);
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.text).toContain('by the end of 2027-09-02, Japan time.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('tells the author the outcome of their objection in their locale', async () => {
