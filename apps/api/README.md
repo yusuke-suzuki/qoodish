@@ -152,7 +152,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - Purging a checkin, a note, a pin, a map or a chapter deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of another of the author's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
 - Deleting an account deletes at once everything the account owns, deleted content included. A journal, which each account has one of, is deleted only with its account.
-- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be objected to. Content that would take reported content with it, such as a note with a reported comment or a map with a reported pin, is kept for as long. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
+- Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be objected to, and for as long as an objection to that decision awaits a new one. Staff record an objection that reaches them by mail against the number of the decision it objects to, and answer it by recording a decision on the report. Content that would take reported content with it, such as a note with a reported comment or a map with a reported pin, is kept for as long. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
 - A tag group or a tag that a revision of a pin still shows is kept for as long as that revision, so that the pin's history keeps showing it. A tag group goes with its tags.
 
 ## Data model
@@ -212,6 +212,8 @@ erDiagram
   staff_members |o..o{ moderation_decisions : "staff_member_id"
   users |o..o{ moderation_decisions : "author_id"
   users |o..o{ moderation_decisions : "moderator_id"
+  moderation_decisions ||..o| moderation_objections : "decision_id"
+  staff_members ||..o{ moderation_objections : "staff_member_id"
   users ||..o{ mutes : "muted_id"
   users ||..o{ mutes : "muter_id"
   images ||..o{ note_revision_images : "image_id"
@@ -482,6 +484,13 @@ erDiagram
     text outcome
     text reason
     integer reviewed_revision_id
+    integer staff_member_id FK
+  }
+  moderation_objections {
+    integer id PK
+    text created_at
+    integer decision_id FK, UK
+    text details
     integer staff_member_id FK
   }
   mutes {

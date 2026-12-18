@@ -39,7 +39,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
-import { objectableSince } from './moderation-objections.ts';
+import { objectableSince, objectionPending } from './moderation-objections.ts';
 import { noteIdsOn, notesOn } from './notes.ts';
 import { answerablePinEditor } from './pins.ts';
 import {
@@ -398,7 +398,8 @@ export function underModeration(
             )
           )
         )
-    )
+    ),
+    objectionPending(db, type, id)
   ) as SQL;
 }
 

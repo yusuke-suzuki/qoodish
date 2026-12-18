@@ -1,10 +1,11 @@
 import { env } from 'cloudflare:test';
 import { eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { currentTimestamp, database } from '../../db/client.ts';
+import { currentTimestamp, database, timestampAgo } from '../../db/client.ts';
 import {
   comments,
   moderationDecisions,
+  moderationObjections,
   pinRevisions,
   pins,
   reports,
@@ -307,11 +308,12 @@ describe('GET /admin/reports/:id', () => {
           reporter: { id: ids.bob, name: 'Bob' },
           created_at: at(13)
         }
-      ]
+      ],
+      pending_objection: null
     });
   });
 
-  it('reads the status from the first decision made since the report', async () => {
+  it('reads the status from the latest decision made since the report', async () => {
     const { body } = await sendAsStaff(
       'GET',
       `/admin/reports/${REPORTS.latteByAlice}`,
@@ -683,6 +685,31 @@ describe('POST /admin/reports/:report_id/decision', () => {
     ]);
   });
 
+  it('records a decision after the latest one on its content even when the clock that made the other ran ahead', async () => {
+    const ahead = timestampAgo(-60 * 60 * 1000);
+
+    await file([report(150, 'Map', ids.ramen, ids.bob, currentTimestamp())]);
+    await db().insert(moderationDecisions).values({
+      moderatableType: 'Map',
+      moderatableId: ids.ramen,
+      outcome: 'removed',
+      reason: 'Spam.',
+      createdAt: ahead
+    });
+
+    const { status, body } = await decide(150, {
+      outcome: 'kept',
+      reason: 'Fine after all.'
+    });
+
+    expect(status).toBe(201);
+    expect(body.created_at).toBe(ahead);
+    expect(
+      (await sendAsStaff('GET', '/admin/reports/150', STAFF.reader.email)).body
+        .status
+    ).toBe('kept');
+  });
+
   it('keeps a journal and tells only the reporters with an address', async () => {
     await file([report(106, 'Journal', 1, null, at(20))]);
 
@@ -893,5 +920,127 @@ describe('POST /admin/reports/:report_id/decision', () => {
       ).status
     ).toBe(401);
     expect(await decisionCount()).toBe(before);
+  });
+});
+
+describe('answering an objection', () => {
+  async function objected(
+    reportId: number,
+    moderatableType: string,
+    moderatableId: number
+  ) {
+    await file([
+      report(reportId, moderatableType, moderatableId, ids.bob, at(20))
+    ]);
+
+    const [removal] = await db()
+      .insert(moderationDecisions)
+      .values({
+        moderatableType,
+        moderatableId,
+        authorId: ids.alice,
+        outcome: 'removed',
+        reason: 'Spam.',
+        staffMemberId: STAFF.moderator.id,
+        createdAt: at(21)
+      })
+      .returning({ id: moderationDecisions.id });
+    const [objection] = await db()
+      .insert(moderationObjections)
+      .values({
+        decisionId: removal?.id ?? 0,
+        details: 'It is mine.',
+        staffMemberId: STAFF.moderator.id,
+        createdAt: at(22)
+      })
+      .returning({ id: moderationObjections.id });
+
+    return { removalId: removal?.id ?? 0, objectionId: objection?.id ?? 0 };
+  }
+
+  it('shows the objection on its report until a decision answers it, and tells the author who objected', async () => {
+    const { removalId, objectionId } = await objected(
+      201,
+      'Comment',
+      ids.pinComment
+    );
+    const before = await sendAsStaff(
+      'GET',
+      '/admin/reports/201',
+      STAFF.reader.email
+    );
+
+    expect(before.body.pending_objection).toEqual({
+      id: objectionId,
+      decision_id: removalId,
+      report_id: 201,
+      moderatable_type: 'Comment',
+      moderatable_id: ids.pinComment,
+      details: 'It is mine.',
+      recorded_by: STAFF.moderator.email,
+      created_at: at(22)
+    });
+
+    const sendBatch = vi.spyOn(env.MAIL_QUEUE, 'sendBatch');
+    const { status, body } = await decide(201, {
+      outcome: 'kept',
+      reason: 'Fine after all.'
+    });
+
+    expect(status).toBe(201);
+    expect(sendBatch).toHaveBeenCalledExactlyOnceWith([
+      {
+        body: {
+          mail: 'objection_decided',
+          decisionId: body.id,
+          objectedDecisionId: removalId
+        }
+      }
+    ]);
+    expect(
+      (await sendAsStaff('GET', '/admin/reports/201', STAFF.reader.email)).body
+    ).toMatchObject({ status: 'kept', pending_objection: null });
+  });
+
+  it('tells the author who objected when the content is gone by the time of the decision', async () => {
+    const { removalId } = await objected(202, 'Pin', 998);
+    const sendBatch = vi.spyOn(env.MAIL_QUEUE, 'sendBatch');
+    const { status, body } = await decide(202, {
+      outcome: 'unavailable',
+      reason: 'The pin was deleted.'
+    });
+
+    expect(status).toBe(201);
+    expect(sendBatch).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        {
+          body: {
+            mail: 'objection_decided',
+            decisionId: body.id,
+            objectedDecisionId: removalId
+          }
+        }
+      ])
+    );
+  });
+
+  it('refuses a decision made without seeing the objection it would answer', async () => {
+    const { objectionId } = await objected(203, 'Pin', 997);
+    const stale = await decide(203, {
+      outcome: 'unavailable',
+      reason: 'Gone.',
+      objection_id: null
+    });
+
+    expect(stale.status).toBe(409);
+    expect(stale.body.detail).toContain('has changed since you opened');
+
+    const seen = await decide(203, {
+      outcome: 'unavailable',
+      reason: 'Gone.',
+      objection_id: objectionId
+    });
+
+    expect(seen.status).toBe(201);
   });
 });
