@@ -7,10 +7,10 @@ import {
   and,
   eq,
   exists,
-  gt,
   gte,
   inArray,
   ne,
+  not,
   notExists,
   or,
   type SQL,
@@ -39,7 +39,12 @@ import {
 import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
-import { objectableSince, objectionPending } from './moderation-objections.ts';
+import {
+  answersObjection,
+  heldSince,
+  objectionPending,
+  removalInForce
+} from './moderation-objections.ts';
 import { noteIdsOn, notesOn } from './notes.ts';
 import { answerablePinEditor } from './pins.ts';
 import {
@@ -384,20 +389,36 @@ export function underModeration(
           )
         )
     ),
-    exists(
-      db
-        .select({ id: moderationDecisions.id })
-        .from(moderationDecisions)
-        .where(
-          and(
-            eq(moderationDecisions.moderatableType, type),
-            eq(moderationDecisions.moderatableId, id),
-            gt(
-              moderationDecisions.createdAt,
-              timestampAgo(0, objectableSince(at))
+    and(
+      exists(
+        db
+          .select({ id: moderationDecisions.id })
+          .from(moderationDecisions)
+          .where(
+            and(
+              eq(moderationDecisions.moderatableType, type),
+              eq(moderationDecisions.moderatableId, id),
+              gte(
+                moderationDecisions.createdAt,
+                timestampAgo(0, heldSince(at))
+              ),
+              eq(moderationDecisions.outcome, 'removed'),
+              not(answersObjection(db))
             )
           )
-        )
+      ),
+      exists(
+        db
+          .select({ id: moderationDecisions.id })
+          .from(moderationDecisions)
+          .where(
+            and(
+              eq(moderationDecisions.moderatableType, type),
+              eq(moderationDecisions.moderatableId, id),
+              removalInForce(db)
+            )
+          )
+      )
     ),
     objectionPending(db, type, id)
   ) as SQL;
