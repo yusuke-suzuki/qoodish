@@ -39,6 +39,7 @@ import {
 import { ApiError } from './errors.ts';
 import type { Locale } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
+import { objectableSince } from './moderation-objections.ts';
 import { noteIdsOn, notesOn } from './notes.ts';
 import { answerablePinEditor } from './pins.ts';
 import {
@@ -364,26 +365,6 @@ function pendingReportBy(
     );
 }
 
-const APPEALABLE_FOR_MONTHS = 6;
-
-export function appealableSince(at: number): number {
-  const now = new Date(at);
-  const since = new Date(at);
-
-  since.setUTCDate(1);
-  since.setUTCMonth(since.getUTCMonth() - APPEALABLE_FOR_MONTHS);
-  since.setUTCDate(
-    Math.min(
-      now.getUTCDate(),
-      new Date(
-        Date.UTC(since.getUTCFullYear(), since.getUTCMonth() + 1, 0)
-      ).getUTCDate()
-    )
-  );
-
-  return since.getTime();
-}
-
 export function underModeration(
   db: Database,
   type: ModeratableType,
@@ -413,7 +394,7 @@ export function underModeration(
             eq(moderationDecisions.moderatableId, id),
             gt(
               moderationDecisions.createdAt,
-              timestampAgo(0, appealableSince(at))
+              timestampAgo(0, objectableSince(at))
             )
           )
         )

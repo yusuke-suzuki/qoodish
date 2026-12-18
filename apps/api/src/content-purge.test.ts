@@ -564,25 +564,25 @@ describe('purging deleted comments', () => {
     expect(await foreignKeyViolations()).toEqual([]);
   });
 
-  it('keeps a deleted comment while a report on it awaits a decision or its decision can be appealed', async () => {
+  it('keeps a deleted comment while a report on it awaits a decision or its decision can be objected to', async () => {
     const pending = await deletedComment(
       'Pending report',
       timestampAgo(DAY_MS + HOUR_MS)
     );
-    const appealable = await deletedComment(
-      'Appealable',
+    const objectable = await deletedComment(
+      'Objectable',
       timestampAgo(DAY_MS + HOUR_MS)
     );
 
     await reportComment(pending, timestampAgo(2 * DAY_MS));
-    await reportComment(appealable, timestampAgo(30 * DAY_MS));
-    await decideOnComment(appealable, timestampAgo(20 * DAY_MS));
+    await reportComment(objectable, timestampAgo(30 * DAY_MS));
+    await decideOnComment(objectable, timestampAgo(20 * DAY_MS));
 
     const { planned } = await purge();
 
     expect(planned.commentIds).toEqual([]);
-    expect((await leftOf([pending, appealable])).comments).toEqual(
-      [pending, appealable].sort()
+    expect((await leftOf([pending, objectable])).comments).toEqual(
+      [pending, objectable].sort()
     );
   });
 
