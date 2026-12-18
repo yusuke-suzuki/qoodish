@@ -3,13 +3,42 @@ import type {
   ModeratableType,
   ModerationOutcome
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, gte, lt, lte, or, sql } from 'drizzle-orm';
-import { currentTimestamp, type Database, scalar } from './db/client.ts';
-import { moderationDecisions, reports, users } from './db/schema.ts';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  lt,
+  lte,
+  max,
+  or,
+  type SQL,
+  sql
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import {
+  currentTimestamp,
+  type Database,
+  generatedId,
+  scalar,
+  selected
+} from './db/client.ts';
+import {
+  moderationDecisions,
+  moderationObjections,
+  reports,
+  users
+} from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import { enqueueMails, type MailMessage } from './mail.ts';
 import { moderatableType } from './moderated-revisions.ts';
+import {
+  latestDecisionOn,
+  objectionOn,
+  pendingObjectionOn
+} from './moderation-objections.ts';
 import { type ModeratableContent, moderatableContent } from './reports.ts';
 import { first, present } from './routing.ts';
 import type { ActingStaffMember } from './staff-members.ts';
@@ -19,6 +48,8 @@ export const MODERATION_OUTCOMES = [
   'removed',
   'unavailable'
 ] as const satisfies readonly ModerationOutcome[];
+
+const earlier = alias(moderationDecisions, 'earlier_decisions');
 
 const UNREMOVABLE_TYPES: readonly ModeratableType[] = ['User', 'Journal'];
 
@@ -57,15 +88,14 @@ function refusals(
   return keys;
 }
 
-function answeredReports(
-  db: Database,
-  decision: {
-    id: number;
-    moderatableType: string;
-    moderatableId: number;
-    createdAt: string;
-  }
-) {
+type RecordedDecision = {
+  id: number;
+  moderatableType: string;
+  moderatableId: number;
+  createdAt: string;
+};
+
+function previousDecisionAt(db: Database, decision: RecordedDecision): SQL {
   const onTarget = and(
     eq(moderationDecisions.moderatableType, decision.moderatableType),
     eq(moderationDecisions.moderatableId, decision.moderatableId)
@@ -88,6 +118,24 @@ function answeredReports(
     .orderBy(desc(moderationDecisions.createdAt), desc(moderationDecisions.id))
     .limit(1);
 
+  return sql`coalesce(${scalar(previous)}, '')`;
+}
+
+function answeredObjections(db: Database, decision: RecordedDecision) {
+  return db
+    .select({ objectedDecisionId: moderationObjections.decisionId })
+    .from(moderationObjections)
+    .where(
+      eq(
+        moderationObjections.decisionId,
+        latestDecisionOn(db, decision, decision.id)
+      )
+    );
+}
+
+function answeredReports(db: Database, decision: RecordedDecision) {
+  const previous = previousDecisionAt(db, decision);
+
   return db
     .select({ id: reports.id, reporterEmail: users.email })
     .from(reports)
@@ -97,7 +145,7 @@ function answeredReports(
         eq(reports.moderatableType, decision.moderatableType),
         eq(reports.moderatableId, decision.moderatableId),
         lte(reports.createdAt, decision.createdAt),
-        gte(reports.createdAt, sql`coalesce(${scalar(previous)}, '')`)
+        gte(reports.createdAt, previous)
       )
     )
     .orderBy(asc(reports.createdAt), asc(reports.id));
@@ -111,6 +159,7 @@ export async function decideReport(
     reportId: number;
     outcome: ModerationOutcome | undefined;
     reason: string | undefined;
+    objectionId?: number | null;
   }
 ): Promise<Decision> {
   const report = first(
@@ -129,6 +178,20 @@ export async function decideReport(
     (await moderatableContent(db, type, report.moderatableId, undefined));
   const { outcome, reason } = input;
   const refused = refusals(type, target, outcome, reason);
+
+  if (
+    input.objectionId !== undefined &&
+    input.objectionId !==
+      ((
+        await pendingObjectionOn(
+          db,
+          report.moderatableType,
+          report.moderatableId
+        )
+      )?.id ?? null)
+  ) {
+    refused.push('decision_objection_changed');
+  }
 
   if (refused.length > 0 || outcome === undefined || reason === undefined) {
     throw ApiError.refused(refused);
@@ -149,25 +212,60 @@ export async function decideReport(
           authorId: null,
           reviewedRevisionId: report.reportedRevisionId
         };
-  const recorded = first(
-    await db
-      .insert(moderationDecisions)
-      .values({
-        ...reviewed,
-        moderatableType: report.moderatableType,
-        moderatableId: report.moderatableId,
-        outcome,
-        reason,
-        staffMemberId: staffMember.id,
-        createdAt: currentTimestamp()
-      })
-      .returning({
-        id: moderationDecisions.id,
-        createdAt: moderationDecisions.createdAt
-      })
-  );
-  const [answered, author] = await db.batch([
+  const [recorded] = await db
+    .insert(moderationDecisions)
+    .select(
+      db
+        .select({
+          id: generatedId(),
+          authorId: sql<number | null>`${reviewed.authorId}`.as('author_id'),
+          createdAt: sql<string>`max(${currentTimestamp()}, coalesce(${scalar(
+            db
+              .select({ createdAt: max(earlier.createdAt) })
+              .from(earlier)
+              .where(
+                and(
+                  eq(earlier.moderatableType, reports.moderatableType),
+                  eq(earlier.moderatableId, reports.moderatableId)
+                )
+              )
+          )}, ''))`.as('created_at'),
+          moderatableId: reports.moderatableId,
+          moderatableType: reports.moderatableType,
+          moderatorId: sql<null>`NULL`.as('moderator_id'),
+          outcome: selected(outcome, 'outcome'),
+          reason: selected(reason, 'reason'),
+          reviewedRevisionId: selected(
+            reviewed.reviewedRevisionId,
+            'reviewed_revision_id'
+          ),
+          staffMemberId: selected(staffMember.id, 'staff_member_id')
+        })
+        .from(reports)
+        .where(
+          and(
+            eq(reports.id, input.reportId),
+            input.objectionId === undefined
+              ? undefined
+              : eq(
+                  sql`coalesce(${objectionOn(db, latestDecisionOn(db, reports))}, 0)`,
+                  input.objectionId ?? 0
+                )
+          )
+        )
+    )
+    .returning({
+      id: moderationDecisions.id,
+      createdAt: moderationDecisions.createdAt
+    });
+
+  if (recorded === undefined) {
+    throw ApiError.refused(['decision_objection_changed']);
+  }
+
+  const [answered, objections, author] = await db.batch([
     answeredReports(db, { ...report, ...recorded }),
+    answeredObjections(db, { ...report, ...recorded }),
     db
       .select({ email: users.email })
       .from(moderationDecisions)
@@ -185,7 +283,16 @@ export async function decideReport(
           decisionId: recorded.id
         })
       ),
-    ...(outcome === 'removed' && present(author[0]?.email)
+    ...objections.map(
+      (row): MailMessage => ({
+        mail: 'objection_decided',
+        decisionId: recorded.id,
+        objectedDecisionId: row.objectedDecisionId
+      })
+    ),
+    ...(objections.length === 0 &&
+    outcome === 'removed' &&
+    present(author[0]?.email)
       ? [{ mail: 'content_removed' as const, decisionId: recorded.id }]
       : [])
   ]);

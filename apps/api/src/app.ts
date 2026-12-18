@@ -17,6 +17,7 @@ import { ApiError } from './errors.ts';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from './i18n/index.ts';
 import { authenticateStaff } from './middleware/authenticate-staff.ts';
 import { provideDatabase } from './middleware/provide-database.ts';
+import adminModerationObjections from './routes/admin/moderation_objections.ts';
 import adminReports from './routes/admin/reports.ts';
 import adminRoles from './routes/admin/roles.ts';
 import adminStaffMembers from './routes/admin/staff_members.ts';
@@ -123,6 +124,7 @@ export function createApp(options: AppOptions = {}) {
   app.route('/v2/users', v2Users);
   app.route('/v2/me', v2Me);
   app.route('/v2/maps', v2Maps);
+  app.route('/admin/moderation_objections', adminModerationObjections);
   app.route('/admin/reports', adminReports);
   app.route('/admin/staff_members', adminStaffMembers);
   app.route('/admin/roles', adminRoles);

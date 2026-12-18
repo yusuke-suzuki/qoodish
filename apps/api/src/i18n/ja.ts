@@ -147,8 +147,21 @@ export const ja: Messages = {
     '対象は既に存在しません。「対象がないため終了する」を選んでください。',
   decision_target_present:
     '対象はまだ存在します。「対象を維持する」か「対象を非表示にする」を選んでください。',
+  decision_objection_changed:
+    '報告を開いた後に、この対象への異議の状況が変わりました。報告を開き直し、異議を確認したうえで判断してください。',
   decision_type_unremovable:
     '対象の種類がアカウントか手帳の場合は、非表示にできません。「対象を維持する」を選んでください。',
+
+  objection_decision_superseded:
+    'この措置番号の判断の後に、同じ対象への新しい判断が記録されています。対象への最新の判断を確認してから異議を記録してください。',
+  objection_decision_number_invalid:
+    '措置番号は、削除を伝えるメールに記載された #31 のような番号で入力してください。',
+  objection_decision_not_objectable:
+    'この措置番号の判断は、報告を受けて対象を非表示にしたものではないため、異議の対象になりません。申し出に書かれた措置番号を確認してください。',
+  objection_already_decided:
+    'この措置番号の判断は、同じ対象への異議に回答したものです。異議への判断は一度限りです。',
+  objection_already_pending:
+    'この措置番号の判断への異議は記録済みです。報告の画面で判断を記録して回答してください。',
 
   staff_email_required: 'メールアドレスを入力してください。',
   staff_email_invalid: 'メールアドレスの形式が正しくありません。',

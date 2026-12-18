@@ -329,6 +329,7 @@ https://qoodish.com
         subject: '[Qoodish] Your content has been removed',
         text: `We removed one of your posts because it violates our Terms of Service.
 
+Decision number: #${DECISIONS.removed}
 Removed at: 2026-01-29T00:00:00Z
 
 Reason:
@@ -337,7 +338,7 @@ Harassment.
 The content at the time of removal:
 Shoyu Ramen
 
-If you believe this measure is wrong, you may object by writing to support@qoodish.com. We will examine your objection and reconsider the measure where we find it necessary.
+If you believe this measure is wrong, you may object by writing to support@qoodish.com with the decision number. We will examine your objection and reconsider the measure where we find it necessary.
 
 Qoodish
 https://qoodish.com
@@ -350,6 +351,7 @@ https://qoodish.com
         subject: '[Qoodish] 投稿を削除しました',
         text: `利用規約に違反するため、お客様の投稿を削除しました。
 
+措置番号: #${DECISIONS.kept}
 削除日時: 2026-01-30T00:00:00Z
 
 理由:
@@ -358,7 +360,44 @@ https://qoodish.com
 削除時点の投稿内容:
 (none)
 
-この措置に誤りがあるとお考えの場合は、support@qoodish.com まで異議を申し出ることができます。異議の内容を確認し、必要と認めるときは措置を見直します。
+この措置に誤りがあるとお考えの場合は、措置番号を添えて support@qoodish.com へ異議を申し出ることができます。異議の内容を確認し、必要と認めるときは措置を見直します。
+
+Qoodish
+https://qoodish.com
+`
+      }
+    ]);
+  });
+
+  it('tells the author the outcome of their objection in their locale', async () => {
+    const { sent } = await deliver([
+      {
+        mail: 'objection_decided',
+        decisionId: DECISIONS.kept,
+        objectedDecisionId: DECISIONS.removed
+      }
+    ]);
+
+    expect(sent).toEqual([
+      {
+        from: 'noreply@qoodish.com',
+        replyTo: 'support@qoodish.com',
+        to: 'bob@example.com',
+        subject: `[Qoodish] The outcome of your objection (#${DECISIONS.removed})`,
+        text: `We have finished reviewing your objection to the removal of your post.
+
+Decision number: #${DECISIONS.removed}
+Removed at: 2026-01-29T00:00:00Z
+Decided at: 2026-01-30T00:00:00Z
+
+The content at the time of removal:
+Shoyu Ramen
+
+Outcome:
+We found that the measure was not warranted and reinstated your post.
+
+Reason for the decision:
+問題ありません。
 
 Qoodish
 https://qoodish.com

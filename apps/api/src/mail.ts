@@ -31,7 +31,12 @@ const mailMessage = z.discriminatedUnion('mail', [
     reportId: recordId,
     decisionId: recordId
   }),
-  z.object({ mail: z.literal('content_removed'), decisionId: recordId })
+  z.object({ mail: z.literal('content_removed'), decisionId: recordId }),
+  z.object({
+    mail: z.literal('objection_decided'),
+    decisionId: recordId,
+    objectedDecisionId: recordId
+  })
 ]);
 
 export type MailMessage = z.infer<typeof mailMessage>;
@@ -267,6 +272,7 @@ const REMOVAL_NOTICES: Record<
     subject: '[Qoodish] Your content has been removed',
     text: `We removed one of your posts because it violates our Terms of Service.
 
+Decision number: #${decision.id}
 Removed at: ${iso8601(decision.createdAt)}
 
 Reason:
@@ -275,7 +281,7 @@ ${decision.reason}
 The content at the time of removal:
 ${snapshot}
 
-If you believe this measure is wrong, you may object by writing to support@qoodish.com. We will examine your objection and reconsider the measure where we find it necessary.
+If you believe this measure is wrong, you may object by writing to support@qoodish.com with the decision number. We will examine your objection and reconsider the measure where we find it necessary.
 
 Qoodish
 https://qoodish.com
@@ -285,6 +291,7 @@ https://qoodish.com
     subject: '[Qoodish] 投稿を削除しました',
     text: `利用規約に違反するため、お客様の投稿を削除しました。
 
+措置番号: #${decision.id}
 削除日時: ${iso8601(decision.createdAt)}
 
 理由:
@@ -293,7 +300,7 @@ ${decision.reason}
 削除時点の投稿内容:
 ${snapshot}
 
-この措置に誤りがあるとお考えの場合は、support@qoodish.com まで異議を申し出ることができます。異議の内容を確認し、必要と認めるときは措置を見直します。
+この措置に誤りがあるとお考えの場合は、措置番号を添えて support@qoodish.com へ異議を申し出ることができます。異議の内容を確認し、必要と認めるときは措置を見直します。
 
 Qoodish
 https://qoodish.com
@@ -313,6 +320,98 @@ function contentRemoved(decision: RecordedDecision): Composed | null {
     ...REMOVAL_NOTICES[supportedLocale(decision.authorLocale)](
       decision,
       present(decision.contentSnapshot) ? decision.contentSnapshot : '(none)'
+    )
+  };
+}
+
+const OBJECTION_OUTCOMES: Record<Locale, Record<string, string>> = {
+  en: {
+    kept: 'We found that the measure was not warranted and reinstated your post.',
+    removed:
+      'We found that the measure was warranted and kept your post removed.',
+    unavailable:
+      'Your post had already been deleted when we reviewed your objection, so we closed it.'
+  },
+  ja: {
+    kept: '措置は妥当でなかったと判断し、投稿を元に戻しました。',
+    removed: '措置は妥当であったと判断し、投稿は削除したままとしました。',
+    unavailable:
+      '異議を確認した時点で投稿は既に削除されていたため、確認を終了しました。'
+  }
+};
+
+const OBJECTION_NOTICES: Record<
+  Locale,
+  (
+    objected: RecordedDecision,
+    decision: RecordedDecision,
+    outcome: string,
+    snapshot: string
+  ) => Omit<Composed, 'to'>
+> = {
+  en: (objected, decision, outcome, snapshot) => ({
+    subject: `[Qoodish] The outcome of your objection (#${objected.id})`,
+    text: `We have finished reviewing your objection to the removal of your post.
+
+Decision number: #${objected.id}
+Removed at: ${iso8601(objected.createdAt)}
+Decided at: ${iso8601(decision.createdAt)}
+
+The content at the time of removal:
+${snapshot}
+
+Outcome:
+${outcome}
+
+Reason for the decision:
+${decision.reason}
+
+Qoodish
+https://qoodish.com
+`
+  }),
+  ja: (objected, decision, outcome, snapshot) => ({
+    subject: `[Qoodish] 異議への対応が完了しました (#${objected.id})`,
+    text: `投稿の削除に対してお申し出いただいた異議の確認が完了しました。
+
+措置番号: #${objected.id}
+削除日時: ${iso8601(objected.createdAt)}
+判断日時: ${iso8601(decision.createdAt)}
+
+削除時点の投稿内容:
+${snapshot}
+
+対応結果:
+${outcome}
+
+判断の理由:
+${decision.reason}
+
+Qoodish
+https://qoodish.com
+`
+  })
+};
+
+function objectionDecided(
+  objected: RecordedDecision,
+  decision: RecordedDecision
+): Composed | null {
+  const to = objected.authorEmail;
+
+  if (!present(to)) {
+    return null;
+  }
+
+  const locale = supportedLocale(objected.authorLocale);
+
+  return {
+    to,
+    ...OBJECTION_NOTICES[locale](
+      objected,
+      decision,
+      OBJECTION_OUTCOMES[locale][decision.outcome] ?? decision.outcome,
+      present(objected.contentSnapshot) ? objected.contentSnapshot : '(none)'
     )
   };
 }
@@ -343,6 +442,12 @@ function composed(
       const decision = decisions.get(message.decisionId);
 
       return decision ? contentRemoved(decision) : null;
+    }
+    case 'objection_decided': {
+      const objected = decisions.get(message.objectedDecisionId);
+      const decision = decisions.get(message.decisionId);
+
+      return objected && decision ? objectionDecided(objected, decision) : null;
     }
   }
 }
@@ -375,9 +480,10 @@ async function loadRecords(
     messages.map((message) => ('reportId' in message ? message.reportId : null))
   );
   const decisionIds = uniqueIds(
-    messages.map((message) =>
-      'decisionId' in message ? message.decisionId : null
-    )
+    messages.flatMap((message) => [
+      'decisionId' in message ? message.decisionId : null,
+      'objectedDecisionId' in message ? message.objectedDecisionId : null
+    ])
   );
   const [reportRows, decisionRows] = await db.batch([
     db

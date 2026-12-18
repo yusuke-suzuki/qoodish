@@ -1108,3 +1108,22 @@ export const moderationDecisions = sqliteTable(
     index('index_moderation_decisions_on_staff_member_id').on(t.staffMemberId)
   ]
 );
+
+export const moderationObjections = sqliteTable(
+  'moderation_objections',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: text('created_at').notNull(),
+    decisionId: integer('decision_id')
+      .notNull()
+      .references(() => moderationDecisions.id),
+    details: text('details').notNull(),
+    staffMemberId: integer('staff_member_id')
+      .notNull()
+      .references(() => staffMembers.id)
+  },
+  (t) => [
+    uniqueIndex('index_moderation_objections_on_decision_id').on(t.decisionId),
+    index('index_moderation_objections_on_staff_member_id').on(t.staffMemberId)
+  ]
+);
