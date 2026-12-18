@@ -70,6 +70,24 @@ export const en: Dictionary = {
   forbidden: 'You do not have permission to do this.',
   apiUnavailable: 'The API could not be reached. Try again later.',
   navReports: 'Reports',
+  navObjections: 'Objections',
+  pendingObjections: 'Pending objections',
+  noPendingObjections: 'No objections await a decision.',
+  objectionTitle: (decisionId) => `Objection to decision #${decisionId}`,
+  recordObjection: 'Record objection',
+  recordObjectionHelp:
+    'When an author objects by mail to a removal, record it here. The removed content is not deleted until a decision on its report answers the objection.',
+  decisionNumber: 'Decision number',
+  objectionDetails: 'Objection',
+  objectionDetailsHelp:
+    'Enter what the author said and when their mail arrived.',
+  invalidObjection:
+    'Enter the decision number from the mail and the objection.',
+  decisionNotFound:
+    'No decision has this number. Check the number in the mail from the author.',
+  pendingObjection: 'Objection to this content',
+  pendingObjectionHelp:
+    'The decision you record answers this objection, and the author is told its outcome.',
   navStaff: 'Staff',
   staffMembers: 'Staff members',
   noStaffMembers: 'No staff members yet.',

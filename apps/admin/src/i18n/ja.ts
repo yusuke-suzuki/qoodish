@@ -72,6 +72,24 @@ export const ja: Dictionary = {
   apiUnavailable:
     'API に接続できませんでした。時間をおいて再度お試しください。',
   navReports: '報告',
+  navObjections: '異議',
+  pendingObjections: '判断待ちの異議',
+  noPendingObjections: '判断を待っている異議はありません。',
+  objectionTitle: (decisionId) => `措置 #${decisionId} への異議`,
+  recordObjection: '異議を記録',
+  recordObjectionHelp:
+    '非表示の措置について投稿者から異議が届いたら、ここに記録してください。報告の画面で判断を記録して回答するまで、非表示にした対象は消去されません。',
+  decisionNumber: '措置番号',
+  objectionDetails: '異議の内容',
+  objectionDetailsHelp:
+    '判断する担当者のために、投稿者の主張とメールの受信日時を記入します。',
+  invalidObjection:
+    'メールに記載された措置番号と異議の内容を入力してください。',
+  decisionNotFound:
+    'この番号の措置はありません。投稿者からのメールにある番号を確認してください。',
+  pendingObjection: 'この対象への異議',
+  pendingObjectionHelp:
+    '記録する判断がこの異議への回答になり、結果が投稿者に通知されます。',
   navStaff: '担当者',
   staffMembers: '担当者',
   noStaffMembers: '担当者はまだいません。',
