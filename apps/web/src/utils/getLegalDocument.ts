@@ -6,6 +6,8 @@ import terms20261007En from '../content/legal/terms/2026-10-07.en.md?raw';
 import terms20261007Ja from '../content/legal/terms/2026-10-07.ja.md?raw';
 import terms20261012En from '../content/legal/terms/2026-10-12.en.md?raw';
 import terms20261012Ja from '../content/legal/terms/2026-10-12.ja.md?raw';
+import terms20270108En from '../content/legal/terms/2027-01-08.en.md?raw';
+import terms20270108Ja from '../content/legal/terms/2027-01-08.ja.md?raw';
 import { type Locale, toLocale } from './locales.ts';
 import { isBeforeEffectiveDate } from './termsRevisions.ts';
 
@@ -20,6 +22,10 @@ const privacy: Record<Locale, string> = {
 };
 
 const termsRevisions: TermsRevision[] = [
+  {
+    effectiveOn: '2027-01-08',
+    content: { en: terms20270108En, ja: terms20270108Ja }
+  },
   {
     effectiveOn: '2026-10-12',
     content: { en: terms20261012En, ja: terms20261012Ja }
