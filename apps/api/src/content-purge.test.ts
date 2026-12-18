@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, gte, inArray } from 'drizzle-orm';
 import {
   afterEach,
   beforeAll,
@@ -1925,5 +1925,205 @@ describe('purging deleted tags', () => {
       ).map(({ id }) => id)
     ).toEqual([shownTag, inShownGroup]);
     expect(await foreignKeyViolations()).toEqual([]);
+  });
+});
+
+function decideOn(
+  type: 'Map' | 'Pin' | 'Note' | 'Chapter' | 'Comment',
+  id: number,
+  outcome: 'removed' | 'kept',
+  decidedAt: string
+) {
+  return db().insert(moderationDecisions).values({
+    moderatableType: type,
+    moderatableId: id,
+    outcome,
+    reason: 'Reviewed.',
+    createdAt: decidedAt
+  });
+}
+
+async function removedNote(body: string, decidedAt: string) {
+  const { noteId, commentId } = await deletedNote(body, at(1));
+
+  await db()
+    .update(notes)
+    .set({ status: 'published' })
+    .where(eq(notes.id, noteId));
+  await reportOn('Note', noteId, timestampAgo(DAY_MS, Date.parse(decidedAt)));
+  await decideOn('Note', noteId, 'removed', decidedAt);
+
+  return { noteId, commentId };
+}
+
+describe('purging content removed by moderation', () => {
+  it('purges what a decision removed once the decision can no longer be objected to, with everything in it', async () => {
+    const longAgo = timestampAgo(200 * DAY_MS);
+    const note = await removedNote('Removed note', longAgo);
+    const comment = await deletedComment('Removed comment', at(1));
+    const pinId = await deletedPin('Removed pin', at(1));
+    const mapId = await deletedMap('Removed map', at(1));
+    const pinOnMap = await deletedPin('Pin on the removed map', at(1), {
+      mapId
+    });
+    const { chapterId } = await deletedChapter('Removed chapter', at(1));
+
+    await db()
+      .update(comments)
+      .set({ status: 'published' })
+      .where(eq(comments.id, comment));
+    await db()
+      .update(pins)
+      .set({ status: 'published' })
+      .where(inArray(pins.id, [pinId, pinOnMap]));
+    await db()
+      .update(maps)
+      .set({ status: 'published' })
+      .where(eq(maps.id, mapId));
+    await db()
+      .update(chapters)
+      .set({ status: 'published' })
+      .where(eq(chapters.id, chapterId));
+    await decideOn('Comment', comment, 'removed', longAgo);
+    await decideOn('Pin', pinId, 'removed', longAgo);
+    await decideOn('Map', mapId, 'removed', longAgo);
+    await decideOn('Chapter', chapterId, 'removed', longAgo);
+
+    const { planned } = await purge();
+
+    expect(planned.noteIds).toContain(note.noteId);
+    expect(planned.commentIds).toContain(comment);
+    expect(planned.pinIds).toContain(pinId);
+    expect(planned.mapIds).toContain(mapId);
+    expect(planned.chapterIds).toContain(chapterId);
+    expect(await leftOfNotes([note.noteId])).toEqual({
+      notes: [],
+      revisions: [],
+      votes: [],
+      notifications: [],
+      comments: []
+    });
+    expect((await leftOf([comment])).comments).toEqual([]);
+    expect(
+      await db()
+        .select({ id: pins.id })
+        .from(pins)
+        .where(inArray(pins.id, [pinId, pinOnMap]))
+    ).toEqual([]);
+    expect(
+      await db().select({ id: maps.id }).from(maps).where(eq(maps.id, mapId))
+    ).toEqual([]);
+    expect(
+      await db()
+        .select({ id: chapters.id })
+        .from(chapters)
+        .where(eq(chapters.id, chapterId))
+    ).toEqual([]);
+    expect(
+      await db()
+        .select({ id: moderationDecisions.id })
+        .from(moderationDecisions)
+        .where(eq(moderationDecisions.moderatableId, note.noteId))
+    ).not.toEqual([]);
+    expect(await foreignKeyViolations()).toEqual([]);
+  });
+
+  it('keeps planned content that a report or a decision came to hold before the purge ran', async () => {
+    const longAgo = timestampAgo(200 * DAY_MS);
+    const reported = await removedNote('Reported after planning', longAgo);
+    const redecided = await removedNote(
+      'Decided again after planning',
+      longAgo
+    );
+    const planned = await planPurge(env, Date.now());
+
+    await reportOn('Note', reported.noteId, timestampAgo(0));
+    await decideOn('Note', redecided.noteId, 'removed', timestampAgo(0));
+    await purgeRecords(env, planned);
+
+    const held = [reported.noteId, redecided.noteId];
+
+    expect(planned.noteIds).toEqual(expect.arrayContaining(held));
+    expect((await leftOfNotes(held)).notes).toEqual(held.sort());
+  });
+
+  it('keeps removed content while the decision can be objected to or a report on it awaits one, and content a later decision kept', async () => {
+    const objectable = await removedNote(
+      'Objectable',
+      timestampAgo(150 * DAY_MS)
+    );
+    const reported = await removedNote(
+      'Reported again',
+      timestampAgo(200 * DAY_MS)
+    );
+    const reinstated = await removedNote(
+      'Reinstated',
+      timestampAgo(220 * DAY_MS)
+    );
+
+    await reportOn('Note', reported.noteId, timestampAgo(DAY_MS));
+    await decideOn(
+      'Note',
+      reinstated.noteId,
+      'kept',
+      timestampAgo(200 * DAY_MS)
+    );
+
+    const { planned } = await purge();
+    const kept = [objectable.noteId, reported.noteId, reinstated.noteId];
+
+    expect(planned.noteIds).toEqual([]);
+    expect((await leftOfNotes(kept)).notes).toEqual(kept.sort());
+  });
+  it('keeps removed content while an objection to its decision awaits a new one', async () => {
+    const objected = await removedNote(
+      'Objected to in time',
+      timestampAgo(200 * DAY_MS)
+    );
+    const [decision] = await db()
+      .select({ id: moderationDecisions.id })
+      .from(moderationDecisions)
+      .where(
+        and(
+          eq(moderationDecisions.moderatableType, 'Note'),
+          eq(moderationDecisions.moderatableId, objected.noteId)
+        )
+      );
+
+    await db()
+      .insert(moderationObjections)
+      .values({
+        decisionId: decision?.id ?? 0,
+        details: 'It was mine.',
+        staffMemberId: 1,
+        createdAt: timestampAgo(190 * DAY_MS)
+      });
+
+    const { planned } = await purge();
+
+    expect(planned.noteIds).not.toContain(objected.noteId);
+    expect((await leftOfNotes([objected.noteId])).notes).toEqual([
+      objected.noteId
+    ]);
+  });
+
+  it('leaves planned content to a later run when a report arrived since it checked the holds', async () => {
+    const note = await removedNote('Removed', timestampAgo(200 * DAY_MS));
+    const planned = await planPurge(env, Date.now());
+
+    await reportOn('Comment', 999_999, timestampAgo(0));
+    await purgeRecords(env, planned);
+
+    expect((await leftOfNotes([note.noteId])).notes).toEqual([note.noteId]);
+
+    for (const table of [reports, moderationDecisions, moderationObjections]) {
+      await db()
+        .update(table)
+        .set({ createdAt: timestampAgo(DAY_MS) })
+        .where(gte(table.createdAt, timestampAgo(10 * 60 * 1000)));
+    }
+    await purgeRecords(env, await planPurge(env, Date.now()));
+
+    expect((await leftOfNotes([note.noteId])).notes).toEqual([]);
   });
 });

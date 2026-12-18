@@ -8,6 +8,7 @@ import {
   asc,
   eq,
   exists,
+  gte,
   inArray,
   isNull,
   lte,
@@ -50,13 +51,16 @@ import {
   comments,
   mapRevisions,
   maps,
+  moderationDecisions,
+  moderationObjections,
   noteRevisions,
   notes,
   pinProperties,
   pinPropertyOptions,
   pinRevisionPropertyOptions,
   pinRevisions,
-  pins
+  pins,
+  reports
 } from './db/schema.ts';
 import type { Env } from './env.ts';
 import {
@@ -100,6 +104,7 @@ import {
   pinsDeletion
 } from './pins.ts';
 import { underModeration } from './reports.ts';
+import { removed } from './visibility.ts';
 import { votesOnDeletion } from './votes.ts';
 
 const IMAGES_PER_PURGE = 50;
@@ -110,6 +115,7 @@ const EXPIRED_PINS_PER_PURGE = 20;
 const EXPIRED_MAPS_PER_PURGE = 5;
 const EXPIRED_CHAPTERS_PER_PURGE = 20;
 const EXPIRED_TAGS_PER_PURGE = 100;
+const CLOCK_SKEW_MS = 60 * 1000;
 
 export type Purge = ExpiredRecords & {
   commentIds?: number[];
@@ -124,7 +130,7 @@ export type Purge = ExpiredRecords & {
 
 export type QueuedImage = { id: number; url: string };
 
-function expiredComment(db: Database, purgedAt: number) {
+function commentDeletedBefore(db: Database, purgedAt: number) {
   return and(
     eq(comments.status, 'deleted'),
     exists(
@@ -141,7 +147,13 @@ function expiredComment(db: Database, purgedAt: number) {
             )
           )
         )
-    ),
+    )
+  );
+}
+
+function expiredComment(db: Database, purgedAt: number) {
+  return and(
+    or(commentDeletedBefore(db, purgedAt), removed(comments.id, 'Comment')),
     not(underModeration(db, 'Comment', comments.id, purgedAt))
   );
 }
@@ -175,8 +187,9 @@ function expiredCommentsPurge(
     .where(
       and(
         inIds(comments.id, commentIds),
-        eq(comments.status, 'deleted'),
-        isNull(comments.currentRevisionId)
+        isNull(comments.currentRevisionId),
+        or(eq(comments.status, 'deleted'), removed(comments.id, 'Comment')),
+        not(underModeration(db, 'Comment', comments.id, purgedAt))
       )
     );
 
@@ -227,6 +240,10 @@ function noteDeletedBefore(db: Database, purgedAt: number) {
   );
 }
 
+function noteExpired(db: Database, purgedAt: number) {
+  return or(noteDeletedBefore(db, purgedAt), removed(notes.id, 'Note'));
+}
+
 async function expiredNoteIds(
   db: Database,
   purgedAt: number
@@ -234,7 +251,7 @@ async function expiredNoteIds(
   const rows = await db
     .select({ id: notes.id })
     .from(notes)
-    .where(and(noteDeletedBefore(db, purgedAt), noteUnheld(db, purgedAt)))
+    .where(and(noteExpired(db, purgedAt), noteUnheld(db, purgedAt)))
     .orderBy(asc(notes.id))
     .limit(EXPIRED_NOTES_PER_PURGE);
 
@@ -267,20 +284,22 @@ function noteDependentsPurge(db: Database, noteIds: SQLWrapper) {
 function expiredNotesPurge(
   db: Database,
   noteIds: readonly number[],
-  purgedAt: number
+  purgedAt: number,
+  unchanged: SQL
 ) {
   const expired = db
     .select({ id: notes.id })
     .from(notes)
-    .where(and(inIds(notes.id, noteIds), noteDeletedBefore(db, purgedAt)));
+    .where(and(inIds(notes.id, noteIds), noteExpired(db, purgedAt), unchanged));
   const unrevised = db
     .select({ id: notes.id })
     .from(notes)
     .where(
       and(
         inIds(notes.id, noteIds),
-        eq(notes.status, 'deleted'),
-        isNull(notes.currentRevisionId)
+        isNull(notes.currentRevisionId),
+        or(eq(notes.status, 'deleted'), removed(notes.id, 'Note')),
+        unchanged
       )
     );
 
@@ -358,6 +377,10 @@ function pinUnheld(db: Database, purgedAt: number): SQL {
   ) as SQL;
 }
 
+function pinExpired(db: Database, purgedAt: number) {
+  return or(pinDeletedBefore(db, purgedAt), removed(pins.id, 'Pin'));
+}
+
 async function expiredPinIds(
   db: Database,
   purgedAt: number
@@ -365,7 +388,7 @@ async function expiredPinIds(
   const rows = await db
     .select({ id: pins.id })
     .from(pins)
-    .where(and(pinDeletedBefore(db, purgedAt), pinUnheld(db, purgedAt)))
+    .where(and(pinExpired(db, purgedAt), pinUnheld(db, purgedAt)))
     .orderBy(asc(pins.id))
     .limit(EXPIRED_PINS_PER_PURGE);
 
@@ -391,20 +414,22 @@ function pinDependentsPurge(db: Database, pinIds: SQLWrapper) {
 function expiredPinsPurge(
   db: Database,
   pinIds: readonly number[],
-  purgedAt: number
+  purgedAt: number,
+  unchanged: SQL
 ) {
   const expired = db
     .select({ id: pins.id })
     .from(pins)
-    .where(and(inIds(pins.id, pinIds), pinDeletedBefore(db, purgedAt)));
+    .where(and(inIds(pins.id, pinIds), pinExpired(db, purgedAt), unchanged));
   const unrevised = db
     .select({ id: pins.id })
     .from(pins)
     .where(
       and(
         inIds(pins.id, pinIds),
-        eq(pins.status, 'deleted'),
-        isNull(pins.currentRevisionId)
+        isNull(pins.currentRevisionId),
+        or(eq(pins.status, 'deleted'), removed(pins.id, 'Pin')),
+        unchanged
       )
     );
 
@@ -447,6 +472,10 @@ function mapUnheld(db: Database, purgedAt: number) {
   );
 }
 
+function mapExpired(db: Database, purgedAt: number) {
+  return or(mapDeletedBefore(db, purgedAt), removed(maps.id, 'Map'));
+}
+
 async function expiredMapIds(
   db: Database,
   purgedAt: number
@@ -454,7 +483,7 @@ async function expiredMapIds(
   const rows = await db
     .select({ id: maps.id })
     .from(maps)
-    .where(and(mapDeletedBefore(db, purgedAt), mapUnheld(db, purgedAt)))
+    .where(and(mapExpired(db, purgedAt), mapUnheld(db, purgedAt)))
     .orderBy(asc(maps.id))
     .limit(EXPIRED_MAPS_PER_PURGE);
 
@@ -464,12 +493,13 @@ async function expiredMapIds(
 function expiredMapsPurge(
   db: Database,
   mapIds: readonly number[],
-  purgedAt: number
+  purgedAt: number,
+  unchanged: SQL
 ) {
   const expired = db
     .select({ id: maps.id })
     .from(maps)
-    .where(and(inIds(maps.id, mapIds), mapDeletedBefore(db, purgedAt)));
+    .where(and(inIds(maps.id, mapIds), mapExpired(db, purgedAt), unchanged));
   const pinsOnMaps = db
     .select({ id: pins.id })
     .from(pins)
@@ -484,8 +514,9 @@ function expiredMapsPurge(
     .where(
       and(
         inIds(maps.id, mapIds),
-        eq(maps.status, 'deleted'),
-        isNull(maps.currentRevisionId)
+        isNull(maps.currentRevisionId),
+        or(eq(maps.status, 'deleted'), removed(maps.id, 'Map')),
+        unchanged
       )
     );
 
@@ -546,6 +577,13 @@ function chapterUnheld(db: Database, purgedAt: number) {
   );
 }
 
+function chapterExpired(db: Database, purgedAt: number) {
+  return or(
+    chapterDeletedBefore(db, purgedAt),
+    removed(chapters.id, 'Chapter')
+  );
+}
+
 async function expiredChapterIds(
   db: Database,
   purgedAt: number
@@ -553,7 +591,7 @@ async function expiredChapterIds(
   const rows = await db
     .select({ id: chapters.id })
     .from(chapters)
-    .where(and(chapterDeletedBefore(db, purgedAt), chapterUnheld(db, purgedAt)))
+    .where(and(chapterExpired(db, purgedAt), chapterUnheld(db, purgedAt)))
     .orderBy(asc(chapters.id))
     .limit(EXPIRED_CHAPTERS_PER_PURGE);
 
@@ -563,13 +601,18 @@ async function expiredChapterIds(
 function expiredChaptersPurge(
   db: Database,
   chapterIds: readonly number[],
-  purgedAt: number
+  purgedAt: number,
+  unchanged: SQL
 ) {
   const expired = db
     .select({ id: chapters.id })
     .from(chapters)
     .where(
-      and(inIds(chapters.id, chapterIds), chapterDeletedBefore(db, purgedAt))
+      and(
+        inIds(chapters.id, chapterIds),
+        chapterExpired(db, purgedAt),
+        unchanged
+      )
     );
   const unrevised = db
     .select({ id: chapters.id })
@@ -577,8 +620,9 @@ function expiredChaptersPurge(
     .where(
       and(
         inIds(chapters.id, chapterIds),
-        eq(chapters.status, 'deleted'),
-        isNull(chapters.currentRevisionId)
+        isNull(chapters.currentRevisionId),
+        or(eq(chapters.status, 'deleted'), removed(chapters.id, 'Chapter')),
+        unchanged
       )
     );
 
@@ -701,8 +745,77 @@ export async function planPurge(env: Env, purgedAt: number): Promise<Purge> {
   };
 }
 
-export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
+async function stillUnheld(db: Database, purge: Purge): Promise<Purge> {
+  const [noteRows, pinRows, mapRows, chapterRows] = await db.batch([
+    db
+      .select({ id: notes.id })
+      .from(notes)
+      .where(
+        and(
+          inIds(notes.id, purge.noteIds ?? []),
+          noteUnheld(db, purge.purgedAt)
+        )
+      ),
+    db
+      .select({ id: pins.id })
+      .from(pins)
+      .where(
+        and(inIds(pins.id, purge.pinIds ?? []), pinUnheld(db, purge.purgedAt))
+      ),
+    db
+      .select({ id: maps.id })
+      .from(maps)
+      .where(
+        and(inIds(maps.id, purge.mapIds ?? []), mapUnheld(db, purge.purgedAt))
+      ),
+    db
+      .select({ id: chapters.id })
+      .from(chapters)
+      .where(
+        and(
+          inIds(chapters.id, purge.chapterIds ?? []),
+          chapterUnheld(db, purge.purgedAt)
+        )
+      )
+  ]);
+  const ids = (rows: { id: number }[]) => rows.map(({ id }) => id);
+
+  return {
+    ...purge,
+    noteIds: ids(noteRows),
+    pinIds: ids(pinRows),
+    mapIds: ids(mapRows),
+    chapterIds: ids(chapterRows)
+  };
+}
+
+function noModerationSince(db: Database, since: string): SQL {
+  return and(
+    notExists(
+      db
+        .select({ id: reports.id })
+        .from(reports)
+        .where(gte(reports.createdAt, since))
+    ),
+    notExists(
+      db
+        .select({ id: moderationDecisions.id })
+        .from(moderationDecisions)
+        .where(gte(moderationDecisions.createdAt, since))
+    ),
+    notExists(
+      db
+        .select({ id: moderationObjections.id })
+        .from(moderationObjections)
+        .where(gte(moderationObjections.createdAt, since))
+    )
+  ) as SQL;
+}
+
+export async function purgeRecords(env: Env, planned: Purge): Promise<void> {
   const db = database(env.DB);
+  const unchanged = noModerationSince(db, timestampAgo(CLOCK_SKEW_MS));
+  const purge = await stillUnheld(db, planned);
 
   await db.batch([
     photosOfCheckinsQueueing(
@@ -711,10 +824,15 @@ export async function purgeRecords(env: Env, purge: Purge): Promise<void> {
     ),
     ...expiredRecordsPurge(db, purge, purge.purgedAt),
     ...expiredCommentsPurge(db, purge.commentIds ?? [], purge.purgedAt),
-    ...expiredNotesPurge(db, purge.noteIds ?? [], purge.purgedAt),
-    ...expiredPinsPurge(db, purge.pinIds ?? [], purge.purgedAt),
-    ...expiredMapsPurge(db, purge.mapIds ?? [], purge.purgedAt),
-    ...expiredChaptersPurge(db, purge.chapterIds ?? [], purge.purgedAt),
+    ...expiredNotesPurge(db, purge.noteIds ?? [], purge.purgedAt, unchanged),
+    ...expiredPinsPurge(db, purge.pinIds ?? [], purge.purgedAt, unchanged),
+    ...expiredMapsPurge(db, purge.mapIds ?? [], purge.purgedAt, unchanged),
+    ...expiredChaptersPurge(
+      db,
+      purge.chapterIds ?? [],
+      purge.purgedAt,
+      unchanged
+    ),
     ...expiredTagsPurge(db, purge, purge.purgedAt),
     ...queuedImagesDeletion(db)
   ]);
