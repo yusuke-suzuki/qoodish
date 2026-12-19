@@ -26,4 +26,8 @@ export const carol = {
   image_url: ''
 };
 
-export const notFound = { title: 'NotFound', detail: 'Resource not found.' };
+export const notFound = {
+  title: 'Not Found',
+  status: 404,
+  detail: 'Resource not found.'
+};

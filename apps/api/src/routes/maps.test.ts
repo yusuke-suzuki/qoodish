@@ -769,7 +769,11 @@ describe('PUT /maps/:id', () => {
       )
     ).toEqual({
       status: 403,
-      body: { title: 'Forbidden', detail: '許可されていない操作です。' }
+      body: {
+        title: 'Forbidden',
+        status: 403,
+        detail: '許可されていない操作です。'
+      }
     });
     expect(await mapRevisionsOf(ids.ramen)).toHaveLength(before.length);
   });
@@ -1524,8 +1528,10 @@ describe('POST /maps/:mapId/journeys', () => {
     expect(await send('POST', path, 'carol')).toEqual({
       status: 409,
       body: {
-        title: 'Conflict',
-        detail: 'An unfinished journey already exists on this map.'
+        title: 'An unfinished journey already exists on this map.',
+        status: 409,
+        detail: 'An unfinished journey already exists on this map.',
+        type: 'tag:qoodish.com,2026:duplicate_unfinished_journey'
       }
     });
     expect((await send('POST', path, 'bob')).status).toBe(200);

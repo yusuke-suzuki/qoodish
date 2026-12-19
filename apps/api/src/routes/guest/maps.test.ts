@@ -32,7 +32,8 @@ const ramenMap = {
 };
 
 const badRequest = {
-  title: 'BadRequest',
+  title: 'Bad Request',
+  status: 400,
   detail: 'Invalid parameter specified.'
 };
 

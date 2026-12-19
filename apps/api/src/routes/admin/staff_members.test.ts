@@ -189,7 +189,11 @@ describe('POST /admin/staff_members', () => {
       )
     ).toEqual({
       status: 403,
-      body: { title: 'Forbidden', detail: '許可されていない操作です。' }
+      body: {
+        title: 'Forbidden',
+        status: 403,
+        detail: '許可されていない操作です。'
+      }
     });
     expect(await counts()).toEqual(before);
   });
@@ -306,9 +310,12 @@ describe('DELETE /admin/staff_members/:staff_member_id/roles/:id', () => {
     ).toEqual({
       status: 422,
       body: {
-        title: 'UnprocessableContent',
+        title:
+          '操作者が変更対象の担当者本人のため、ロールの削除や取り消しはできません。ほかの管理者に依頼してください。',
+        status: 422,
         detail:
-          '操作者が変更対象の担当者本人のため、ロールの削除や取り消しはできません。ほかの管理者に依頼してください。'
+          '操作者が変更対象の担当者本人のため、ロールの削除や取り消しはできません。ほかの管理者に依頼してください。',
+        type: 'tag:qoodish.com,2026:staff_self_change'
       }
     });
     expect((await asAdministrator('GET', '/admin/staff_members')).status).toBe(
@@ -362,9 +369,12 @@ describe('POST /admin/staff_members/:staff_member_id/revocation', () => {
     ).toEqual({
       status: 422,
       body: {
-        title: 'UnprocessableContent',
+        title:
+          'Operator is the staff member being changed. Ask another administrator to remove your roles or revoke you.',
+        status: 422,
         detail:
-          'Operator is the staff member being changed. Ask another administrator to remove your roles or revoke you.'
+          'Operator is the staff member being changed. Ask another administrator to remove your roles or revoke you.',
+        type: 'tag:qoodish.com,2026:staff_self_change'
       }
     });
     expect((await stored(STAFF.administrator.email))?.revokedAt).toBeNull();

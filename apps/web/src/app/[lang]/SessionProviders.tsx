@@ -1,14 +1,10 @@
 import type { ReactNode } from 'react';
-import type {
-  CursorPage,
-  Notification,
-  Profile
-} from '../../../types/index.ts';
+import type { CursorPage, Notification } from '../../../types/index.ts';
 import AuthProvider from '../../components/auth/AuthProvider.tsx';
 import PushSubscriptionSync from '../../components/auth/PushSubscriptionSync.tsx';
 import TermsRevisionNotice from '../../components/legal/TermsRevisionNotice.tsx';
 import { getServerAuthState } from '../../lib/auth.ts';
-import { getMyProfile, getNotifications } from '../../lib/users.ts';
+import { getMyAccount, getNotifications } from '../../lib/users.ts';
 import { pendingTermsRevision } from '../../utils/getLegalDocument.ts';
 import AccountProviders from './AccountProviders.tsx';
 
@@ -19,9 +15,11 @@ type Props = {
 
 export default async function SessionProviders({ children, lang }: Props) {
   const { authenticated, pending, uid, token } = await getServerAuthState();
-  const profilePromise = authenticated
-    ? getMyProfile(lang, token)
-    : Promise.resolve<Profile | null>(null);
+  const accountPromise = getMyAccount(lang, authenticated ? token : undefined);
+  const profilePromise = accountPromise.then(({ profile }) => profile);
+  const unregisteredPromise = accountPromise.then(
+    ({ unregistered }) => unregistered
+  );
   // The bell is chrome, drawn above every error boundary: an outage there
   // must cost the unread count, not the page.
   const noNotifications: CursorPage<Notification> = {
@@ -34,6 +32,7 @@ export default async function SessionProviders({ children, lang }: Props) {
 
   return (
     <AuthProvider
+      unregisteredPromise={unregisteredPromise}
       serverAuthenticated={authenticated}
       serverPending={pending}
       serverUid={uid ?? null}

@@ -112,6 +112,8 @@
   "name is required": "名前を入力してください。",
   "biography is required": "自己紹介を入力してください。",
   "edit profile": "プロフィールを編集",
+  "choose your name": "名前を決めてください",
+  "choose your name description": "名前は、あなたが共有した地図やノートに表示されます。あとからプロフィールで変更できます。",
   "name": "名前",
   "biography": "自己紹介",
   "map": "地図",

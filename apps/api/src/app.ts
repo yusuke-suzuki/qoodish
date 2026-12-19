@@ -1,8 +1,10 @@
-import { Hono } from 'hono';
+import type { Problem } from '@qoodish/api-contract';
+import { type Context, Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { except } from 'hono/combine';
 import { HTTPException } from 'hono/http-exception';
 import { languageDetector } from 'hono/language';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AccessClaims } from './auth/access.ts';
 import {
@@ -13,7 +15,7 @@ import {
 } from './auth/firebase.ts';
 import type { Database } from './db/client.ts';
 import type { Env } from './env.ts';
-import { ApiError } from './errors.ts';
+import { ApiError, statusProblem } from './errors.ts';
 import { DEFAULT_LOCALE, LOCALES, type Locale } from './i18n/index.ts';
 import { authenticateStaff } from './middleware/authenticate-staff.ts';
 import { provideDatabase } from './middleware/provide-database.ts';
@@ -57,6 +59,14 @@ export type AppOptions = {
 };
 
 const ID_TOKEN_EXEMPT_PATHS = ['/', '/healthcheck', '/guest/*', '/admin/*'];
+
+function problem(
+  c: Context,
+  body: Problem,
+  status: ContentfulStatusCode
+): Response {
+  return c.json(body, status, { 'Content-Type': 'application/problem+json' });
+}
 
 export function createApp(options: AppOptions = {}) {
   const app = new Hono<AppEnv>({ strict: false });
@@ -133,7 +143,7 @@ export function createApp(options: AppOptions = {}) {
       `No route matches [${c.req.method}] '${c.req.path}'`
     );
 
-    return c.json(error.body(c.get('language')), error.status);
+    return problem(c, error.body(c.get('language')), error.status);
   });
 
   app.onError((error, c) => {
@@ -144,18 +154,19 @@ export function createApp(options: AppOptions = {}) {
         console.error(error);
       }
 
-      return c.json(error.body(locale), error.status);
+      return problem(c, error.body(locale), error.status);
     }
 
     if (error instanceof HTTPException) {
       const apiError = ApiError.fromStatus(error.status);
 
       if (apiError) {
-        return c.json(apiError.body(locale), apiError.status);
+        return problem(c, apiError.body(locale), apiError.status);
       }
 
-      return c.json(
-        { title: 'HttpError', detail: error.message || String(error.status) },
+      return problem(
+        c,
+        statusProblem(error.status, error.message || String(error.status)),
         error.status
       );
     }
@@ -163,7 +174,7 @@ export function createApp(options: AppOptions = {}) {
     console.error(error);
     const internal = new ApiError('InternalServerError');
 
-    return c.json(internal.body(locale), internal.status);
+    return problem(c, internal.body(locale), internal.status);
   });
 
   return app;

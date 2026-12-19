@@ -141,7 +141,8 @@ describe('POST /images', () => {
       expect(res).toEqual({
         status: 500,
         body: {
-          title: 'InternalServerError',
+          title: 'Internal Server Error',
+          status: 500,
           detail: 'The request has failed due to some unknown error.'
         }
       });
@@ -162,7 +163,7 @@ describe('POST /images', () => {
     const res = await send('POST', '/images', 'alice');
 
     expect(res.status).toBe(500);
-    expect(res.body.title).toBe('InternalServerError');
+    expect(res.body.title).toBe('Internal Server Error');
     expect(await imagesOf(ids.alice)).toEqual(before);
   });
 

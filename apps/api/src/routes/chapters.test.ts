@@ -120,7 +120,11 @@ describe('chapters', () => {
         await get(`/chapters?next_timestamp=${nextTimestamp}`, 'bob', 'en')
       ).toEqual({
         status: 400,
-        body: { title: 'BadRequest', detail: 'Invalid parameter specified.' }
+        body: {
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Invalid parameter specified.'
+        }
       });
     }
   });
