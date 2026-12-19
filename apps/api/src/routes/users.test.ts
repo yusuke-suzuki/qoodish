@@ -14,7 +14,7 @@ import {
   notes,
   pins
 } from '../db/schema.ts';
-import { get, idsOf, send } from '../test/client.ts';
+import { get, idsOf, send, sendEmptyJson } from '../test/client.ts';
 import { accountOf } from '../test/records.ts';
 import { dave, seedDave, seedRelations } from '../test/relations.ts';
 import { alice, notFound } from '../test/serialized.ts';
@@ -141,6 +141,73 @@ describe('POST /users', () => {
     );
   });
 
+  it('creates the user with the name the request chooses', async () => {
+    const chosen = await send(
+      'POST',
+      '/users',
+      { sub: 'frank' },
+      {
+        name: 'Frank'
+      }
+    );
+    const overridden = await send(
+      'POST',
+      '/users',
+      { sub: 'grace', name: 'Grace Google' },
+      { name: 'Grace' }
+    );
+
+    expect(chosen).toMatchObject({ status: 200, body: { name: 'Frank' } });
+    expect((await accountOf('frank'))?.maps[0]?.name).toBe("Frank's map");
+    expect(overridden).toMatchObject({ status: 200, body: { name: 'Grace' } });
+  });
+
+  it('takes an empty JSON request body as choosing nothing', async () => {
+    const { status, body } = await sendEmptyJson('POST', '/users', {
+      sub: 'heidi',
+      name: 'Heidi'
+    });
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ name: 'Heidi' });
+  });
+
+  it('keeps the name of an existing user whatever the request chooses', async () => {
+    const { status, body } = await send('POST', '/users', 'eve', {
+      name: 'Renamed'
+    });
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ name: 'Eve' });
+    expect((await accountOf('eve'))?.revisions).toHaveLength(1);
+  });
+
+  it('answers 422 and creates nothing for a blank or long chosen name', async () => {
+    expect(
+      await send('POST', '/users', { sub: 'blank' }, { name: '  ' })
+    ).toEqual({
+      status: 422,
+      body: {
+        title: 'Name is required.',
+        status: 422,
+        detail: 'Name is required.',
+        type: 'tag:qoodish.com,2026:user_name_required'
+      }
+    });
+    expect(
+      await send('POST', '/users', { sub: 'blank' }, { name: 'a'.repeat(51) })
+    ).toEqual({
+      status: 422,
+      body: {
+        title: 'Name is too long. (Max: 50)',
+        status: 422,
+        detail: 'Name is too long. (Max: 50)',
+        type: 'tag:qoodish.com,2026:user_name_exceed'
+      }
+    });
+    expect(await accountOf('blank')).toBeUndefined();
+  });
+
   it('answers 422 and creates nothing without a name', async () => {
     const { status, body } = await send('POST', '/users', {
       sub: 'nameless',
@@ -149,8 +216,10 @@ describe('POST /users', () => {
 
     expect(status).toBe(422);
     expect(body).toEqual({
-      title: 'UnprocessableContent',
-      detail: 'Name is required.'
+      title: 'Name is required.',
+      status: 422,
+      detail: 'Name is required.',
+      type: 'tag:qoodish.com,2026:user_name_required'
     });
     expect(await accountOf('nameless')).toBeUndefined();
   });

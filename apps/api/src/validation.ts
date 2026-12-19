@@ -1,4 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
+import type { Env } from 'hono';
+import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 import { decodeCursor } from './cursor.ts';
 import { uniqueIds } from './db/client.ts';
@@ -28,6 +30,34 @@ export function jsonBody<Schema extends z.ZodType>(schema: Schema) {
     if (!result.success) {
       throw rejection(result.error.issues);
     }
+  });
+}
+
+export function optionalJsonBody<Schema extends z.ZodType>(schema: Schema) {
+  return createMiddleware<
+    Env,
+    string,
+    { in: { json: z.input<Schema> }; out: { json: z.output<Schema> } }
+  >(async (c, next) => {
+    const text = await c.req.text();
+    let value: unknown = {};
+
+    if (text !== '') {
+      try {
+        value = JSON.parse(text);
+      } catch {
+        throw new ApiError('BadRequest');
+      }
+    }
+
+    const result = await schema.safeParseAsync(value);
+
+    if (!result.success) {
+      throw rejection(result.error.issues);
+    }
+
+    c.req.addValidatedData('json', result.data as object);
+    await next();
   });
 }
 
