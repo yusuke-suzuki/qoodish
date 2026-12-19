@@ -9,9 +9,11 @@ import {
   decideReport,
   getReport,
   grantRole,
+  listPendingObjections,
   listPendingReports,
   listRoles,
   listStaffMembers,
+  recordObjection,
   revokeStaffMember,
   unassignRole
 } from './api.ts';
@@ -22,6 +24,7 @@ import {
   type Locale,
   preferredLocale
 } from './i18n/index.ts';
+import { parseObjection, seenObjection } from './objections.ts';
 import {
   type DecisionInput,
   parseDecision,
@@ -33,6 +36,10 @@ import { STYLES } from './styles.ts';
 import { AssetDocument, READY_SELECTOR } from './views/AssetDocument.tsx';
 import { AssetList } from './views/AssetList.tsx';
 import { Message } from './views/Message.tsx';
+import {
+  type ObjectionFormState,
+  ObjectionList
+} from './views/ObjectionList.tsx';
 import { type DecisionFormState, ReportDetail } from './views/ReportDetail.tsx';
 import { ReportList } from './views/ReportList.tsx';
 import { type GrantFormState, StaffList } from './views/StaffList.tsx';
@@ -173,6 +180,28 @@ async function renderReport(
       form={form}
     />,
     status
+  );
+}
+
+async function renderObjections(
+  c: Context<AppEnv>,
+  locale: Locale,
+  form?: ObjectionFormState
+) {
+  const result = await listPendingObjections(apiContext(c, locale));
+
+  if (!result.ok) {
+    return refused(c, locale, result.status);
+  }
+
+  return c.html(
+    <ObjectionList
+      locale={locale}
+      timeZone={c.env.TIME_ZONE}
+      objections={result.data}
+      form={form}
+    />,
+    form?.error ? 422 : 200
   );
 }
 
@@ -344,13 +373,17 @@ app.post('/:lang/reports/:id{[0-9]+}/decision', async (c) => {
       {
         outcome: null,
         reason,
-        error: dictionaryFor(locale).invalidDecision
+        error: dictionaryFor(locale).invalidDecision,
+        objectionId: seenObjection(body.objection_id)
       },
       422
     );
   }
 
-  const result = await decideReport(apiContext(c, locale), reportId, decision);
+  const result = await decideReport(apiContext(c, locale), reportId, {
+    ...decision,
+    objection_id: seenObjection(body.objection_id)
+  });
 
   if (!result.ok && result.status === 403) {
     return forbidden(c, locale);
@@ -380,6 +413,49 @@ app.post('/:lang/reports/:id{[0-9]+}/decision', async (c) => {
   );
 
   return c.redirect(`/${locale}/reports?decided=${reportId}`, 303);
+});
+
+app.get('/:lang/objections', (c) => renderObjections(c, localeOf(c)));
+
+app.post('/:lang/objections', async (c) => {
+  const locale = localeOf(c);
+  const dict = dictionaryFor(locale);
+  const body = await c.req.parseBody();
+  const form = {
+    decisionId: typeof body.decision_id === 'string' ? body.decision_id : '',
+    details: typeof body.details === 'string' ? body.details : ''
+  };
+  const objection = parseObjection(body.decision_id, body.details);
+
+  if (!objection) {
+    return renderObjections(c, locale, {
+      ...form,
+      error: dict.invalidObjection
+    });
+  }
+
+  const result = await recordObjection(apiContext(c, locale), objection);
+
+  if (!result.ok && result.status === 403) {
+    return forbidden(c, locale);
+  }
+
+  if (!result.ok) {
+    return renderObjections(c, locale, {
+      ...form,
+      error:
+        result.status === 404
+          ? dict.decisionNotFound
+          : (result.detail ?? dict.invalidObjection)
+    });
+  }
+
+  return c.redirect(
+    result.data.report_id === null
+      ? `/${locale}/objections`
+      : `/${locale}/reports/${result.data.report_id}`,
+    303
+  );
 });
 
 app.get('/:lang/staff', (c) => renderStaff(c, localeOf(c)));

@@ -14,6 +14,7 @@ export type DecisionFormState = {
   outcome: ModerationOutcome | null;
   reason: string;
   error: string | null;
+  objectionId?: number | null;
 };
 
 const EMPTY_FORM: DecisionFormState = {
@@ -174,8 +175,28 @@ export function ReportDetail({
         )}
       </section>
 
+      {report.pending_objection && (
+        <section class="card">
+          <h2>{dict.pendingObjection}</h2>
+          <p class="muted">
+            {`${dict.objectionTitle(report.pending_objection.decision_id)} · ${report.pending_objection.recorded_by} · ${format(report.pending_objection.created_at)}`}
+          </p>
+          <p class="prewrap">{report.pending_objection.details}</p>
+          <p class="muted">{dict.pendingObjectionHelp}</p>
+        </section>
+      )}
+
       <section class="card">
         <form method="post" action={`/${locale}/reports/${report.id}/decision`}>
+          <input
+            type="hidden"
+            name="objection_id"
+            value={String(
+              (form.objectionId === undefined
+                ? report.pending_objection?.id
+                : form.objectionId) ?? ''
+            )}
+          />
           <fieldset>
             <legend>
               <h2>{dict.decision}</h2>

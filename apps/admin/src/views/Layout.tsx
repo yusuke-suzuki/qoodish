@@ -31,6 +31,7 @@ export function Layout({ locale, title, path, children }: Props) {
             </a>
             <nav class="site-nav">
               <a href={`/${locale}/reports`}>{dict.navReports}</a>
+              <a href={`/${locale}/objections`}>{dict.navObjections}</a>
               <a href={`/${locale}/staff`}>{dict.navStaff}</a>
               <a href={`/${locale}/assets`}>{dict.navAssets}</a>
               <a href={`/${other}${path}`} hreflang={other} lang={other}>
