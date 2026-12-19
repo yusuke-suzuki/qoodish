@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { test as base, expect } from '@playwright/test';
 import {
   createAccount,
@@ -8,15 +9,37 @@ import {
 
 const ERROR_REPORT_PATH = '/api/errors';
 
+const TERMS_ACKNOWLEDGED_KEY = 'qoodish.termsRevisionAcknowledged.v1';
+
+const newestTermsRevision =
+  readdirSync(new URL('../src/content/legal/terms/', import.meta.url))
+    .map((file) => file.split('.')[0])
+    .sort()
+    .at(-1) ?? '';
+
 // Each call signs the page in as an account nobody else has used, so tests
 // that write never see one another's records.
 type SignIn = (path?: string) => Promise<{ email: string }>;
 
 export const test = base.extend<{
+  termsRevisionAcknowledged: undefined;
   pageErrors: string[];
   errorReports: string[];
   signIn: SignIn;
 }>({
+  // Until a revision of the Terms takes effect, a signed-in page announces it
+  // in a snackbar that stays until dismissed, over whatever a test clicks.
+  termsRevisionAcknowledged: [
+    async ({ page }, use) => {
+      await page.addInitScript(
+        ([key, effectiveOn]) => window.localStorage.setItem(key, effectiveOn),
+        [TERMS_ACKNOWLEDGED_KEY, newestTermsRevision]
+      );
+
+      await use(undefined);
+    },
+    { auto: true }
+  ],
   signIn: async ({ page, baseURL }, use) => {
     test.skip(
       Boolean(process.env.E2E_BASE_URL),
