@@ -21,6 +21,13 @@ const globalStyles = css`
   .pac-container {
     z-index: 1300 !important;
   }
+
+  .notistack-SnackbarContainer {
+    margin-bottom: max(
+      var(--bottom-nav-clearance, 0px),
+      var(--fab-clearance, 0px)
+    );
+  }
 `;
 
 const inputGlobalStyles = <GlobalStyles styles={globalStyles} />;

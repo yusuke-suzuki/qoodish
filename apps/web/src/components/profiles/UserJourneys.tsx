@@ -1,7 +1,7 @@
 'use client';
 
 import { DirectionsWalk, HistoryEdu } from '@mui/icons-material';
-import { Button, Fab, Grid, Menu } from '@mui/material';
+import { Button, Fab, GlobalStyles, Grid, Menu } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { type MouseEvent, useState } from 'react';
@@ -21,6 +21,8 @@ import RecordPastJourneyDialog from '../journeys/RecordPastJourneyDialog.tsx';
 import { BOTTOM_NAV_HEIGHT } from '../layouts/BottomNav.tsx';
 
 const FAB_CLEARANCE = 10;
+const FAB_HEIGHT = 48;
+const FAB_BOTTOM = { xs: BOTTOM_NAV_HEIGHT + 16, md: 16 };
 
 function UserJourneys({
   journeys: initialJourneys
@@ -113,6 +115,16 @@ function UserJourneys({
         />
       ) : (
         <>
+          <GlobalStyles
+            styles={(theme) => ({
+              ':root': {
+                '--fab-clearance': `${FAB_BOTTOM.md + FAB_HEIGHT}px`,
+                [theme.breakpoints.down('md')]: {
+                  '--fab-clearance': `${FAB_BOTTOM.xs + FAB_HEIGHT}px`
+                }
+              }
+            })}
+          />
           <Fab
             variant="extended"
             color="secondary"
@@ -120,7 +132,7 @@ function UserJourneys({
             sx={{
               position: 'fixed',
               right: 16,
-              bottom: { xs: BOTTOM_NAV_HEIGHT + 16, md: 16 }
+              bottom: FAB_BOTTOM
             }}
           >
             <HistoryEdu sx={{ mr: 1 }} />
