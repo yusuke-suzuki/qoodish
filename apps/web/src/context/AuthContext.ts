@@ -10,6 +10,7 @@ type ContextProps = {
   setSignInRequired: (value: boolean) => void;
   signOut: () => Promise<void>;
   addSignOutCleanup: (cleanup: SignOutCleanup) => () => void;
+  expectSignIn: () => () => void;
 };
 
 const AuthContext = createContext<ContextProps>({
@@ -19,7 +20,8 @@ const AuthContext = createContext<ContextProps>({
   signInRequired: false,
   setSignInRequired: () => {},
   signOut: async () => {},
-  addSignOutCleanup: () => () => {}
+  addSignOutCleanup: () => () => {},
+  expectSignIn: () => () => {}
 });
 
 export default AuthContext;

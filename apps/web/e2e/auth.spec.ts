@@ -45,8 +45,10 @@ test('asks a new email-link user for a name before registering them', async ({
   await visitSignInLink(page, '/en', email);
 
   const dialog = page.getByRole('dialog', { name: 'Choose Your Name' });
+  const signedIn = page.getByText('Signed in.');
 
   await expect(dialog).toBeVisible();
+  await expect(signedIn).toHaveCount(0);
 
   await page.goto('/en');
 
@@ -56,6 +58,7 @@ test('asks a new email-link user for a name before registering them', async ({
   await dialog.getByRole('button', { name: 'Save' }).click();
 
   await expect(dialog).toBeHidden();
+  await expect(signedIn).toBeVisible();
   await expectSignedIn(page);
 
   await page.reload();
