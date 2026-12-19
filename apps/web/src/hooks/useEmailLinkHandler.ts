@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import { useParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { emailLinkFlow } from '../utils/emailLinkFlow.ts';
 import useDictionary from './useDictionary.ts';
 
@@ -20,6 +20,7 @@ type Dictionary = { [key: string]: string };
 
 type Args = {
   isLoading: boolean;
+  expectSignIn: () => () => void;
 };
 
 async function linkEmailProvider(
@@ -86,7 +87,8 @@ async function reauthAndChangeEmail(
 async function completeEmailSignIn(
   auth: Auth,
   currentUrl: string,
-  dictionary: Dictionary
+  dictionary: Dictionary,
+  expectSignIn: () => () => void
 ) {
   let email = window.localStorage.getItem('emailForSignIn');
 
@@ -96,20 +98,23 @@ async function completeEmailSignIn(
 
   if (!email) return;
 
+  const cancelSignIn = expectSignIn();
+
   try {
     await signInWithEmailLink(auth, email, currentUrl);
     window.localStorage.removeItem('emailForSignIn');
-    enqueueSnackbar(dictionary['sign in success'], { variant: 'success' });
   } catch (err) {
     console.error(err);
+    cancelSignIn();
     enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
   }
 }
 
-export default function useEmailLinkHandler({ isLoading }: Args) {
+export default function useEmailLinkHandler({ isLoading, expectSignIn }: Args) {
   const params = useParams<{ lang: string }>();
   const dictionary = useDictionary();
   const handledRef = useRef(false);
+  const startSignIn = useEffectEvent(expectSignIn);
 
   const lang = params?.lang ?? 'en';
   const basePath = `/${lang}`;
@@ -132,7 +137,7 @@ export default function useEmailLinkHandler({ isLoading }: Args) {
     handledRef.current = true;
 
     if (flow === 'signIn') {
-      completeEmailSignIn(auth, currentUrl, dictionary);
+      completeEmailSignIn(auth, currentUrl, dictionary, startSignIn);
       return;
     }
 
