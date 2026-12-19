@@ -165,6 +165,8 @@ export const en = {
     'This decision did not remove content in answer to a report, so it cannot be objected to. Check the decision number.',
   objection_already_decided:
     'This decision answered an objection to the same content, and an objection is decided only once.',
+  objection_period_over:
+    'The period for objecting to this decision has ended, so an objection to it can no longer be recorded.',
   objection_already_pending:
     'An objection to this decision has already been recorded. Answer it by recording a decision on its report.',
 

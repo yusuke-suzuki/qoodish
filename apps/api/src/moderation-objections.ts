@@ -40,22 +40,78 @@ import type { ActingStaffMember } from './staff-members.ts';
 
 const OBJECTABLE_FOR_MONTHS = 6;
 
-export function objectableSince(at: number): number {
-  const now = new Date(at);
-  const since = new Date(at);
+const JAPAN_UTC_OFFSET_MS = 9 * 60 * 60 * 1000;
 
-  since.setUTCDate(1);
-  since.setUTCMonth(since.getUTCMonth() - OBJECTABLE_FOR_MONTHS);
-  since.setUTCDate(
-    Math.min(
-      now.getUTCDate(),
-      new Date(
-        Date.UTC(since.getUTCFullYear(), since.getUTCMonth() + 1, 0)
-      ).getUTCDate()
-    )
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const RECORDING_GRACE_MS = 14 * DAY_MS;
+
+const OBJECTION_PERIOD_INTRODUCED_AT = Date.parse('2027-01-08T00:00:00+09:00');
+
+type CalendarDay = { year: number; month: number; day: number };
+
+function dayInJapan(at: number): CalendarDay {
+  const local = new Date(at + JAPAN_UTC_OFFSET_MS);
+
+  return {
+    year: local.getUTCFullYear(),
+    month: local.getUTCMonth(),
+    day: local.getUTCDate()
+  };
+}
+
+function shiftedByMonths(
+  { year, month, day }: CalendarDay,
+  months: number
+): CalendarDay {
+  const first = new Date(Date.UTC(year, month + months, 1));
+  const length = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+
+  return {
+    year: first.getUTCFullYear(),
+    month: first.getUTCMonth(),
+    day: Math.min(day, length)
+  };
+}
+
+function startInJapan({ year, month, day }: CalendarDay): number {
+  return Date.UTC(year, month, day) - JAPAN_UTC_OFFSET_MS;
+}
+
+function periodStart(decidedAt: number): CalendarDay {
+  return dayInJapan(Math.max(decidedAt, OBJECTION_PERIOD_INTRODUCED_AT));
+}
+
+export function lastObjectableDay(decidedAt: number): string {
+  const last = shiftedByMonths(periodStart(decidedAt), OBJECTABLE_FOR_MONTHS);
+
+  return new Date(startInJapan(last) + JAPAN_UTC_OFFSET_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export function objectableUntil(decidedAt: number): number {
+  return (
+    startInJapan(
+      shiftedByMonths(periodStart(decidedAt), OBJECTABLE_FOR_MONTHS)
+    ) + DAY_MS
   );
+}
 
-  return since.getTime();
+export function heldUntil(decidedAt: number): number {
+  return objectableUntil(decidedAt) + RECORDING_GRACE_MS;
+}
+
+export function heldSince(at: number): number {
+  if (at < heldUntil(OBJECTION_PERIOD_INTRODUCED_AT)) {
+    return 0;
+  }
+
+  return startInJapan(
+    shiftedByMonths(dayInJapan(at - RECORDING_GRACE_MS), -OBJECTABLE_FOR_MONTHS)
+  );
 }
 
 const objected = alias(moderationDecisions, 'objected');
@@ -235,7 +291,7 @@ export function latestDecisionOn(
   );
 }
 
-function answersObjection(db: Database): SQL {
+export function answersObjection(db: Database): SQL {
   return isNotNull(
     objectionOn(
       db,
@@ -251,6 +307,21 @@ function objectable(db: Database): SQL {
   ) as SQL;
 }
 
+export function removalInForce(db: Database): SQL {
+  return and(
+    eq(moderationDecisions.outcome, 'removed'),
+    not(superseded(db))
+  ) as SQL;
+}
+
+function openToObjection(db: Database): SQL {
+  return and(
+    removalInForce(db),
+    objectable(db),
+    not(answersObjection(db))
+  ) as SQL;
+}
+
 export async function recordObjection(
   db: Database,
   staffMember: ActingStaffMember,
@@ -259,6 +330,7 @@ export async function recordObjection(
   const decision = first(
     await db
       .select({
+        createdAt: moderationDecisions.createdAt,
         superseded: superseded(db).mapWith(Boolean).as('superseded'),
         objectable: objectable(db).mapWith(Boolean).as('objectable'),
         answersObjection: answersObjection(db)
@@ -276,6 +348,8 @@ export async function recordObjection(
     refused.push('objection_decision_not_objectable');
   } else if (decision.answersObjection) {
     refused.push('objection_already_decided');
+  } else if (Date.now() >= heldUntil(Date.parse(decision.createdAt))) {
+    refused.push('objection_period_over');
   }
 
   if (refused.length > 0) {
@@ -295,12 +369,7 @@ export async function recordObjection(
         })
         .from(moderationDecisions)
         .where(
-          and(
-            eq(moderationDecisions.id, input.decisionId),
-            not(superseded(db)),
-            objectable(db),
-            not(answersObjection(db))
-          )
+          and(eq(moderationDecisions.id, input.decisionId), openToObjection(db))
         )
     )
     .returning({ id: moderationObjections.id })

@@ -1,6 +1,14 @@
 import { env } from 'cloudflare:test';
 import { and, eq, inArray } from 'drizzle-orm';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
 import {
   completeImageDeletions,
   deleteImagesAtCloudflare,
@@ -33,6 +41,7 @@ import {
   milestoneRestorations,
   milestones,
   moderationDecisions,
+  moderationObjections,
   noteRevisionImages,
   noteRevisions,
   notes,
@@ -60,12 +69,22 @@ const DAY_MS = 24 * HOUR_MS;
 const IMAGES_URL =
   'https://api.cloudflare.com/client/v4/accounts/test-account/images/v1/qoodish/';
 
+const AFTER_OBJECTIONS_TO_EARLIER_DECISIONS = Date.parse(
+  '2028-01-01T00:00:00Z'
+);
+
 beforeAll(async () => {
   await seedWorld(env.DB);
   await seedMe(env.DB);
 });
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(AFTER_OBJECTIONS_TO_EARLIER_DECISIONS);
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -480,13 +499,36 @@ async function reportComment(commentId: number, reportedAt: string) {
   });
 }
 
-async function decideOnComment(commentId: number, decidedAt: string) {
+async function decideOnComment(
+  commentId: number,
+  decidedAt: string,
+  outcome: 'kept' | 'removed' = 'removed'
+) {
   await db().insert(moderationDecisions).values({
     moderatableType: 'Comment',
     moderatableId: commentId,
-    outcome: 'kept',
+    outcome,
     reason: 'Fine.',
     createdAt: decidedAt
+  });
+}
+
+async function objectTo(commentId: number, objectedAt: string) {
+  const [objected] = await db()
+    .select({ id: moderationDecisions.id })
+    .from(moderationDecisions)
+    .where(
+      and(
+        eq(moderationDecisions.moderatableType, 'Comment'),
+        eq(moderationDecisions.moderatableId, commentId)
+      )
+    );
+
+  await db().insert(moderationObjections).values({
+    decisionId: objected.id,
+    details: 'Please review again',
+    staffMemberId: 1,
+    createdAt: objectedAt
   });
 }
 
@@ -543,13 +585,29 @@ describe('purging deleted comments', () => {
       timestampAgo(DAY_MS + HOUR_MS)
     );
 
-    await reportComment(longDecided, timestampAgo(200 * DAY_MS));
-    await decideOnComment(longDecided, timestampAgo(190 * DAY_MS));
+    const kept = await deletedComment(
+      'Kept on report',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+
+    await reportComment(longDecided, timestampAgo(230 * DAY_MS));
+    await decideOnComment(longDecided, timestampAgo(220 * DAY_MS));
+    await reportComment(kept, timestampAgo(30 * DAY_MS));
+    await decideOnComment(kept, timestampAgo(20 * DAY_MS), 'kept');
+
+    const upheld = await deletedComment(
+      'Removal upheld long after it was made',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+    await reportComment(upheld, timestampAgo(230 * DAY_MS));
+    await decideOnComment(upheld, timestampAgo(220 * DAY_MS));
+    await objectTo(upheld, timestampAgo(40 * DAY_MS));
+    await decideOnComment(upheld, timestampAgo(10 * DAY_MS));
 
     const { planned } = await purge();
 
-    expect(planned.commentIds).toEqual([expired, longDecided]);
-    expect(await leftOf([expired, recent, longDecided])).toEqual({
+    expect(planned.commentIds).toEqual([expired, longDecided, kept, upheld]);
+    expect(await leftOf([expired, recent, longDecided, kept, upheld])).toEqual({
       comments: [recent],
       revisions: [recent],
       votes: [recent],
@@ -574,16 +632,31 @@ describe('purging deleted comments', () => {
       timestampAgo(DAY_MS + HOUR_MS)
     );
 
+    const unreported = await deletedComment(
+      'Removed without a report',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+
     await reportComment(pending, timestampAgo(2 * DAY_MS));
     await reportComment(objectable, timestampAgo(30 * DAY_MS));
     await decideOnComment(objectable, timestampAgo(20 * DAY_MS));
+    await decideOnComment(unreported, timestampAgo(20 * DAY_MS));
+
+    const upheld = await deletedComment(
+      'Removal upheld on objection',
+      timestampAgo(DAY_MS + HOUR_MS)
+    );
+    await reportComment(upheld, timestampAgo(30 * DAY_MS));
+    await decideOnComment(upheld, timestampAgo(20 * DAY_MS));
+    await objectTo(upheld, timestampAgo(15 * DAY_MS));
+    await decideOnComment(upheld, timestampAgo(10 * DAY_MS));
 
     const { planned } = await purge();
 
     expect(planned.commentIds).toEqual([]);
-    expect((await leftOf([pending, objectable])).comments).toEqual(
-      [pending, objectable].sort()
-    );
+    expect(
+      (await leftOf([pending, objectable, unreported, upheld])).comments
+    ).toEqual([pending, objectable, unreported, upheld].sort());
   });
 
   it('keeps a planned comment that was restored before the purge ran', async () => {
