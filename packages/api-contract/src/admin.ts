@@ -37,6 +37,17 @@ export type ReportedContent = {
   image_urls: string[];
 };
 
+export type ModerationObjection = {
+  id: number;
+  decision_id: number;
+  report_id: number | null;
+  moderatable_type: ModeratableType;
+  moderatable_id: number;
+  details: string;
+  recorded_by: string;
+  created_at: IsoTimestamp;
+};
+
 export type ReportDetail = Report & {
   status: ReportStatus;
   locale: string;
@@ -50,6 +61,7 @@ export type ReportDetail = Report & {
   edited_since_filed: boolean;
   decisions: ReviewedDecision[];
   other_pending_reports: Report[];
+  pending_objection: ModerationObjection | null;
 };
 
 export type StaffRole = {

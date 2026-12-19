@@ -24,6 +24,11 @@ const DEFAULT_MESSAGE_KEYS: Record<ErrorTitle, MessageKey> = {
 };
 
 const STATE_CONFLICTS: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  'objection_already_decided',
+  'objection_already_pending',
+  'objection_decision_not_objectable',
+  'objection_decision_superseded',
+  'decision_objection_changed',
   'decision_target_gone',
   'decision_target_present',
   'duplicate_bookmark',

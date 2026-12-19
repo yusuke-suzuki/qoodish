@@ -152,8 +152,21 @@ export const en = {
     'Target is gone. Choose "Close because the content is gone" instead.',
   decision_target_present:
     'Target is still there. Choose "Keep the content" or "Remove the content" instead.',
+  decision_objection_changed:
+    'The objection to this content has changed since you opened the report. Reload the report and decide again with it in view.',
   decision_type_unremovable:
     'Target type is an account or a journal, which cannot be removed. Choose "Keep the content" instead.',
+
+  objection_decision_superseded:
+    'A later decision on this content has replaced this one. Check the latest decision on the content before recording the objection.',
+  objection_decision_number_invalid:
+    'Decision number must be the number the removal mail gives, such as #31.',
+  objection_decision_not_objectable:
+    'This decision did not remove content in answer to a report, so it cannot be objected to. Check the decision number.',
+  objection_already_decided:
+    'This decision answered an objection to the same content, and an objection is decided only once.',
+  objection_already_pending:
+    'An objection to this decision has already been recorded. Answer it by recording a decision on its report.',
 
   staff_email_required: 'Email must be filled in.',
   staff_email_invalid: 'Email is not a valid email address.',

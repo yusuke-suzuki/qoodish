@@ -38,6 +38,7 @@ import {
   decideReport,
   MODERATION_OUTCOMES
 } from '../../moderation-decisions.ts';
+import { pendingObjectionOn } from '../../moderation-objections.ts';
 import { answerablePinEditor } from '../../pins.ts';
 import { pendingReport } from '../../reports.ts';
 import { first } from '../../routing.ts';
@@ -275,6 +276,7 @@ function moderationTarget(
 
 const decisionBody = z.object({
   outcome: z.enum(MODERATION_OUTCOMES).optional().catch(undefined),
+  objection_id: id.nullable().optional(),
   reason: z
     .string()
     .overwrite(withoutCarriageReturns)
@@ -322,42 +324,48 @@ app.get(
       moderatableId: report.moderatableId,
       revisionId: report.reportedRevisionId
     };
-    const [[decisions, others], target, contents] = await Promise.all([
-      db.batch([
-        db
-          .select({
-            id: moderationDecisions.id,
-            outcome: moderationDecisions.outcome,
-            reason: moderationDecisions.reason,
-            moderatorEmail: staffMembers.email,
-            createdAt: moderationDecisions.createdAt,
-            reviewedRevisionId: moderationDecisions.reviewedRevisionId
-          })
-          .from(moderationDecisions)
-          .leftJoin(
-            staffMembers,
-            eq(staffMembers.id, moderationDecisions.staffMemberId)
-          )
-          .where(onTarget(moderationDecisions))
-          .orderBy(
-            asc(moderationDecisions.createdAt),
-            asc(moderationDecisions.id)
-          ),
-        summaries(db)
-          .where(
-            and(onTarget(reports), ne(reports.id, report.id), pendingReport(db))
-          )
-          .orderBy(asc(reports.createdAt), asc(reports.id))
-      ]),
-      moderationTarget(db, report.moderatableType, report.moderatableId),
-      revisionContents(db, reportedRevision ? [reportedRevision] : [])
-    ]);
+    const [[decisions, others], target, contents, objection] =
+      await Promise.all([
+        db.batch([
+          db
+            .select({
+              id: moderationDecisions.id,
+              outcome: moderationDecisions.outcome,
+              reason: moderationDecisions.reason,
+              moderatorEmail: staffMembers.email,
+              createdAt: moderationDecisions.createdAt,
+              reviewedRevisionId: moderationDecisions.reviewedRevisionId
+            })
+            .from(moderationDecisions)
+            .leftJoin(
+              staffMembers,
+              eq(staffMembers.id, moderationDecisions.staffMemberId)
+            )
+            .where(onTarget(moderationDecisions))
+            .orderBy(
+              asc(moderationDecisions.createdAt),
+              asc(moderationDecisions.id)
+            ),
+          summaries(db)
+            .where(
+              and(
+                onTarget(reports),
+                ne(reports.id, report.id),
+                pendingReport(db)
+              )
+            )
+            .orderBy(asc(reports.createdAt), asc(reports.id))
+        ]),
+        moderationTarget(db, report.moderatableType, report.moderatableId),
+        revisionContents(db, reportedRevision ? [reportedRevision] : []),
+        pendingObjectionOn(db, report.moderatableType, report.moderatableId)
+      ]);
     const reported = reportedRevision
       ? revisionContent(contents, reportedRevision)
       : null;
-    const decision = decisions.find(
-      (candidate) => candidate.createdAt >= report.createdAt
-    );
+    const decision = decisions
+      .filter((candidate) => candidate.createdAt >= report.createdAt)
+      .at(-1);
 
     return c.json<ReportDetail>({
       ...reportJson(report),
@@ -389,7 +397,8 @@ app.get(
             row.reviewedRevisionId === report.reportedRevisionId
         })
       ),
-      other_pending_reports: others.map(reportJson)
+      other_pending_reports: others.map(reportJson),
+      pending_objection: objection
     });
   }
 );
@@ -406,7 +415,8 @@ app.post(
       await decideReport(c.get('db'), c.env.MAIL_QUEUE, c.get('staffMember'), {
         reportId: c.req.valid('param').reportId,
         outcome: body.outcome,
-        reason: body.reason
+        reason: body.reason,
+        objectionId: body.objection_id
       }),
       201
     );
