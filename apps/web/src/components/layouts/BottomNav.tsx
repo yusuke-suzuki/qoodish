@@ -5,6 +5,7 @@ import {
   BottomNavigation,
   BottomNavigationAction,
   Box,
+  GlobalStyles,
   Paper
 } from '@mui/material';
 import { usePathname } from 'next/navigation';
@@ -61,6 +62,15 @@ function BottomNavContent({ profile }: ContentProps) {
 
   return (
     <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+      <GlobalStyles
+        styles={(theme) => ({
+          [theme.breakpoints.down('md')]: {
+            ':root': {
+              '--bottom-nav-clearance': `${BOTTOM_NAV_HEIGHT}px`
+            }
+          }
+        })}
+      />
       <Box sx={{ height: BOTTOM_NAV_HEIGHT }} />
 
       <Box
