@@ -7,7 +7,8 @@ import {
 } from 'firebase/auth';
 import { useParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
+import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 
 type Props = {
@@ -27,6 +28,7 @@ function SignInWithProviderButton({
 }: Props) {
   const { lang } = useParams<{ lang: string }>();
   const dictionary = useDictionary();
+  const { expectSignIn } = useContext(AuthContext);
 
   const [loading, setLoading] = useState(false);
 
@@ -36,16 +38,15 @@ function SignInWithProviderButton({
     const auth = getAuth();
     auth.languageCode = lang;
 
+    const cancelSignIn = expectSignIn();
+
     try {
       await signInWithPopup(auth, provider);
-
-      enqueueSnackbar(dictionary['sign in success'], {
-        variant: 'success'
-      });
 
       onSignInSuccess();
     } catch (error) {
       console.error(error);
+      cancelSignIn();
 
       const errorCode = (error as AuthError).code;
 

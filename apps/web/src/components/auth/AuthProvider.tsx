@@ -10,6 +10,7 @@ import {
   type User
 } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
+import { enqueueSnackbar } from 'notistack';
 import {
   type ReactNode,
   Suspense,
@@ -20,6 +21,7 @@ import {
 } from 'react';
 import type { Problem } from '../../../types/index.ts';
 import AuthContext, { type SignOutCleanup } from '../../context/AuthContext.ts';
+import useDictionary from '../../hooks/useDictionary.ts';
 import useEmailLinkHandler from '../../hooks/useEmailLinkHandler.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import { saveViewerUid } from '../../utils/pushViewer.ts';
@@ -87,6 +89,7 @@ function AuthProvider({
   serverUid
 }: Props) {
   const router = useRouter();
+  const signInSuccess = useDictionary()['sign in success'];
   const localePath = useLocalePath();
   const [authenticated, setAuthenticated] = useState(serverAuthenticated);
   const [uid, setUid] = useState<string | null>(serverUid);
@@ -98,12 +101,26 @@ function AuthProvider({
   const signingOutRef = useRef(false);
   const registeringRef = useRef(false);
   const registrationEpochRef = useRef(0);
+  const signInExpectedRef = useRef(false);
   // The server withheld both the signed-in and the signed-out page, so this
   // render has to be replaced whichever way the token resolves. Without it a
   // reader whose session has actually ended keeps the placeholder for good.
   const provisionalRenderRef = useRef(serverPending);
 
-  useEmailLinkHandler({ isLoading: loading });
+  const expectSignIn = () => {
+    signInExpectedRef.current = true;
+
+    return () => {
+      signInExpectedRef.current = false;
+    };
+  };
+
+  useEmailLinkHandler({ isLoading: loading, expectSignIn });
+
+  const announceSignIn = useCallback(() => {
+    signInExpectedRef.current = false;
+    enqueueSnackbar(signInSuccess, { variant: 'success' });
+  }, [signInSuccess]);
 
   const syncSessionCookie = useCallback(async (user: User | null) => {
     await fetch('/api/auth/session', {
@@ -175,12 +192,16 @@ function AuthProvider({
       pendingRegistrationRef.current = registration !== 'registered';
       setNameRequired(registration === 'name-required');
 
+      if (registration === 'registered' && signInExpectedRef.current) {
+        announceSignIn();
+      }
+
       if (refreshAnyway || registration === 'registered') {
         provisionalRenderRef.current = false;
         router.refresh();
       }
     },
-    [registerBackendUser, router]
+    [registerBackendUser, announceSignIn, router]
   );
 
   const handleIdTokenChanged = useCallback(
@@ -222,6 +243,7 @@ function AuthProvider({
 
           registrationEpochRef.current += 1;
           pendingRegistrationRef.current = false;
+          signInExpectedRef.current = false;
 
           setNameRequired(false);
           setAuthenticated(false);
@@ -274,6 +296,7 @@ function AuthProvider({
     pendingRegistrationRef.current = false;
     provisionalRenderRef.current = false;
     setNameRequired(false);
+    announceSignIn();
     router.refresh();
     return undefined;
   };
@@ -322,7 +345,8 @@ function AuthProvider({
         signInRequired,
         setSignInRequired,
         signOut,
-        addSignOutCleanup
+        addSignOutCleanup,
+        expectSignIn
       }}
     >
       {children}
