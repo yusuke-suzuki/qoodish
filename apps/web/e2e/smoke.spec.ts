@@ -17,7 +17,7 @@ type GuestMap = { id: number; private: boolean };
 type GuestPin = {
   id: number;
   map: GuestMap;
-  author: { id: number };
+  notes: { author: { id: number } }[];
 };
 
 type GuestChapter = { id: number };
@@ -80,6 +80,25 @@ async function firstPublicPin(request: APIRequestContext): Promise<GuestPin> {
   ).toBeGreaterThan(0);
 
   return publicPins[0];
+}
+
+async function firstNoteWriter(request: APIRequestContext): Promise<number> {
+  const pins = await fetchGuestList<GuestPin>(
+    request,
+    '/api/v1/guest/pins?recent=true',
+    'guest recent pins'
+  );
+
+  const writer = pins
+    .filter((pin) => !pin.map.private)
+    .flatMap((pin) => pin.notes)[0]?.author;
+
+  expect(
+    writer,
+    'the API needs at least one note on a public map to smoke test'
+  ).toBeDefined();
+
+  return writer.id;
 }
 
 // A payload that fails to parse is the failure this guards: the script
@@ -181,8 +200,7 @@ for (const lang of LOCALES) {
   });
 
   test(`boots the profile page in ${lang}`, async ({ page, request }) => {
-    const pin = await firstPublicPin(request);
-    const route = `/${lang}/users/${pin.author.id}`;
+    const route = `/${lang}/users/${await firstNoteWriter(request)}`;
 
     const response = await page.goto(route);
 

@@ -23,6 +23,10 @@ type ActionResult<T = null> = {
   error?: string;
 };
 
+function noteAuthorTags(pin: Pin | null | undefined) {
+  return (pin?.notes ?? []).map((note) => userTag(note.author.id));
+}
+
 export async function createPin(
   mapId: number,
   params: CreatePinParams
@@ -36,7 +40,7 @@ export async function createPin(
     return { success: false, error };
   }
 
-  revalidateTags([mapTag(mapId), PINS_TAG, data && userTag(data.author.id)]);
+  revalidateTags([mapTag(mapId), PINS_TAG, ...noteAuthorTags(data)]);
   recordEvent({ name: 'create_pin', params: { map_id: mapId } });
 
   return { success: true, data };
@@ -59,7 +63,7 @@ export async function updatePin(
     pinTag(pinId),
     PINS_TAG,
     data && mapTag(data.map.id),
-    data && userTag(data.author.id)
+    ...noteAuthorTags(data)
   ]);
 
   return { success: true, data };
@@ -82,12 +86,7 @@ export async function updatePinPropertyOptions(
     return { success: false, error };
   }
 
-  expireTags([
-    pinTag(pinId),
-    PINS_TAG,
-    mapTag(mapId),
-    data && userTag(data.author.id)
-  ]);
+  expireTags([pinTag(pinId), PINS_TAG, mapTag(mapId), ...noteAuthorTags(data)]);
 
   return { success: true, data };
 }

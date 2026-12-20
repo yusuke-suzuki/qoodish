@@ -8,44 +8,32 @@ import {
   MenuItem
 } from '@mui/material';
 import { useRef, useState } from 'react';
-import type { Pin, Profile } from '../../../types/index.ts';
-import useBlock from '../../hooks/useBlock.ts';
+import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
-import useMute from '../../hooks/useMute.ts';
-import BlockMenuItem from '../common/BlockMenuItem.tsx';
-import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
-import MuteMenuItem from '../common/MuteMenuItem.tsx';
 
 type Props = {
   pin: Pin | null;
-  currentProfile?: Profile | null;
   onEditClick?: (pin: Pin) => void;
   onDeleteClick?: (pin: Pin) => void;
   onReportClick: (pin: Pin) => void;
-  onMuted?: (authorId: number) => void;
-  onBlocked?: (authorId: number) => void;
 };
 
 export default function PinMenuButton({
   pin,
-  currentProfile,
   onEditClick,
   onDeleteClick,
-  onReportClick,
-  onMuted,
-  onBlocked
+  onReportClick
 }: Props) {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
-  const [blockDialogOpen, setBlockDialogOpen] = useState(false);
 
   const dictionary = useDictionary();
-  const { pending: blockPending, block, unblock } = useBlock();
-  const { pending: mutePending, mute, unmute } = useMute();
 
-  const isAuthor = currentProfile?.id === pin?.author.id;
+  const reportable = Boolean(pin && pin.reportable !== false);
+  const editable = Boolean(onEditClick && pin?.editable);
+  const deletable = Boolean(onDeleteClick && pin?.deletable);
 
   const handleReportClick = () => {
     setAnchorEl(null);
@@ -71,62 +59,15 @@ export default function PinMenuButton({
     }
   };
 
-  const handleMuteClick = async () => {
-    setAnchorEl(null);
-
-    if (!pin) {
-      return;
-    }
-
-    if (pin.author.muting) {
-      unmute(pin.author.id);
-      return;
-    }
-
-    const muted = await mute(pin.author.id);
-
-    if (!muted) {
-      return;
-    }
-
-    onMuted?.(pin.author.id);
-  };
-
-  const handleBlockClick = () => {
-    setAnchorEl(null);
-
-    if (!pin) {
-      return;
-    }
-
-    if (pin.author.blocking) {
-      unblock(pin.author.id);
-    } else {
-      setBlockDialogOpen(true);
-    }
-  };
-
-  const handleBlockConfirm = async () => {
-    if (!pin) {
-      return;
-    }
-
-    const blocked = await block(pin.author.id);
-
-    if (!blocked) {
-      return;
-    }
-
-    setBlockDialogOpen(false);
-    onBlocked?.(pin.author.id);
-  };
+  if (!reportable && !editable && !deletable) {
+    return null;
+  }
 
   return (
     <>
       <IconButton
         ref={buttonRef}
         onClick={() => setAnchorEl(buttonRef.current)}
-        disabled={blockPending || mutePending}
         title={dictionary.more}
         aria-label={dictionary.more}
       >
@@ -137,19 +78,7 @@ export default function PinMenuButton({
         open={Boolean(anchorEl)}
         onClose={() => setAnchorEl(null)}
       >
-        {currentProfile && pin && !isAuthor && (
-          <MuteMenuItem
-            muting={Boolean(pin.author.muting)}
-            onClick={handleMuteClick}
-          />
-        )}
-        {currentProfile && pin && !isAuthor && (
-          <BlockMenuItem
-            blocking={Boolean(pin.author.blocking)}
-            onClick={handleBlockClick}
-          />
-        )}
-        {pin && pin.reportable !== false && (
+        {reportable && (
           <MenuItem onClick={handleReportClick}>
             <ListItemIcon>
               <ReportProblem fontSize="small" />
@@ -157,9 +86,8 @@ export default function PinMenuButton({
             <ListItemText primary={dictionary['report content']} />
           </MenuItem>
         )}
-        {((onEditClick && pin?.editable) ||
-          (onDeleteClick && pin?.deletable)) && <Divider />}
-        {onEditClick && pin?.editable && (
+        {reportable && (editable || deletable) && <Divider />}
+        {editable && (
           <MenuItem onClick={handleEditClick}>
             <ListItemIcon>
               <Edit fontSize="small" />
@@ -167,17 +95,8 @@ export default function PinMenuButton({
             <ListItemText primary={dictionary.edit} />
           </MenuItem>
         )}
-        {onDeleteClick && pin?.deletable && (
-          <DeleteMenuItem onClick={handleDeleteClick} />
-        )}
+        {deletable && <DeleteMenuItem onClick={handleDeleteClick} />}
       </Menu>
-
-      <BlockUserDialog
-        open={blockDialogOpen}
-        loading={blockPending}
-        onClose={() => setBlockDialogOpen(false)}
-        onConfirm={handleBlockConfirm}
-      />
     </>
   );
 }

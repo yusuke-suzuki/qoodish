@@ -60,6 +60,12 @@ function likeCounter(count: number): StructuredData {
   };
 }
 
+function noteAuthors(pin: Pin): UserSummary[] {
+  return [
+    ...new Map(pin.notes.map((note) => [note.author.id, note.author])).values()
+  ];
+}
+
 function mapCollectionId(mapId: number, lang: string): string {
   return `${absoluteUrl(lang, `/maps/${mapId}`)}#collection`;
 }
@@ -118,7 +124,7 @@ export function pinStructuredData(
     datePublished: pin.created_at,
     dateModified: pin.updated_at,
     inLanguage: lang,
-    author: person(pin.author, lang),
+    author: noteAuthors(pin).map((author) => person(author, lang)),
     publisher: { '@id': ORGANIZATION_ID },
     isPartOf: {
       '@type': 'CollectionPage',

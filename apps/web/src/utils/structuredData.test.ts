@@ -141,12 +141,22 @@ describe('pinStructuredData', () => {
     });
   });
 
-  it('attributes the pin without exposing the author picture', () => {
-    assert.deepEqual(pinStructuredData(pin, 'en')?.author, {
-      '@type': 'Person',
-      name: 'Kei',
-      url: 'https://qoodish.com/en/users/7'
-    });
+  it('attributes the pin to its note writers without their pictures', () => {
+    const writer = { ...author, id: 8, name: 'Aoi' };
+    const notes = [
+      note,
+      { ...note, id: 31 },
+      { ...note, id: 32, author: writer }
+    ].map(({ pin: _pin, ...note }) => note);
+
+    assert.deepEqual(pinStructuredData({ ...pin, notes }, 'en')?.author, [
+      { '@type': 'Person', name: 'Kei', url: 'https://qoodish.com/en/users/7' },
+      { '@type': 'Person', name: 'Aoi', url: 'https://qoodish.com/en/users/8' }
+    ]);
+  });
+
+  it('names no author for a pin without notes', () => {
+    assert.equal(pinStructuredData(pin, 'en')?.author, undefined);
   });
 
   it('describes the place by its map and its notes, not by one note', () => {

@@ -20,7 +20,6 @@ import useLocalePath from '../../hooks/useLocalePath.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
 import Link from '../common/Link.tsx';
-import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import { StaticMapImage } from '../maps/StaticMap.tsx';
@@ -107,23 +106,16 @@ export default function PinDetailPage({ pin, map, pinProperties }: Props) {
           }
           slotProps={{ title: { variant: 'h5', component: 'h1' } }}
           action={
-            <ProfileBoundary>
-              {(profile) => (
-                <PinMenuButton
-                  pin={pin}
-                  currentProfile={profile}
-                  onReportClick={() => setReportDialogOpen(true)}
-                  onEditClick={() => setEditDialogOpen(true)}
-                  onDeleteClick={() =>
-                    pin.has_notes
-                      ? setDeleteDialogOpen(true)
-                      : deletePin(pin, leaveForMap)
-                  }
-                  onMuted={router.refresh}
-                  onBlocked={router.refresh}
-                />
-              )}
-            </ProfileBoundary>
+            <PinMenuButton
+              pin={pin}
+              onReportClick={() => setReportDialogOpen(true)}
+              onEditClick={() => setEditDialogOpen(true)}
+              onDeleteClick={() =>
+                pin.has_notes
+                  ? setDeleteDialogOpen(true)
+                  : deletePin(pin, leaveForMap)
+              }
+            />
           }
         />
 
