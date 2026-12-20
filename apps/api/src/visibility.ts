@@ -108,6 +108,10 @@ export function visible(column: SQLWrapper, type: ContentType): SQL {
   return notInArray(column, removedIds(type));
 }
 
+export function removed(column: SQLWrapper, type: ContentType): SQL {
+  return inArray(column, removedIds(type));
+}
+
 export function publicMap(): SQL | undefined {
   return and(
     eq(maps.status, 'published'),
