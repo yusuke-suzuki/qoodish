@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CLIENT_ERROR_MAX_BYTES } from './clientErrorReport.ts';
-import { detailOf, reportBody } from './reportClientError.ts';
+import {
+  detailOf,
+  isNavigationSignal,
+  reportBody
+} from './reportClientError.ts';
 
 describe('detailOf', () => {
   it('takes the message and stack of an error', () => {
@@ -282,5 +286,35 @@ describe('reportBody', () => {
     );
 
     assert.equal(JSON.parse(body ?? '').url.length, 2000);
+  });
+});
+
+describe('isNavigationSignal', () => {
+  const boundaryError = (digest: string) =>
+    Object.assign(new Error('Minified React error #419'), { digest });
+
+  it('recognizes a notFound() the server threw while streaming', () => {
+    assert.equal(
+      isNavigationSignal(boundaryError('NEXT_HTTP_ERROR_FALLBACK;404')),
+      true
+    );
+  });
+
+  it('recognizes a redirect() the server threw while streaming', () => {
+    assert.equal(
+      isNavigationSignal(
+        boundaryError('NEXT_REDIRECT;replace;/en/discover;307;')
+      ),
+      true
+    );
+  });
+
+  it('leaves a server error to be reported', () => {
+    assert.equal(isNavigationSignal(boundaryError('123456')), false);
+  });
+
+  it('leaves an error without a digest to be reported', () => {
+    assert.equal(isNavigationSignal(new Error('x')), false);
+    assert.equal(isNavigationSignal(undefined), false);
   });
 });

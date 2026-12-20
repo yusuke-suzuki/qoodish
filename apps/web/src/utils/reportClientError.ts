@@ -87,6 +87,13 @@ export function detailOf(value: unknown): ErrorDetail {
   };
 }
 
+const NAVIGATION_DIGEST = /^(?:NEXT_HTTP_ERROR_FALLBACK|NEXT_REDIRECT);/;
+
+export function isNavigationSignal(value: unknown): boolean {
+  const { digest } = detailOf(value);
+  return digest !== undefined && NAVIGATION_DIGEST.test(digest);
+}
+
 function isHighSurrogate(code: number): boolean {
   return code >= 0xd800 && code <= 0xdbff;
 }
