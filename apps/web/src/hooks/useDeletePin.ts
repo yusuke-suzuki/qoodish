@@ -12,10 +12,7 @@ export default function useDeletePin() {
   const showUndo = useUndoSnackbar();
 
   return async (pin: Pin, onDeleted: (pin: Pin) => void) => {
-    const authorIds = [
-      pin.author.id,
-      ...pin.notes.map((note) => note.author.id)
-    ];
+    const authorIds = pin.notes.map((note) => note.author.id);
     const target = [pin.id, pin.map.id, authorIds] as const;
     const result = await deletePin(...target).catch(() => null);
 

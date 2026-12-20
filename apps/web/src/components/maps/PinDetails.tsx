@@ -16,7 +16,6 @@ import useLocalePath from '../../hooks/useLocalePath.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
 import ActionButton from '../common/ActionButton.tsx';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
-import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import CreateNoteButton from '../pins/CreateNoteButton.tsx';
@@ -166,24 +165,17 @@ export default function PinDetails({
             slotProps={{ title: { variant: 'h6', component: 'h2' } }}
             action={
               <Box sx={{ display: 'flex' }}>
-                <ProfileBoundary>
-                  {(profile) => (
-                    <PinMenuButton
-                      key={selectedPinId}
-                      pin={pin}
-                      currentProfile={profile}
-                      onReportClick={() => setReportDialogOpen(true)}
-                      onEditClick={() => setEditDialogOpen(true)}
-                      onDeleteClick={() =>
-                        pin && !pin.has_notes
-                          ? deletePin(pin, onDeleted)
-                          : setDeleteDialogOpen(true)
-                      }
-                      onMuted={onSaved}
-                      onBlocked={onSaved}
-                    />
-                  )}
-                </ProfileBoundary>
+                <PinMenuButton
+                  key={selectedPinId}
+                  pin={pin}
+                  onReportClick={() => setReportDialogOpen(true)}
+                  onEditClick={() => setEditDialogOpen(true)}
+                  onDeleteClick={() =>
+                    pin && !pin.has_notes
+                      ? deletePin(pin, onDeleted)
+                      : setDeleteDialogOpen(true)
+                  }
+                />
                 {layout === 'popup' && (
                   <IconButton aria-label={dictionary.close} onClick={onClose}>
                     <Close />

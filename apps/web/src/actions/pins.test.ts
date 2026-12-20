@@ -21,7 +21,11 @@ const params = {
   property_option_ids: [5]
 };
 
-const pin = { id: 3, map: { id: 2 }, author: { id: 9 } };
+const pin = {
+  id: 3,
+  map: { id: 2 },
+  notes: [{ author: { id: 9 } }, { author: { id: 4 } }]
+};
 
 beforeEach(resetServerActionMocks);
 
@@ -36,7 +40,7 @@ describe('createPin', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/maps/2/pins', method: 'POST', body: params }
     ]);
-    assert.deepEqual(revalidatedTags(), ['map:2', 'pins', 'user:9']);
+    assert.deepEqual(revalidatedTags(), ['map:2', 'pins', 'user:9', 'user:4']);
     assert.deepEqual(recordedEvents(), [
       { name: 'create_pin', params: { map_id: 2 } }
     ]);
@@ -62,7 +66,7 @@ describe('updatePin', () => {
     property_option_ids: [5]
   };
 
-  it('updates the place and refreshes its map and author', async () => {
+  it('updates the place and refreshes its map and the note writers', async () => {
     const { updatePin } = await actions();
     respondWith(pin);
 
@@ -72,7 +76,13 @@ describe('updatePin', () => {
     assert.deepEqual(apiRequests(), [
       { path: '/pins/3', method: 'PATCH', body: placeParams }
     ]);
-    assert.deepEqual(expiredTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
+    assert.deepEqual(expiredTags(), [
+      'pin:3',
+      'pins',
+      'map:2',
+      'user:9',
+      'user:4'
+    ]);
     assert.deepEqual(revalidatedTags(), []);
     assert.deepEqual(recordedEvents(), []);
   });
@@ -90,7 +100,7 @@ describe('updatePin', () => {
 });
 
 describe('updatePinPropertyOptions', () => {
-  it('retags the pin on its map and refreshes its map and author', async () => {
+  it('retags the pin on its map and refreshes its map and the note writers', async () => {
     const { updatePinPropertyOptions } = await actions();
     respondWith(pin);
 
@@ -104,7 +114,13 @@ describe('updatePinPropertyOptions', () => {
         body: { property_option_ids: [11, 12] }
       }
     ]);
-    assert.deepEqual(expiredTags(), ['pin:3', 'pins', 'map:2', 'user:9']);
+    assert.deepEqual(expiredTags(), [
+      'pin:3',
+      'pins',
+      'map:2',
+      'user:9',
+      'user:4'
+    ]);
     assert.deepEqual(revalidatedTags(), []);
   });
 
