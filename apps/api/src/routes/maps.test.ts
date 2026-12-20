@@ -296,7 +296,6 @@ describe('POST /maps/:mapId/pins', () => {
     });
     expect(body).not.toHaveProperty('author');
     expect(pin?.currentRevisionId).toBe(revision?.id);
-    expect(pin?.userId).toBeNull();
     const [note, ...others] = await notesOf(body.id);
 
     expect(others).toEqual([]);

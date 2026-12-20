@@ -345,15 +345,13 @@ export const pins = sqliteTable(
       .references(() => maps.id),
     name: text('name').notNull(),
     status: text('status').notNull().default('published'),
-    updatedAt: text('updated_at').notNull(),
-    userId: integer('user_id')
+    updatedAt: text('updated_at').notNull()
   },
   (t) => [
     index('index_pins_on_created_at').on(t.createdAt),
     index('index_pins_on_current_revision_id').on(t.currentRevisionId),
     index('index_pins_on_map_id').on(t.mapId),
-    index('index_pins_on_status_and_created_at').on(t.status, t.createdAt),
-    index('index_pins_on_user_id').on(t.userId)
+    index('index_pins_on_status_and_created_at').on(t.status, t.createdAt)
   ]
 );
 
