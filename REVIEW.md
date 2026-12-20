@@ -22,6 +22,14 @@ Most defects found in past reviews were races between a pending request and what
 - the user submits again, edits, undoes or deletes before it settles;
 - the dialog, menu or page that started it has closed or moved on, so a late result must not close, overwrite or restore state that now belongs to something else.
 
+### Product behavior
+
+Many follow-up fixes came from behavior that solved the request within the existing implementation but did not match what comparable services do. For a change to what users can do, as section 5 of `CLAUDE.md` defines it:
+
+- The description names the comparable services it was checked against, with links, and how Qoodish's behavior compares. A missing comparison is a finding in itself.
+- The shipped behavior matches that common practice, or the description gives a reason for each difference. "The existing code already works this way" is not a reason.
+- The behavior is consistent everywhere users meet it (creating and editing, every screen that shows it, the API), not changed only in the case that was reported.
+
 ### Dictionaries
 
 These apply to `apps/web/src/dictionaries` and `apps/api/src/i18n`.
