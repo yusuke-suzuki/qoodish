@@ -603,7 +603,6 @@ erDiagram
     text name
     text status
     text updated_at
-    integer user_id
   }
   push_registrations {
     integer id PK
