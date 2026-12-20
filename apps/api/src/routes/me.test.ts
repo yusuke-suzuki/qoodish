@@ -2780,11 +2780,32 @@ describe('DELETE /me/account', () => {
       });
     await db()
       .insert(comments)
+      .values([
+        {
+          commentableType: 'Note',
+          commentableId: ids.shoyuNote,
+          userId: ids.bob,
+          body: 'On the note',
+          ...stamp
+        },
+        {
+          commentableType: 'Pin',
+          commentableId: ids.shoyu,
+          userId: ids.bob,
+          body: 'On the pin',
+          ...stamp
+        }
+      ]);
+    await db()
+      .insert(notifications)
       .values({
-        commentableType: 'Note',
-        commentableId: ids.shoyuNote,
-        userId: ids.bob,
-        body: 'On the note',
+        key: 'liked',
+        notifiableType: 'Pin',
+        notifiableId: ids.shoyu,
+        notifierType: 'User',
+        notifierId: ids.bob,
+        recipientType: 'User',
+        recipientId: ids.carol,
         ...stamp
       });
     await db()
@@ -2998,9 +3019,24 @@ describe('DELETE /me/account', () => {
         .select()
         .from(comments)
         .where(
+          or(
+            and(
+              eq(comments.commentableType, 'Note'),
+              eq(comments.commentableId, ids.shoyuNote)
+            ),
+            and(
+              eq(comments.commentableType, 'Pin'),
+              eq(comments.commentableId, ids.shoyu)
+            )
+          )
+        ),
+      db()
+        .select()
+        .from(notifications)
+        .where(
           and(
-            eq(comments.commentableType, 'Note'),
-            eq(comments.commentableId, ids.shoyuNote)
+            eq(notifications.notifiableType, 'Pin'),
+            eq(notifications.notifiableId, ids.shoyu)
           )
         ),
       db()
