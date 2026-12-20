@@ -31,7 +31,7 @@ import {
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import { sameIds, unownedImageErrors } from './images.ts';
-import { feedPage, first } from './routing.ts';
+import { feedPage } from './routing.ts';
 import { imageIds } from './validation.ts';
 import { postablePinBy, visible, visibleNote } from './visibility.ts';
 
@@ -79,29 +79,6 @@ function newestNoteOf(
       .from(notes)
       .where(and(eq(notes.pinId, pinId), eq(notes.userId, authorId)))
   );
-}
-
-function byPinAuthor() {
-  return and(
-    eq(pins.id, notes.pinId),
-    eq(pins.userId, notes.userId),
-    eq(notes.status, 'published')
-  );
-}
-
-export function pinAuthorNotesQuery(db: Database, pinIds: readonly number[]) {
-  return db
-    .select({ id: notes.id, pinId: notes.pinId })
-    .from(notes)
-    .innerJoin(pins, byPinAuthor())
-    .where(inIds(pins.id, pinIds));
-}
-
-export async function pinAuthorNoteOf(
-  db: Database,
-  pinId: number
-): Promise<number> {
-  return first(await pinAuthorNotesQuery(db, [pinId])).id;
 }
 
 async function currentNoteImageIds(

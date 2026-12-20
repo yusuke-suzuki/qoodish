@@ -12,6 +12,7 @@ import {
   notes,
   notifications,
   pinRevisions,
+  pins,
   votes
 } from '../db/schema.ts';
 import { get, send } from '../test/client.ts';
@@ -59,7 +60,6 @@ describe('pins', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({
       id: ids.shoyu,
-      author: { ...alice, blocking: false, muting: false },
       editable: true,
       notes: [
         {
@@ -175,7 +175,7 @@ describe('pins', () => {
     }
   });
 
-  it('keeps the note of the pin author whom the viewer mutes', async () => {
+  it('hides the note of a writer the viewer mutes, whoever placed the pin', async () => {
     await db()
       .insert(mutes)
       .values({ muterId: ids.carol, mutedId: ids.alice, createdAt: at(45) });
@@ -185,9 +185,64 @@ describe('pins', () => {
         (await get(`/pins/${ids.shoyu}`, 'carol')).body.notes.map(
           ({ id }: { id: number }) => id
         )
-      ).toEqual([ids.shoyuNote]);
+      ).toEqual([]);
     } finally {
       await db().delete(mutes).where(eq(mutes.muterId, ids.carol));
+    }
+  });
+
+  it('shows a pin placed by someone who blocks the viewer, on a map the viewer may read', async () => {
+    const [pin] = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.ramen,
+        name: 'Placed by Bob',
+        latitude: 35,
+        longitude: 139,
+        createdAt: at(40),
+        updatedAt: at(40)
+      })
+      .returning({ id: pins.id });
+    const pinId = pin?.id ?? 0;
+
+    await db()
+      .insert(pinRevisions)
+      .values({
+        pinId,
+        userId: ids.bob,
+        name: 'Placed by Bob',
+        latitude: 35,
+        longitude: 139,
+        createdAt: at(40),
+        updatedAt: at(40)
+      });
+    await db()
+      .insert(notes)
+      .values({
+        pinId,
+        userId: ids.alice,
+        body: 'Alice writes',
+        createdAt: at(41),
+        updatedAt: at(41)
+      });
+    await db()
+      .insert(blocks)
+      .values({ blockerId: ids.bob, blockedId: ids.carol, createdAt: at(42) });
+
+    try {
+      const { status, body } = await get(`/pins/${pinId}`, 'carol');
+
+      expect(status).toBe(200);
+      expect(body.notes).toMatchObject([{ body: 'Alice writes' }]);
+    } finally {
+      await db()
+        .delete(blocks)
+        .where(
+          and(eq(blocks.blockerId, ids.bob), eq(blocks.blockedId, ids.carol))
+        );
+      await db().delete(notes).where(eq(notes.pinId, pinId));
+      await db().delete(pinRevisions).where(eq(pinRevisions.pinId, pinId));
+      await db().delete(pins).where(eq(pins.id, pinId));
     }
   });
 
@@ -548,7 +603,7 @@ describe('comments removed by the author of the note', () => {
 });
 
 describe('comments across a block', () => {
-  it('answers 422 when the user blocks the author', async () => {
+  it('answers 404 for a note by an account the user has blocked, whoever placed the pin', async () => {
     await db()
       .insert(blocks)
       .values({ blockerId: ids.carol, blockedId: ids.bob, createdAt: at(30) });
@@ -562,13 +617,7 @@ describe('comments across a block', () => {
       }
     );
 
-    expect(blocked).toMatchObject({
-      status: 422,
-      body: {
-        detail:
-          'You cannot comment on a post by an account you have blocked or that has blocked you.'
-      }
-    });
+    expect(blocked.status).toBe(404);
   });
 });
 
@@ -707,20 +756,16 @@ describe('notes on a pin', () => {
     const liked = await send('POST', `${path}/like`, 'dave');
 
     expect(liked.body).toMatchObject({
-      notes: [
-        { likes_count: 0 },
-        { id: carolNote, liked: true, likes_count: 1 }
-      ]
+      notes: [{ id: carolNote, liked: true, likes_count: 1 }]
     });
     expect(await likedNotifications('Note', carolNote)).toHaveLength(1);
 
     const commented = await send('POST', `${path}/comments`, 'dave', {
       comment: 'On Carol'
     });
-    const [comment] = commented.body.notes[1].comments;
+    const [comment] = commented.body.notes[0].comments;
 
     expect(comment).toMatchObject({ body: 'On Carol', pin_id: pinId });
-    expect(commented.body.notes[0].comments).toEqual([]);
     expect(
       (await send('POST', `${path}/comments/${comment.id}/like`, 'carol')).body
         .notes[1].comments[0]
@@ -734,14 +779,14 @@ describe('notes on a pin', () => {
         await send('PUT', `${path}/comments/${comment.id}`, 'dave', {
           comment: 'Still on Carol'
         })
-      ).body.notes[1].comments[0].body
+      ).body.notes[0].comments[0].body
     ).toBe('Still on Carol');
     expect(
       (await send('DELETE', `${path}/comments/${comment.id}`, 'dave')).body
-        .notes[1].comments
+        .notes[0].comments
     ).toEqual([]);
     expect(
-      (await send('DELETE', `${path}/like`, 'dave')).body.notes[1].likes_count
+      (await send('DELETE', `${path}/like`, 'dave')).body.notes[0].likes_count
     ).toBe(0);
   });
 

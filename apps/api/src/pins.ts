@@ -27,6 +27,7 @@ import {
   sql
 } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
+import { QueryBuilder } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import {
   type CommentRow,
@@ -118,8 +119,13 @@ export async function referenceablePinOf(
   return first(await referenceablePinQuery(db, viewer, pinId));
 }
 
+const qb = new QueryBuilder();
+
 function answerableEditor(): SQL<number> {
-  return sql<number>`coalesce(${pinRevisions.userId}, ${pins.userId})`;
+  return sql<number>`coalesce(${pinRevisions.userId}, (${qb
+    .select({ id: maps.userId })
+    .from(maps)
+    .where(eq(maps.id, pins.mapId))}))`;
 }
 
 export function answerablePinEditor(): SQL.Aliased<number> {
@@ -244,7 +250,6 @@ type NoteParts = {
 
 export type PinParts = {
   row: PinRow;
-  author: UserRow;
   map: MapRef;
   propertyOptionIds: number[];
   notes: NoteParts[];
@@ -296,12 +301,7 @@ export async function loadPins(
       .select(userColumns)
       .from(users)
       .leftJoin(images, eq(images.id, users.imageId))
-      .where(
-        or(
-          inIds(users.id, uniqueIds(rows.map((row) => row.userId))),
-          inArray(users.id, noteAuthorIdsOn(db, noteScope))
-        )
-      ),
+      .where(inArray(users.id, noteAuthorIdsOn(db, noteScope))),
     db
       .select({ id: maps.id, name: maps.name, private: maps.private })
       .from(maps)
@@ -392,10 +392,9 @@ export async function loadPins(
   );
 
   return rows.flatMap((row) => {
-    const author = authorsById.get(row.userId);
     const map = mapsById.get(row.mapId);
 
-    if (!author || !map) {
+    if (!map) {
       return [];
     }
 
@@ -404,7 +403,6 @@ export async function loadPins(
     return [
       {
         row,
-        author,
         map: { id: map.id, name: map.name, private: map.private as boolean },
         propertyOptionIds: (
           (revision === null ? undefined : optionsByRevision.get(revision)) ??
@@ -428,12 +426,11 @@ export async function guestPins(
 ): Promise<GuestPin[]> {
   const parts = await loadPins(db, rows, { noteIds });
 
-  return parts.map(({ row, author, map, ...pin }) => ({
+  return parts.map(({ row, map, ...pin }) => ({
     id: row.id,
     name: row.name,
     latitude: row.latitude,
     longitude: row.longitude,
-    author: userSummary(author),
     property_option_ids: pin.propertyOptionIds,
     map,
     notes: pin.notes.map(
@@ -473,12 +470,11 @@ export async function viewerPins(
     noteIds
   });
 
-  return parts.map(({ row, author, map, ...pin }) => ({
+  return parts.map(({ row, map, ...pin }) => ({
     id: row.id,
     name: row.name,
     latitude: row.latitude,
     longitude: row.longitude,
-    author: { ...userSummary(author), ...relation(viewer, author.id) },
     property_option_ids: pin.propertyOptionIds,
     map,
     editable: pin.editable,
@@ -487,10 +483,7 @@ export async function viewerPins(
     has_notes: pin.noted,
     notes: pin.notes
       .filter(
-        (note) =>
-          noteIds !== undefined ||
-          note.author.id === row.userId ||
-          isShownTo(viewer, note.author.id)
+        (note) => noteIds !== undefined || isShownTo(viewer, note.author.id)
       )
       .map(
         (note): Note => ({
@@ -690,12 +683,12 @@ function assertErrorless(errors: readonly MessageKey[]): void {
   }
 }
 
-function newestPinOf(db: Database, userId: number): SQL<number> {
+function newestPinOn(db: Database, mapId: number): SQL<number> {
   return scalar(
     db
       .select({ id: max(pins.id).as('id') })
       .from(pins)
-      .where(eq(pins.userId, userId))
+      .where(eq(pins.mapId, mapId))
   );
 }
 
@@ -781,12 +774,11 @@ export async function createPin(
   );
 
   const now = currentTimestamp();
-  const pinId = newestPinOf(db, userId);
+  const pinId = newestPinOn(db, mapId);
   const results = await db.batch([
     db.insert(pins).values({
       ...content,
       mapId,
-      userId,
       createdAt: now,
       updatedAt: now
     }),
@@ -1172,18 +1164,6 @@ export function restoreNote(
       })
     );
   });
-}
-
-export function pinsHandOverToMapOwners(db: Database, userId: number) {
-  return db
-    .update(pins)
-    .set({
-      userId: sql`(${db
-        .select({ id: maps.userId })
-        .from(maps)
-        .where(eq(maps.id, pins.mapId))})`
-    })
-    .where(eq(pins.userId, userId));
 }
 
 export async function withdrawNotesOf(

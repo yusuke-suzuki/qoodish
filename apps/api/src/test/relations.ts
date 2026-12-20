@@ -41,7 +41,6 @@ export async function seedDave(binding: D1Database): Promise<void> {
   await db.insert(pins).values({
     id: dave.pin,
     mapId: dave.map,
-    userId: dave.id,
     name: 'Dave Burger',
     latitude: 35,
     longitude: 139,

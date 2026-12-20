@@ -127,12 +127,12 @@ export function visibleNote(): SQL | undefined {
   return and(eq(notes.status, 'published'), visible(notes.id, 'Note'));
 }
 
-export function notedPin(): SQL {
+export function notedPin(writer?: SQL): SQL {
   return exists(
     qb
       .select({ id: notes.id })
       .from(notes)
-      .where(and(eq(notes.pinId, pins.id), visibleNote()))
+      .where(and(eq(notes.pinId, pins.id), visibleNote(), writer))
   );
 }
 
@@ -217,8 +217,7 @@ export function postablePinBy(userId: number): SQL | undefined {
     onMap(
       pins.mapId,
       and(editableMapBy(userId), unblockedBy(maps.userId, userId))
-    ),
-    unblockedBy(pins.userId, userId)
+    )
   );
 }
 
@@ -243,22 +242,28 @@ export function recommendableMap(viewer: Viewer): SQL | undefined {
 }
 
 export function reachablePin(viewer: Viewer): SQL | undefined {
-  return and(
-    onMap(pins.mapId, referenceableMap(viewer)),
-    notBlocking(viewer, pins.userId)
-  );
+  return onMap(pins.mapId, referenceableMap(viewer));
 }
 
 export function referenceablePin(viewer: Viewer): SQL | undefined {
   return and(shownPin(), reachablePin(viewer));
 }
 
+export function profilePin(viewer: Viewer, userId: number): SQL | undefined {
+  return and(
+    referenceablePin(viewer),
+    onMap(
+      pins.mapId,
+      or(eq(maps.userId, userId), notBlockedBy(viewer, maps.userId))
+    )
+  );
+}
+
 export function feedPin(viewer: Viewer): SQL | undefined {
   return and(
     shownPin(),
-    notedPin(),
-    onMap(pins.mapId, relatedMap(viewer)),
-    shownTo(viewer, pins.userId)
+    notedPin(shownTo(viewer, notes.userId)),
+    onMap(pins.mapId, relatedMap(viewer))
   );
 }
 
@@ -266,13 +271,7 @@ export function feedNote(viewer: Viewer): SQL | undefined {
   return and(
     visibleNote(),
     shownTo(viewer, notes.userId),
-    onPin(
-      and(
-        shownPin(),
-        onMap(pins.mapId, relatedMap(viewer)),
-        notBlocking(viewer, pins.userId)
-      )
-    )
+    onPin(and(shownPin(), onMap(pins.mapId, relatedMap(viewer))))
   );
 }
 

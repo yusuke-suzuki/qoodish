@@ -19,20 +19,18 @@ import {
   users,
   votes
 } from '../db/schema.ts';
-import { pinAuthorNoteOf } from '../notes.ts';
-import { at, ids } from './world.ts';
+import { at, firstNoteOn, ids } from './world.ts';
 
 const db = () => database(env.DB);
 
 export async function withEmptyPin(
-  { mapId, userId }: { mapId: number; userId: number },
+  { mapId }: { mapId: number },
   use: (pinId: number) => Promise<void>
 ): Promise<void> {
   const { id } = await db()
     .insert(pins)
     .values({
       mapId,
-      userId,
       name: 'Without notes',
       latitude: 35.7,
       longitude: 139.7,
@@ -204,7 +202,7 @@ export async function chapterVotesBy(voterId: number) {
 }
 
 export function pinNoteOf(pinId: number): Promise<number> {
-  return pinAuthorNoteOf(db(), pinId);
+  return firstNoteOn(db(), pinId);
 }
 
 export function likesBy(voterId: number, type: string, votableId: number) {

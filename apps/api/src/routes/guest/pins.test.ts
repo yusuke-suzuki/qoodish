@@ -42,7 +42,6 @@ const shoyuPin = {
   name: 'Shoyu Ramen',
   latitude: 35.7,
   longitude: 139.7,
-  author: alice,
   property_option_ids: [ids.salty, ids.sweet],
   map: { id: ids.ramen, name: 'Tokyo Ramen', private: false },
   notes: [
@@ -86,7 +85,7 @@ describe('GET /guest/pins', () => {
   });
 
   it('shows a pin without notes but leaves it out of the recent pins', async () => {
-    await withEmptyPin({ mapId: ids.cafe, userId: ids.bob }, async (pinId) => {
+    await withEmptyPin({ mapId: ids.cafe }, async (pinId) => {
       expect(await get(`/guest/pins/${pinId}`)).toMatchObject({
         status: 200,
         body: { id: pinId, notes: [] }
@@ -102,6 +101,49 @@ describe('GET /guest/pins', () => {
       ids.shoyu,
       ids.latte
     ]);
+  });
+
+  it('ranks a pin by the likes on every note on it', async () => {
+    const db = database(env.DB);
+    const [other] = await db
+      .insert(notes)
+      .values({
+        pinId: ids.latte,
+        userId: ids.carol,
+        body: 'Carol on Latte',
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning({ id: notes.id });
+    const likes = await db
+      .insert(votes)
+      .values(
+        [ids.alice, ids.bob].map((voterId) => ({
+          votableType: 'Note',
+          votableId: other?.id ?? 0,
+          voterType: 'User',
+          voterId,
+          voteFlag: true,
+          createdAt: at(31),
+          updatedAt: at(31)
+        }))
+      )
+      .returning({ id: votes.id });
+
+    try {
+      expect(await idsOf('/guest/pins?popular=true')).toEqual([
+        ids.latte,
+        ids.shoyu
+      ]);
+    } finally {
+      await db.delete(votes).where(
+        inArray(
+          votes.id,
+          likes.map(({ id }) => id)
+        )
+      );
+      await db.delete(notes).where(eq(notes.id, other?.id ?? 0));
+    }
   });
 
   it('does not rank a pin by the likes on a removed note', async () => {

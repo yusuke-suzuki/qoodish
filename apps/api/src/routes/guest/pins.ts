@@ -91,14 +91,7 @@ app.get('/', listingQuery, async (c) => {
         await db
           .select(getTableColumns(pins))
           .from(pins)
-          .innerJoin(
-            notes,
-            and(
-              eq(notes.pinId, pins.id),
-              eq(notes.userId, pins.userId),
-              visibleNote()
-            )
-          )
+          .innerJoin(notes, and(eq(notes.pinId, pins.id), visibleNote()))
           .innerJoin(
             votes,
             and(eq(votes.votableType, 'Note'), eq(votes.votableId, notes.id))

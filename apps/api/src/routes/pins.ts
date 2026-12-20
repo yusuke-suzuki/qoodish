@@ -63,8 +63,8 @@ async function reactableNote(
 
   if (
     !note ||
-    (note.userId !== pin.userId &&
-      (viewer.blockedBy.has(note.userId) || viewer.blocking.has(note.userId)))
+    viewer.blockedBy.has(note.userId) ||
+    viewer.blocking.has(note.userId)
   ) {
     throw new ApiError('NotFound');
   }

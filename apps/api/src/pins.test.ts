@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   constraintViolated,
@@ -21,7 +21,6 @@ import {
   discardPin,
   editablePinOf,
   ownNoteOnPin,
-  pinsHandOverToMapOwners,
   restoreNote,
   restorePin,
   reviseNoteOnPin,
@@ -46,72 +45,13 @@ beforeAll(async () => {
   await seedWorld(env.DB);
 });
 
-describe('pinsHandOverToMapOwners', () => {
-  it("hands the user's pins on others' maps to the map owner, notes or not, leaving their revisions alone", async () => {
-    const { id: lonePinId } = await pinOnRamen(ids.carol);
-    const { id: sharedPinId } = await pinOnRamen(ids.carol);
-
-    const now = currentTimestamp();
-
-    await db().insert(notes).values({
-      pinId: sharedPinId,
-      userId: ids.bob,
-      body: 'Bob writes too',
-      createdAt: now,
-      updatedAt: now
-    });
-
-    await reviseSharedPin(
-      db(),
-      () =>
-        editablePinOf(
-          db(),
-          {
-            id: ids.carol,
-            blocking: new Set(),
-            blockedBy: new Set(),
-            muting: new Set()
-          },
-          sharedPinId
-        ),
-      {
-        editorId: ids.carol,
-        changes: {
-          name: 'Renamed by Carol',
-          imageIds: undefined,
-          propertyOptionIds: undefined
-        }
-      }
-    );
-
-    const revisionsBefore = await pinRevisionsOf(sharedPinId);
-
-    expect(revisionsBefore).toHaveLength(1);
-
-    await pinsHandOverToMapOwners(db(), ids.carol);
-
-    expect(
-      await db()
-        .select({ id: pins.id, userId: pins.userId, status: pins.status })
-        .from(pins)
-        .where(inArray(pins.id, [lonePinId, sharedPinId]))
-        .orderBy(asc(pins.id))
-    ).toEqual([
-      { id: lonePinId, userId: ids.alice, status: 'published' },
-      { id: sharedPinId, userId: ids.alice, status: 'published' }
-    ]);
-    expect(await pinRevisionsOf(sharedPinId)).toEqual(revisionsBefore);
-  });
-});
-
-async function pinOnRamen(userId: number) {
+async function pinOnRamen() {
   const now = currentTimestamp();
 
   return db()
     .insert(pins)
     .values({
       mapId: ids.ramen,
-      userId,
       name: 'Pin on Ramen',
       latitude: 35,
       longitude: 139,
@@ -124,7 +64,7 @@ async function pinOnRamen(userId: number) {
 
 describe('writeNoteOnPin', () => {
   it('writes the note of the pin author without touching the pin', async () => {
-    const created = await pinOnRamen(ids.alice);
+    const created = await pinOnRamen();
     const readPin = async () =>
       first(await db().select().from(pins).where(eq(pins.id, created.id)));
 
@@ -142,7 +82,7 @@ describe('writeNoteOnPin', () => {
   });
 
   it('answers 404 without writing when the author can no longer write on the pin after the read', async () => {
-    const { id: pinId } = await pinOnRamen(ids.bob);
+    const { id: pinId } = await pinOnRamen();
     let reads = 0;
 
     await expect(
@@ -233,7 +173,7 @@ describe('reviseNoteOnPin', () => {
   });
 
   it('answers 404 without writing when the note was withdrawn after the read', async () => {
-    const { id: pinId } = await pinOnRamen(ids.alice);
+    const { id: pinId } = await pinOnRamen();
     const readPin = async () =>
       first(await db().select().from(pins).where(eq(pins.id, pinId)));
 
@@ -271,7 +211,7 @@ describe('reviseNoteOnPin', () => {
 
 describe('reviseSharedPin', () => {
   it('writes nothing when the map owner blocks the editor after the read', async () => {
-    const pin = await pinOnRamen(ids.carol);
+    const pin = await pinOnRamen();
     const carolViewer = {
       id: ids.carol,
       blocking: new Set<number>(),
@@ -321,7 +261,7 @@ describe('reviseSharedPin', () => {
   });
 
   it('writes nothing when the editor can no longer edit the map after the read', async () => {
-    const pin = await pinOnRamen(ids.alice);
+    const pin = await pinOnRamen();
     const bobViewer = {
       id: ids.bob,
       blocking: new Set<number>(),
@@ -406,7 +346,7 @@ const deletionNoticesOn = (noteId: number) =>
 
 describe('discardPin', () => {
   it('tells the writer of a note posted after the read whose pin it hides', async () => {
-    const { id: pinId } = await pinOnRamen(ids.alice);
+    const { id: pinId } = await pinOnRamen();
 
     await discardPin(
       interruptedBeforeBatch(2, () =>
@@ -480,7 +420,7 @@ describe('discardPin', () => {
 
 describe('restorePin', () => {
   it('answers 404 without publishing when the restorer loses the map after the read', async () => {
-    const { id: pinId } = await pinOnRamen(ids.carol);
+    const { id: pinId } = await pinOnRamen();
 
     await discardPin(db(), carolViewer, pinId);
 
@@ -519,7 +459,7 @@ describe('restorePin', () => {
 
 describe('restoreNote', () => {
   it('answers 404 without publishing when the pin is deleted after the read', async () => {
-    const created = await pinOnRamen(ids.alice);
+    const created = await pinOnRamen();
     const readPin = async () =>
       first(await db().select().from(pins).where(eq(pins.id, created.id)));
 

@@ -924,7 +924,6 @@ async function deletedPin(
     .insert(pins)
     .values({
       mapId,
-      userId: ids.alice,
       name,
       latitude: 35.7,
       longitude: 139.7,

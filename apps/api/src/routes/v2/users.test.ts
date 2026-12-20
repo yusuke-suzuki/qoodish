@@ -72,7 +72,7 @@ describe('GET /v2/users/:userId/pins', () => {
     }
   });
 
-  it('leaves out the pins by authors the viewer blocks', async () => {
+  it('leaves out the pins on maps of owners the viewer blocks', async () => {
     const db = database(env.DB);
     const [added] = await db
       .insert(notes)

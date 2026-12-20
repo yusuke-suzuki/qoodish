@@ -64,35 +64,7 @@ describe('createPost', () => {
     ).toBe(0);
   });
 
-  it('writes the note of the pin owner like any other', async () => {
-    const now = currentTimestamp();
-    const { id: pinId } = await db()
-      .insert(pins)
-      .values({
-        mapId: ids.ramen,
-        userId: ids.carol,
-        name: 'Owned by Carol',
-        latitude: 35,
-        longitude: 139,
-        createdAt: now,
-        updatedAt: now
-      })
-      .returning({ id: pins.id })
-      .get();
-
-    await createNote(db(), {
-      pinId,
-      authorId: ids.carol,
-      body: 'Owner',
-      imageIds: []
-    });
-
-    expect(
-      await db().select().from(notes).where(eq(notes.pinId, pinId))
-    ).toMatchObject([{ userId: ids.carol, body: 'Owner' }]);
-  });
-
-  it('writes no note of someone the pin owner has blocked', async () => {
+  it("follows the map owner's block, not that of whoever placed the pin", async () => {
     const now = currentTimestamp();
     const editors = await db()
       .insert(coauthorships)
@@ -101,50 +73,46 @@ describe('createPost', () => {
         { mapId: ids.cafe, userId: ids.carol, createdAt: now, updatedAt: now }
       ])
       .returning({ id: coauthorships.id });
-    const pinByAlice = async (name: string) =>
-      (
-        await db()
-          .insert(pins)
-          .values({
-            mapId: ids.cafe,
-            userId: ids.alice,
-            name,
-            latitude: 35,
-            longitude: 135.5,
-            createdAt: now,
-            updatedAt: now
-          })
-          .returning({ id: pins.id })
-          .get()
-      ).id;
-    const openPinId = await pinByAlice('Open to Carol');
-    const blockedPinId = await pinByAlice('Blocked from Carol');
+    const { id: pinId } = await db()
+      .insert(pins)
+      .values({
+        mapId: ids.cafe,
+        name: 'Placed by Alice',
+        latitude: 35,
+        longitude: 135.5,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning({ id: pins.id })
+      .get();
+    const write = (body: string) =>
+      createNote(db(), { pinId, authorId: ids.carol, body, imageIds: [] });
 
-    await createNote(db(), {
-      pinId: openPinId,
-      authorId: ids.carol,
-      body: 'Before the block',
-      imageIds: []
-    });
-
-    const block = await db()
+    const coauthorBlock = await db()
       .insert(blocks)
       .values({ blockerId: ids.alice, blockedId: ids.carol, createdAt: now })
       .returning({ id: blocks.id })
       .get();
 
-    await expect(
-      createNote(db(), {
-        pinId: blockedPinId,
-        authorId: ids.carol,
-        body: 'Blocked',
-        imageIds: []
-      })
-    ).rejects.toThrow();
-    expect(await db().$count(notes, eq(notes.pinId, openPinId))).toBe(1);
-    expect(await db().$count(notes, eq(notes.pinId, blockedPinId))).toBe(0);
+    await write('Despite a coauthor');
 
-    await db().delete(blocks).where(eq(blocks.id, block.id));
+    const ownerBlock = await db()
+      .insert(blocks)
+      .values({ blockerId: ids.bob, blockedId: ids.carol, createdAt: now })
+      .returning({ id: blocks.id })
+      .get();
+
+    await expect(write('Blocked by the owner')).rejects.toThrow();
+    expect(
+      await db()
+        .select({ body: notes.body })
+        .from(notes)
+        .where(eq(notes.pinId, pinId))
+    ).toEqual([{ body: 'Despite a coauthor' }]);
+
+    await db()
+      .delete(blocks)
+      .where(inArray(blocks.id, [coauthorBlock.id, ownerBlock.id]));
     await db()
       .delete(coauthorships)
       .where(

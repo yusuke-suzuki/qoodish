@@ -1,10 +1,13 @@
 import { env } from 'cloudflare:test';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { encodeCursor } from '../../cursor.ts';
+import { database } from '../../db/client.ts';
+import { notes } from '../../db/schema.ts';
 import { get, idsOf } from '../../test/client.ts';
 import { withEmptyPin } from '../../test/records.ts';
 import { seedDave, seedRelations } from '../../test/relations.ts';
-import { FEED_PIN_COUNT, ids, seedWorld } from '../../test/world.ts';
+import { at, FEED_PIN_COUNT, ids, seedWorld } from '../../test/world.ts';
 
 beforeAll(async () => {
   await seedWorld(env.DB);
@@ -23,8 +26,31 @@ describe('GET /v2/pins', () => {
     });
   });
 
+  it('shows a pin once a writer the viewer does not mute has a note on it', async () => {
+    const db = database(env.DB);
+
+    expect(await idsOf('/v2/pins', 'alice')).not.toContain(ids.latte);
+
+    const [note] = await db
+      .insert(notes)
+      .values({
+        pinId: ids.latte,
+        userId: ids.carol,
+        body: 'Carol on Latte',
+        createdAt: at(30),
+        updatedAt: at(30)
+      })
+      .returning({ id: notes.id });
+
+    try {
+      expect(await idsOf('/v2/pins', 'alice')).toContain(ids.latte);
+    } finally {
+      await db.delete(notes).where(eq(notes.id, note?.id ?? 0));
+    }
+  });
+
   it('leaves out a pin without notes', async () => {
-    await withEmptyPin({ mapId: ids.ramen, userId: ids.alice }, async () => {
+    await withEmptyPin({ mapId: ids.ramen }, async () => {
       expect(await idsOf('/v2/pins', 'alice')).toEqual([
         ids.secretPin,
         ids.shoyu

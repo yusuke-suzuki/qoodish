@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { chunks, type Database, database } from '../db/client.ts';
 import {
   bookmarks,
@@ -26,7 +26,24 @@ import {
   users,
   votes
 } from '../db/schema.ts';
-import { pinAuthorNoteOf } from '../notes.ts';
+
+export async function firstNoteOn(
+  db: Database,
+  pinId: number
+): Promise<number> {
+  const [note] = await db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(and(eq(notes.pinId, pinId), eq(notes.status, 'published')))
+    .orderBy(asc(notes.id))
+    .limit(1);
+
+  if (!note) {
+    throw new Error(`pin ${pinId} has no note`);
+  }
+
+  return note.id;
+}
 
 export const IMAGE_BASE = 'https://imagedelivery.net/mockhash/qoodish';
 
@@ -258,14 +275,14 @@ export async function seedWorld(binding: D1Database): Promise<void> {
   const pin = (
     id: number,
     mapId: number,
-    userId: number,
+    noteAuthorId: number,
     name: string,
     createdAt: string,
     overrides: Partial<typeof pins.$inferInsert> = {}
   ) => ({
     id,
     mapId,
-    userId,
+    noteAuthorId,
     name,
     latitude: 35.7,
     longitude: 139.7,
@@ -294,7 +311,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     )
   ];
 
-  for (const row of pinRows) {
+  for (const { noteAuthorId: _, ...row } of pinRows) {
     await db.insert(pins).values(row);
   }
 
@@ -349,6 +366,24 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     { pinRevisionId: 1, pinPropertyOptionId: ids.salty, ...stamp }
   ]);
   await linkRevision(db, pins, ids.shoyu, 1);
+
+  for (const row of pinRows.filter(({ id }) => id !== ids.shoyu)) {
+    const [revision] = await db
+      .insert(pinRevisions)
+      .values({
+        pinId: row.id,
+        userId: row.noteAuthorId,
+        name: row.name,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt
+      })
+      .returning({ id: pinRevisions.id });
+
+    await linkRevision(db, pins, row.id, revision?.id ?? 0);
+  }
   await db.insert(notes).values({
     id: ids.shoyuNote,
     pinId: ids.shoyu,
@@ -377,7 +412,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     await db.insert(notes).values(
       group.map((row) => ({
         pinId: row.id,
-        userId: row.userId,
+        userId: row.noteAuthorId,
         body: `Notes on ${row.name}`,
         status: row.status,
         createdAt: row.createdAt,
@@ -386,7 +421,7 @@ export async function seedWorld(binding: D1Database): Promise<void> {
     );
   }
 
-  const latteNote = await pinAuthorNoteOf(db, ids.latte);
+  const latteNote = await firstNoteOn(db, ids.latte);
 
   const chapter = (
     id: number,

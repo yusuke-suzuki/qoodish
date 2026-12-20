@@ -30,12 +30,6 @@ type FeedPage = {
   next_cursor: string | null;
 };
 
-async function feedPinIds(user: 'alice' | 'carol'): Promise<number[]> {
-  return ((await get('/notes', user)).body as FeedPage).data.map(
-    ({ pin }) => pin.id
-  );
-}
-
 describe('GET /notes', () => {
   it('pages the notes on pins of related maps without muted authors', async () => {
     expect(await get('/notes', 'alice')).toMatchObject({
@@ -77,7 +71,7 @@ describe('GET /notes', () => {
     }
   });
 
-  it("leaves out the viewer's own note on a pin whose author blocks the viewer", async () => {
+  it("keeps the notes on pins of the viewer's own map, whoever placed the pin", async () => {
     const created = await send('POST', `/maps/${ids.ramen}/pins`, 'carol', {
       name: 'Tantanmen',
       comment: 'Sesame and chili',
@@ -100,8 +94,10 @@ describe('GET /notes', () => {
       .values({ blockerId: ids.carol, blockedId: ids.alice, createdAt: at(2) });
 
     try {
-      expect(await feedPinIds('alice')).not.toContain(created.body.id);
-      expect(await feedPinIds('carol')).toContain(created.body.id);
+      const notes = ((await get('/notes', 'alice')).body as FeedPage).data;
+
+      expect(notes.map(({ id }) => id)).toContain(posted.body.notes.at(-1)?.id);
+      expect(notes.map(({ id }) => id)).not.toContain(posted.body.notes[0]?.id);
     } finally {
       await db()
         .delete(blocks)

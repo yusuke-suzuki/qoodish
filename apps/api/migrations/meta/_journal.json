@@ -267,6 +267,13 @@
       "when": 1797620104926,
       "tag": "0037_moderation_objections",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797776376587,
+      "tag": "0038_pins_without_author",
+      "breakpoints": true
     }
   ]
 }

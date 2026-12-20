@@ -469,14 +469,13 @@ describe('GET /admin/reports/:id', () => {
     }
   });
 
-  it('names the editor of its current revision as the author of a pin', async () => {
+  it('names the editor of its current revision as the author of a pin, or the map owner once that account is gone', async () => {
     const place = { latitude: 35.6, longitude: 139.6, status: 'published' };
     const [pin] = await db()
       .insert(pins)
       .values({
         ...place,
         mapId: ids.ramen,
-        userId: ids.alice,
         name: 'Renamed Ramen',
         createdAt: at(30),
         updatedAt: at(31)
@@ -518,6 +517,16 @@ describe('GET /admin/reports/:id', () => {
         authorId: ids.carol,
         reviewedRevisionId: revision.id
       });
+
+      await db()
+        .update(pinRevisions)
+        .set({ userId: null })
+        .where(eq(pinRevisions.id, revision.id));
+
+      expect(
+        (await sendAsStaff('GET', '/admin/reports/105', STAFF.reader.email))
+          .body.target_author_id
+      ).toBe(ids.alice);
     } finally {
       await db()
         .delete(moderationDecisions)
