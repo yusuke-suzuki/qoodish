@@ -1,6 +1,14 @@
 import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
 import { database } from '../../db/client.ts';
 import {
   maps,
@@ -24,12 +32,18 @@ function object(body: unknown, email: string = STAFF.moderator.email) {
   return sendAsStaff('POST', '/admin/moderation_objections', email, body);
 }
 
+const WITHIN_EVERY_PERIOD = Date.parse('2027-03-01T00:00:00Z');
+const AFTER_EVERY_PERIOD = Date.parse('2027-09-01T00:00:00Z');
+
 async function held(mapId: number): Promise<boolean> {
   const [row] = await db()
     .select({ id: maps.id })
     .from(maps)
     .where(
-      and(eq(maps.id, mapId), underModeration(db(), 'Map', maps.id, Date.now()))
+      and(
+        eq(maps.id, mapId),
+        underModeration(db(), 'Map', maps.id, AFTER_EVERY_PERIOD)
+      )
     );
 
   return row !== undefined;
@@ -107,7 +121,13 @@ beforeAll(async () => {
     ]);
 });
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(WITHIN_EVERY_PERIOD);
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -223,6 +243,39 @@ describe('POST /admin/moderation_objections', () => {
     expect(blank.status).toBe(422);
     expect(blank.body.detail).toBe('Details must be filled in.');
     expect(missing.status).toBe(404);
+  });
+
+  it('refuses an objection once the time to record one has passed', async () => {
+    await db()
+      .insert(reports)
+      .values({
+        moderatableType: 'Pin',
+        moderatableId: ids.latte,
+        reporterId: ids.bob,
+        category: 'spam',
+        locale: 'en',
+        createdAt: at(4)
+      });
+    const [decision] = await db()
+      .insert(moderationDecisions)
+      .values({
+        moderatableType: 'Pin',
+        moderatableId: ids.latte,
+        outcome: 'removed',
+        reason: 'Spam.',
+        createdAt: at(5)
+      })
+      .returning({ id: moderationDecisions.id });
+
+    vi.setSystemTime(AFTER_EVERY_PERIOD);
+
+    const { status, body } = await object({
+      decision_id: decision?.id,
+      details: 'x'
+    });
+
+    expect(status).toBe(409);
+    expect(body.detail).toContain('can no longer be recorded');
   });
 
   it('forbids staff who cannot decide reports', async () => {
