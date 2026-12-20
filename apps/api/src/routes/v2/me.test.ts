@@ -8,6 +8,7 @@ import {
   moderationDecisions,
   notes,
   notifications,
+  pinRevisions,
   pins,
   votes
 } from '../../db/schema.ts';
@@ -382,7 +383,6 @@ describe('GET /v2/me/notifications', () => {
         .insert(pins)
         .values({
           mapId,
-          userId: ids.alice,
           name: 'On a gone map',
           latitude: 35,
           longitude: 139,
@@ -633,14 +633,13 @@ describe('notifications on a note whose pin was deleted', () => {
 });
 
 describe('GET /v2/me/pins', () => {
-  it('lists once each pin the viewer wrote notes on and may see, newest note first', async () => {
+  it('lists once each pin the viewer wrote notes on and may see, newest note first, leaving out a pin they placed but may no longer see', async () => {
     const before = await idsOf('/v2/me/pins', 'alice');
     const db = database(env.DB);
     const [hidden] = await db
       .insert(pins)
       .values({
         mapId: ids.removedMap,
-        userId: ids.bob,
         name: 'On a removed map',
         latitude: 35,
         longitude: 139,
@@ -649,6 +648,17 @@ describe('GET /v2/me/pins', () => {
         updatedAt: at(40)
       })
       .returning({ id: pins.id });
+
+    await db.insert(pinRevisions).values({
+      pinId: hidden?.id ?? 0,
+      userId: ids.alice,
+      name: 'On a removed map',
+      latitude: 35,
+      longitude: 139,
+      createdAt: at(40),
+      updatedAt: at(40)
+    });
+
     const added = await db
       .insert(notes)
       .values(
@@ -674,6 +684,9 @@ describe('GET /v2/me/pins', () => {
           added.map(({ id }) => id)
         )
       );
+      await db
+        .delete(pinRevisions)
+        .where(eq(pinRevisions.pinId, hidden?.id ?? 0));
       await db.delete(pins).where(eq(pins.id, hidden?.id ?? 0));
     }
   });

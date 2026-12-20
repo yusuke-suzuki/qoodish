@@ -33,7 +33,7 @@ describe('GET /guest/v2/pins', () => {
   });
 
   it('leaves out a pin without notes', async () => {
-    await withEmptyPin({ mapId: ids.cafe, userId: ids.bob }, async () => {
+    await withEmptyPin({ mapId: ids.cafe }, async () => {
       expect((await idsOf('/guest/v2/pins')).slice(0, 2)).toEqual([112, 111]);
     });
   });

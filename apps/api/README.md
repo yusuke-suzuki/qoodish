@@ -51,7 +51,7 @@ This section is the specification of these rules: change it in the same pull req
 ### Reading
 
 - A public map and what is on it are readable by anyone, signed in or not. A private map is readable only by its author and its coauthors.
-- A block works both ways: neither user can read the other's maps, pins, notes, chapters or comments, nor like, comment on, bookmark or invite the other. Blocking someone ends the bookmarks and coauthorships between the two.
+- A block works both ways: neither user can read the other's maps and the pins on them, notes, chapters or comments, nor like, comment on, bookmark or invite the other. Blocking someone ends the bookmarks and coauthorships between the two.
 - Muting hides the muted user from the muter's own feeds and from the notes and comments listed under a pin or a chapter. The muter can still open, like and comment on a note the muted user wrote.
 - Content the viewer cannot read, including content a moderation decision removed, is left out of lists and counts and answers 404, as if it did not exist.
 
@@ -77,20 +77,20 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 | Like and comment on its notes and chapters              |                          |   ✓    |    ✓     |   ✓    |       |
 
 - A map action outside the viewer's role answers 404, except a change of visibility in a coauthor's update, which answers 403 and writes nothing.
-- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 409. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block or a mute hides from them. A pin's `has_notes` says whether any note is left on it, counting the hidden ones, so that a client can ask before deleting them. A user who added a pin or wrote a note on it keeps no right to the pin after leaving the map.
+- A coauthor deletes a pin only once it has no notes: deleting one that still has a note answers 409. A note the coauthor cannot see because of a block still counts. The author deletes a pin with every note on it, including notes a block or a mute hides from them. A pin's `has_notes` says whether any note is left on it, counting the hidden ones, so that a client can ask before deleting them. A pin belongs to its map, as a tag does, not to whoever added it: adding a pin or writing a note on it gives no right to the pin after leaving the map.
 - Deleting a pin leaves its notes as they are: they are hidden along with the pin, and come back with it when it is restored.
 - The author is the only role that removes what others wrote on the map: one note at a time, or every note on a pin along with it.
 - Accepting an invitation to a map that was deleted or removed by moderation answers 404; declining it still works.
 
 ### Own content
 
-| Action                                  | Who                                                                                                |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Edit a note, a chapter or a comment     | Its author, while they can still read it                                                           |
-| Delete a note                           | Its author, or the author of the map it is on                                                      |
-| Delete a chapter or a comment           | Its author                                                                                         |
-| Delete a comment on a note or a chapter | The author of that note or chapter                                                                 |
-| Report content                          | Anyone signed in who can read it, except its author (for a pin, the author of its current version) |
+| Action                                  | Who                                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edit a note, a chapter or a comment     | Its author, while they can still read it                                                                                                          |
+| Delete a note                           | Its author, or the author of the map it is on                                                                                                     |
+| Delete a chapter or a comment           | Its author                                                                                                                                        |
+| Delete a comment on a note or a chapter | The author of that note or chapter                                                                                                                |
+| Report content                          | Anyone signed in who can read it, except its author (for a pin, the author of its current version, or the map's author once that account is gone) |
 
 - Publishing a chapter needs a map its author can read when the chapter is written, blocks included; otherwise it answers 422 as a chapter whose map is not specified. A draft can still be edited.
 
@@ -167,7 +167,7 @@ Deleted content is hidden at once and can be restored for a period that depends 
 - `ContentPurge`, a Workflow scheduled every hour, purges a bounded batch of what can no longer be restored, so content is purged within an hour after its period ends unless a backlog has built up.
 - Purging a checkin, a note, a pin, a map or a chapter deletes, in the same batch, the records of its photos that nothing else shows, such as the cover or the content of another of the author's chapters, and queues their URLs (`image_deletions`). Each run deletes a bounded number of queued photos at Cloudflare Images, and a photo stays queued until that has succeeded.
 - Taking back a like, a bookmark, a mute or a block deletes it at once: doing it again undoes that.
-- Deleting an account deletes at once everything the account owns, deleted content included. A journal, which each account has one of, is deleted only with its account.
+- Deleting an account deletes at once everything the account owns, deleted content included. Pins belong to their maps, so a pin the account added to someone else's map stays, and so does the account's edit in its history, without the account behind it. A journal, which each account has one of, is deleted only with its account.
 - Content that someone has reported is not purged while the report awaits a decision, and is kept for 6 months after a moderation decision on it so that the decision can be objected to, and for as long as an objection to that decision awaits a new one. Staff record an objection that reaches them by mail against the number of the decision it objects to, and answer it by recording a decision on the report. Content that would take reported content with it, such as a note with a reported comment or a map with a reported pin, is kept for as long. A report and a moderation decision are kept as the record of what was reported and decided. They show the content through the revision that was reported or reviewed, which goes with the content when it is purged or its author's account is deleted.
 - A tag group or a tag that a revision of a pin still shows is kept for as long as that revision, so that the pin's history keeps showing it. A tag group goes with its tags.
 
@@ -247,7 +247,6 @@ erDiagram
   users |o..o{ pin_revisions : "user_id"
   maps ||..o{ pins : "map_id"
   pin_revisions |o..o{ pins : "current_revision_id"
-  users ||..o{ pins : "user_id"
   users ||..o{ push_registrations : "user_id"
   users |o..o{ reports : "reporter_id"
   roles ||..o{ role_permissions : "role_id"
@@ -604,7 +603,7 @@ erDiagram
     text name
     text status
     text updated_at
-    integer user_id FK
+    integer user_id
   }
   push_registrations {
     integer id PK

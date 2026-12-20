@@ -4,12 +4,11 @@ import type {
   NotificationGroup,
   Pin
 } from '@qoodish/api-contract';
-import { and, eq, or } from 'drizzle-orm';
+import { and } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { blockedAccounts, mutedAccounts } from '../../accounts.ts';
 import { nextCursor } from '../../cursor.ts';
-import { pins } from '../../db/schema.ts';
 import {
   authenticateUser,
   type ViewerEnv
@@ -19,7 +18,7 @@ import { notificationGroups } from '../../notifications.ts';
 import { viewerPins } from '../../pins.ts';
 import { present } from '../../routing.ts';
 import { feedCursorQuery, optionalId, queryParams } from '../../validation.ts';
-import { referenceablePin, shownPin } from '../../visibility.ts';
+import { referenceablePin } from '../../visibility.ts';
 
 const FALSE_PARAMS = new Set(['0', 'f', 'F', 'false', 'FALSE', 'off', 'OFF']);
 
@@ -61,11 +60,7 @@ app.get('/pins', feedCursorQuery, async (c) => {
     db,
     viewer.id,
     c.req.valid('query').cursor,
-    and(
-      latestNoteOfAuthorOnPin(db),
-      shownPin(),
-      or(eq(pins.userId, viewer.id), referenceablePin(viewer))
-    )
+    and(latestNoteOfAuthorOnPin(db), referenceablePin(viewer))
   );
 
   return c.json<ApiCursorPage<Pin>>({

@@ -200,12 +200,15 @@ export async function decideReport(
   const reviewed =
     target && outcome !== 'unavailable'
       ? {
-          authorId: scalar(
-            db
-              .select({ id: users.id })
-              .from(users)
-              .where(eq(users.id, target.authorId))
-          ),
+          authorId:
+            target.authorId === null
+              ? null
+              : scalar(
+                  db
+                    .select({ id: users.id })
+                    .from(users)
+                    .where(eq(users.id, target.authorId))
+                ),
           reviewedRevisionId: target.currentRevisionId
         }
       : {

@@ -23,7 +23,6 @@ import {
   gt,
   inArray,
   ne,
-  or,
   type SQL
 } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -56,8 +55,7 @@ import {
   chapters,
   journalBookmarks,
   journals,
-  maps,
-  pins
+  maps
 } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import type { Env } from '../env.ts';
@@ -107,7 +105,6 @@ import {
   bookmarkedBy,
   publicMap,
   referenceablePin,
-  shownPin,
   type Viewer,
   visible
 } from '../visibility.ts';
@@ -214,7 +211,7 @@ app.get('/notes', feedCursorQuery, async (c) => {
     db,
     viewer.id,
     c.req.valid('query').cursor,
-    and(shownPin(), or(eq(pins.userId, viewer.id), referenceablePin(viewer)))
+    referenceablePin(viewer)
   );
 
   return c.json<ApiCursorPage<NoteWithPin>>({

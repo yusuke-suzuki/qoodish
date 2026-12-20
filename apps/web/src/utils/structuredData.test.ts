@@ -45,7 +45,6 @@ const appMap = {
 
 const pin = {
   id: 12,
-  author,
   name: 'Kinkaku-ji',
   property_option_ids: [],
   latitude: 35.03,

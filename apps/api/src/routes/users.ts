@@ -8,7 +8,7 @@ import type {
   UserProfile,
   UserSummary
 } from '@qoodish/api-contract';
-import { and, asc, desc, eq, or } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { profile } from '../accounts.ts';
@@ -22,7 +22,6 @@ import {
   journals,
   maps,
   notes,
-  pins,
   users
 } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
@@ -55,11 +54,10 @@ import {
   searchInput
 } from '../validation.ts';
 import {
-  notBlockedBy,
   notBlocking,
+  profilePin,
   referenceableChapter,
   referenceableMap,
-  referenceablePin,
   type Viewer
 } from '../visibility.ts';
 
@@ -242,11 +240,7 @@ app.get(
       db,
       userId,
       c.req.valid('query').cursor,
-      and(
-        notBlocking(viewer, notes.userId),
-        referenceablePin(viewer),
-        or(eq(pins.userId, userId), notBlockedBy(viewer, pins.userId))
-      )
+      and(notBlocking(viewer, notes.userId), profilePin(viewer, userId))
     );
 
     return c.json<ApiCursorPage<NoteWithPin>>({

@@ -1,9 +1,8 @@
 import type { ApiCursorPage, Pin } from '@qoodish/api-contract';
-import { and, eq, or } from 'drizzle-orm';
+import { and } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { nextCursor } from '../../cursor.ts';
-import { pins } from '../../db/schema.ts';
 import {
   authenticateUser,
   type ViewerEnv
@@ -12,7 +11,7 @@ import { requireUser } from '../../middleware/require-user.ts';
 import { latestNoteOfAuthorOnPin, postedPinsPage } from '../../notes.ts';
 import { viewerPins } from '../../pins.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
-import { notBlockedBy, referenceablePin } from '../../visibility.ts';
+import { profilePin } from '../../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
 
@@ -31,11 +30,7 @@ app.get(
       db,
       userId,
       c.req.valid('query').cursor,
-      and(
-        latestNoteOfAuthorOnPin(db),
-        referenceablePin(viewer),
-        or(eq(pins.userId, userId), notBlockedBy(viewer, pins.userId))
-      )
+      and(latestNoteOfAuthorOnPin(db), profilePin(viewer, userId))
     );
 
     return c.json<ApiCursorPage<Pin>>({

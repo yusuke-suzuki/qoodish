@@ -602,12 +602,11 @@ describe('GET /users/:userId/notes', () => {
     }
   });
 
-  it('leaves out the notes on pins by others the viewer blocks', async () => {
+  it('leaves out the notes on maps of owners the viewer blocks, but not on their own profile', async () => {
     const [pin] = await db()
       .insert(pins)
       .values({
-        mapId: ids.ramen,
-        userId: ids.carol,
+        mapId: ids.cafe,
         name: 'Tantanmen',
         latitude: 35,
         longitude: 139,
@@ -631,23 +630,23 @@ describe('GET /users/:userId/notes', () => {
 
     await db()
       .insert(blocks)
-      .values({ blockerId: ids.alice, blockedId: ids.carol, createdAt: at(2) });
+      .values({ blockerId: ids.alice, blockedId: ids.bob, createdAt: at(2) });
 
     try {
-      expect((await idsOf(`/users/${ids.bob}/notes`, 'bob'))[0]).toBe(
-        bobNote?.id
-      );
-      expect(await idsOf(`/users/${ids.bob}/notes`, 'alice')).not.toContain(
-        bobNote?.id
-      );
-      expect((await idsOf(`/users/${ids.carol}/notes`, 'alice'))[0]).toBe(
+      expect((await idsOf(`/users/${ids.carol}/notes`, 'carol'))[0]).toBe(
         carolNote?.id
+      );
+      expect(await idsOf(`/users/${ids.carol}/notes`, 'alice')).not.toContain(
+        carolNote?.id
+      );
+      expect((await idsOf(`/users/${ids.bob}/notes`, 'alice'))[0]).toBe(
+        bobNote?.id
       );
     } finally {
       await db()
         .delete(blocks)
         .where(
-          and(eq(blocks.blockerId, ids.alice), eq(blocks.blockedId, ids.carol))
+          and(eq(blocks.blockerId, ids.alice), eq(blocks.blockedId, ids.bob))
         );
       await db()
         .delete(notes)

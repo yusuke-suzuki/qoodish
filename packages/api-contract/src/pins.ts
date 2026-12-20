@@ -47,7 +47,6 @@ export type NoteWithPin = Note & { pin: PinRef };
 export type GuestNoteWithPin = GuestNote & { pin: PinRef };
 
 export type Pin = PinAttributes & {
-  author: PostAuthor;
   editable: boolean;
   deletable: boolean;
   reportable: boolean;
@@ -56,6 +55,5 @@ export type Pin = PinAttributes & {
 };
 
 export type GuestPin = PinAttributes & {
-  author: UserSummary;
   notes: GuestNote[];
 };

@@ -62,7 +62,6 @@ import {
   detachPinRevisionsFromUser,
   pinRevisionsDeletion,
   pinsDeletion,
-  pinsHandOverToMapOwners,
   withdrawNotesOf
 } from './pins.ts';
 import { detachReportsFromUser } from './reports.ts';
@@ -158,7 +157,6 @@ function accountDeletion(
     notificationsOnDeletion(db, 'Note', removedNotes),
     ...notesDeletion(db, removedNotes),
     pinsDeletion(db, removedPins),
-    pinsHandOverToMapOwners(db, userId),
     detachPinRevisionsFromUser(db, userId),
     ...pinPropertiesDeletion(db, removedProperties),
     ...mapRevisionsDeletion(db, ownedMaps),

@@ -211,15 +211,12 @@ describe('GET /maps/:mapId/pins', () => {
   });
 
   it('lists a pin without notes on its map', async () => {
-    await withEmptyPin(
-      { mapId: ids.ramen, userId: ids.alice },
-      async (pinId) => {
-        expect(await idsOf(`/maps/${ids.ramen}/pins`, 'bob')).toEqual([
-          pinId,
-          ids.shoyu
-        ]);
-      }
-    );
+    await withEmptyPin({ mapId: ids.ramen }, async (pinId) => {
+      expect(await idsOf(`/maps/${ids.ramen}/pins`, 'bob')).toEqual([
+        pinId,
+        ids.shoyu
+      ]);
+    });
   });
 });
 
@@ -281,7 +278,6 @@ describe('POST /maps/:mapId/pins', () => {
       editable: true,
       property_option_ids: [ids.salty],
       map: { id: ids.ramen },
-      author: { id: ids.alice },
       notes: [
         {
           body: 'Rich\nand warm',
@@ -298,7 +294,9 @@ describe('POST /maps/:mapId/pins', () => {
       status: 'published',
       propertyOptionIds: [ids.salty]
     });
+    expect(body).not.toHaveProperty('author');
     expect(pin?.currentRevisionId).toBe(revision?.id);
+    expect(pin?.userId).toBeNull();
     const [note, ...others] = await notesOf(body.id);
 
     expect(others).toEqual([]);
