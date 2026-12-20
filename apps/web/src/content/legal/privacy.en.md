@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: December 12, 2026
+Last updated: January 8, 2027
 
 The operator of "Qoodish" (the "Service") ("we," "us," or "our") establishes this Privacy Policy (this "Policy") regarding the handling of users' personal information in the Service.
 
@@ -102,13 +102,37 @@ In addition, to analyze how the Service is used and to improve its quality, the 
 
 The Service uses cookies to maintain the authentication state and otherwise to provide the Service. Users may refuse to accept cookies through their browser settings, but in that case some features of the Service may not be available.
 
-## Article 10 (Requests for Disclosure and the Like Regarding Retained Personal Data)
+## Article 10 (Retention Period of Personal Information)
+
+We retain personal information only for as long as necessary to achieve the purposes of use, and delete it as follows.
+
+- Information relating to the account
+  - We retain it while the account exists. When a user deletes their account, we delete without delay the authentication information, the profile information, the destinations of push notifications, the content the user posted (including content already deleted), and the notifications relating to the user. This includes reported posted content and posted content we have hidden by our decision, notwithstanding the provisions on reports below.
+  - However, pins that the user added to another user's map, and the history of the edits the user made to that map, remain on the map, no longer linked to the user. The pins are handed over to the creator of the map.
+- Posted content deleted by the user
+  - Once deleted, it is no longer shown on the Service, and it can be restored for the following periods. After the period has passed, it is deleted in turn.
+  - Maps, pins, notes, chapters, and journeys: 30 days
+  - Comments, checkins, milestones, and tags: 1 day
+  - However, a deleted tag that the edit history of a pin still shows is retained with that history.
+- Information relating to reports
+  - Even after the restorable period above has passed, reported posted content is not deleted until a decision on the report is made.
+  - Posted content that we have hidden by our decision is retained, in case the decision is reconsidered, until 6 months and 14 days have passed from the day of the decision (or from January 8, 2027, for a decision made before that day), and is then deleted. This covers the period for objecting set out in Article 9.6 of the Terms of Service and time to record an objection received within it. Where an objection is made within that period, it is not deleted until a decision on the objection is made. What other users added to it (such as notes on a hidden pin) is deleted with it.
+  - Posted content that contains such content (such as a map with a reported pin or a note with a reported comment) is not deleted during the same period either.
+  - The content of reports, decisions and objections is retained as a record of what took place. When a reporter deletes their account, the report is no longer linked to the reporter.
+- Destinations of push notifications
+  - Deleted when the user stops receiving notifications or signs out, or when the destination becomes invalid.
+- Inquiries, reports and objections made by email, and the report notifications sent to our staff by email (which include the reporter's display name and the reported content)
+  - Retained for as long as necessary to respond to them.
+
+Deleted information still remains for up to 30 days in backups kept for recovery from failures.
+
+## Article 11 (Requests for Disclosure and the Like Regarding Retained Personal Data)
 
 If a user requests, under the APPI, notification of the purpose of use, disclosure, correction, addition, or deletion of the content, suspension of use, erasure, or suspension of provision to third parties of retained personal data (a "Request for Disclosure"), we will respond without delay in accordance with laws and regulations, after confirming that the request is made by the user.
 
 A Request for Disclosure should be made to the contact set out in Article 1. We may be unable to respond to a request where it does not meet the requirements prescribed by laws and regulations, or where we are not obligated to respond under laws and regulations.
 
-## Article 11 (Security Management Measures)
+## Article 12 (Security Management Measures)
 
 We take necessary and appropriate measures, including the following, to prevent the leakage, loss, or damage of the personal data we handle and otherwise to manage the security of personal data.
 
@@ -118,19 +142,19 @@ We take necessary and appropriate measures, including the following, to prevent 
 - Physical security management measures: we take measures to prevent the unauthorized removal and leakage of personal data in the environment in which it is handled.
 - Understanding of the external environment: where personal data is handled in a foreign country, we take security management measures after understanding the system for the protection of personal information in that foreign country.
 
-## Article 12 (Response to Leakage and the Like of Personal Data)
+## Article 13 (Response to Leakage and the Like of Personal Data)
 
 If a leakage, loss, or damage of personal data we handle, or any other situation prescribed by the APPI, occurs, we will report to the Personal Information Protection Commission, notify the affected users, and take other necessary action, in accordance with laws and regulations.
 
-## Article 13 (Use by Minors)
+## Article 14 (Use by Minors)
 
 If a user is a minor, the user shall use the Service after obtaining the consent of a person with parental authority or another statutory agent.
 
-## Article 14 (Changes to the Privacy Policy)
+## Article 15 (Changes to the Privacy Policy)
 
 We may change this Policy in response to amendments to laws and regulations or changes to the content of the Service. Where we change this Policy, the changed Policy shall apply from the time it is posted on this page. Where we make a material change, we will notify users by posting on the Service or by other appropriate means.
 
-## Article 15 (Contact)
+## Article 16 (Contact)
 
 For inquiries regarding this Policy, please contact the following.
 
@@ -139,6 +163,8 @@ For inquiries regarding this Policy, please contact the following.
 
 ## Revision history
 
+- Revised January 8, 2027: added Article 10 on the retention period and deletion of personal information, and renumbered the subsequent Articles.
+- Revised December 12, 2026: changed the destination of push notifications in Article 3 from a device registration token to an identifier issued for each browser.
 - Revised September 29, 2026: replaced Google Analytics for Firebase with Cloudflare Web Analytics and the Service's own aggregation for access analysis, and revised Articles 7 and 9 accordingly.
 - Revised September 23, 2026: added the information handled for reports of Posted Content and the purposes of its use, and added the sending of email to what is entrusted to Cloudflare, Inc.
 - Revised August 24, 2026
