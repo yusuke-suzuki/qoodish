@@ -3,10 +3,11 @@ import { Box, Button, Typography } from '@mui/material';
 import { useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import MapPopup from './MapPopup.tsx';
+import type { PlaceSelection } from './PlaceAutocomplete.tsx';
 
 type Props = {
   disableCreatePin: boolean;
-  place: google.maps.places.Place | null;
+  selection: PlaceSelection | null;
   onCreatePinClick: (
     position: google.maps.LatLngLiteral,
     name: string | null
@@ -16,37 +17,39 @@ type Props = {
 
 function PlacePopup({
   disableCreatePin,
-  place,
+  selection,
   onCreatePinClick,
   onClose
 }: Props) {
   const dictionary = useDictionary();
 
-  const [dismissed, setDismissed] = useState<google.maps.places.Place | null>(
-    null
-  );
-  const popupOpen = place !== null && place !== dismissed;
+  const [dismissed, setDismissed] = useState<PlaceSelection | null>(null);
+  const popupOpen = selection !== null && selection !== dismissed;
+  const place = selection?.place ?? null;
+  const name = selection
+    ? (selection.prediction.mainText?.text ?? selection.prediction.text.text)
+    : null;
 
-  if (!place && dismissed) {
+  if (!selection && dismissed) {
     setDismissed(null);
   }
 
   const handleCreatePinClick = () => {
-    setDismissed(place);
+    setDismissed(selection);
 
     if (place?.location) {
-      onCreatePinClick(place.location.toJSON(), place.displayName ?? null);
+      onCreatePinClick(place.location.toJSON(), name);
     }
   };
 
   const handleClose = () => {
-    setDismissed(place);
+    setDismissed(selection);
     onClose();
   };
 
   return (
     <MapPopup
-      label={place?.displayName ?? ''}
+      label={name ?? ''}
       position={place?.location?.toJSON() ?? null}
       open={popupOpen}
       onClose={handleClose}
@@ -65,7 +68,7 @@ function PlacePopup({
         >
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
             <Typography variant="h6" gutterBottom sx={{ flexGrow: 1 }}>
-              {place?.displayName}
+              {name}
             </Typography>
             {closeButton}
           </Box>

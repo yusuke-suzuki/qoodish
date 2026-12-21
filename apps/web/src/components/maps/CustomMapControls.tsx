@@ -4,12 +4,14 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import CurrentPositionButton from './CurrentPositionButton.tsx';
 import MapControl from './MapControl.tsx';
-import PlaceAutocomplete from './PlaceAutocomplete.tsx';
+import PlaceAutocomplete, {
+  type PlaceSelection
+} from './PlaceAutocomplete.tsx';
 import ResetHeadingButton from './ResetHeadingButton.tsx';
 
 type Props = {
   filter?: ReactNode;
-  onPlaceChange: (place: google.maps.places.Place) => void;
+  onPlaceChange: (selection: PlaceSelection) => void;
 };
 
 function CustomMapControls({ filter, onPlaceChange }: Props) {
