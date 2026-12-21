@@ -34,7 +34,7 @@
     "cf": "1.0.0",
     "drizzle-kit": "^0.31.11",
     "miniflare": "5.20261207.1",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "8.4.2",
     "vitest": "^4.1.12"
   }

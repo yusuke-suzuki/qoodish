@@ -36,7 +36,7 @@
     "@qoodish/api-contract": "workspace:*",
     "@serwist/window": "^9.6.0",
     "@vinext/cloudflare": "^1.5.1",
-    "firebase": "^13.5.0",
+    "firebase": "^13.5.1",
     "jose": "^6.3.1",
     "lexical": "^0.46.0",
     "next": "^16.5.1",
@@ -49,11 +49,11 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "@serwist/cli": "^9.6.0",
     "@types/google.maps": "^3.67.1",
     "@types/node": "^24.19.4",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitejs/plugin-rsc": "^0.5.41",
@@ -62,7 +62,7 @@
     "firebase-tools": "^15.40.0",
     "oxc-transform-react": "^0.156.0",
     "serwist": "^9.6.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "8.4.2"
   }
 }
