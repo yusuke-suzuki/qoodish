@@ -272,7 +272,7 @@ describe('comments on a chapter', () => {
 });
 
 describe('likes across a block', () => {
-  it('answers 422 when the user blocks the author', async () => {
+  it('answers 404 on a chapter by an author the user blocks', async () => {
     await db()
       .insert(blocks)
       .values({
@@ -287,13 +287,7 @@ describe('likes across a block', () => {
       'carol'
     );
 
-    expect(blocked).toMatchObject({
-      status: 422,
-      body: {
-        detail:
-          'You cannot like a post by an account you have blocked or that has blocked you.'
-      }
-    });
+    expect(blocked.status).toBe(404);
     expect(await chapterVotesBy(ids.carol)).toEqual([]);
   });
 });

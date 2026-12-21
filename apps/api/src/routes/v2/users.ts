@@ -3,6 +3,7 @@ import { and } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { nextCursor } from '../../cursor.ts';
+import { notes } from '../../db/schema.ts';
 import {
   authenticateUser,
   type ViewerEnv
@@ -11,7 +12,7 @@ import { requireUser } from '../../middleware/require-user.ts';
 import { latestNoteOfAuthorOnPin, postedPinsPage } from '../../notes.ts';
 import { viewerPins } from '../../pins.ts';
 import { feedCursorQuery, id, pathParams } from '../../validation.ts';
-import { profilePin } from '../../visibility.ts';
+import { referenceablePin, unblocked } from '../../visibility.ts';
 
 const app = new Hono<ViewerEnv>();
 
@@ -30,7 +31,11 @@ app.get(
       db,
       userId,
       c.req.valid('query').cursor,
-      and(latestNoteOfAuthorOnPin(db), profilePin(viewer, userId))
+      and(
+        latestNoteOfAuthorOnPin(db),
+        unblocked(viewer, notes.userId),
+        referenceablePin(viewer)
+      )
     );
 
     return c.json<ApiCursorPage<Pin>>({

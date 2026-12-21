@@ -62,16 +62,16 @@ export function notBlockedBy(viewer: Viewer, userId: SQLWrapper): SQL {
   return not(inIds(userId, [...viewer.blocking]));
 }
 
+export function unblocked(viewer: Viewer, userId: SQLWrapper): SQL | undefined {
+  return and(notBlocking(viewer, userId), notBlockedBy(viewer, userId));
+}
+
 export function notMutedBy(viewer: Viewer, userId: SQLWrapper): SQL {
   return not(inIds(userId, [...viewer.muting]));
 }
 
 export function shownTo(viewer: Viewer, userId: SQLWrapper): SQL | undefined {
-  return and(
-    notBlocking(viewer, userId),
-    notBlockedBy(viewer, userId),
-    notMutedBy(viewer, userId)
-  );
+  return and(unblocked(viewer, userId), notMutedBy(viewer, userId));
 }
 
 export function isShownTo(viewer: Viewer, userId: number): boolean {
@@ -179,7 +179,7 @@ export function referenceableMap(viewer: Viewer): SQL | undefined {
     ),
     eq(maps.status, 'published'),
     visible(maps.id, 'Map'),
-    notBlocking(viewer, maps.userId)
+    unblocked(viewer, maps.userId)
   );
 }
 
@@ -249,16 +249,6 @@ export function referenceablePin(viewer: Viewer): SQL | undefined {
   return and(shownPin(), reachablePin(viewer));
 }
 
-export function profilePin(viewer: Viewer, userId: number): SQL | undefined {
-  return and(
-    referenceablePin(viewer),
-    onMap(
-      pins.mapId,
-      or(eq(maps.userId, userId), notBlockedBy(viewer, maps.userId))
-    )
-  );
-}
-
 export function feedPin(viewer: Viewer): SQL | undefined {
   return and(
     shownPin(),
@@ -280,7 +270,7 @@ export function referenceableChapter(viewer: Viewer): SQL | undefined {
     eq(chapters.status, 'published'),
     visible(chapters.id, 'Chapter'),
     onMap(chapters.mapId, referenceableMap(viewer)),
-    notBlocking(viewer, chapters.userId)
+    unblocked(viewer, chapters.userId)
   );
 }
 

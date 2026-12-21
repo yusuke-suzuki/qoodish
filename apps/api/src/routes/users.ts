@@ -55,9 +55,10 @@ import {
 } from '../validation.ts';
 import {
   notBlocking,
-  profilePin,
   referenceableChapter,
   referenceableMap,
+  referenceablePin,
+  unblocked,
   type Viewer
 } from '../visibility.ts';
 
@@ -240,7 +241,7 @@ app.get(
       db,
       userId,
       c.req.valid('query').cursor,
-      and(notBlocking(viewer, notes.userId), profilePin(viewer, userId))
+      and(unblocked(viewer, notes.userId), referenceablePin(viewer))
     );
 
     return c.json<ApiCursorPage<NoteWithPin>>({
@@ -260,7 +261,7 @@ app.get('/:userId/journal', userParams, async (c) => {
       await viewerJournals(
         db,
         viewer,
-        and(eq(journals.userId, user.id), notBlocking(viewer, journals.userId))
+        and(eq(journals.userId, user.id), unblocked(viewer, journals.userId))
       )
     )
   );

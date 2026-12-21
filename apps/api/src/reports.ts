@@ -228,17 +228,19 @@ export function moderatableContent(
   id: number,
   viewer: Viewer | undefined
 ): Promise<ModeratableContent | undefined> {
+  const reporter = viewer && { ...viewer, blocking: new Set<number>() };
+
   switch (type) {
     case 'Pin':
-      return moderatablePin(db, id, viewer);
+      return moderatablePin(db, id, reporter);
     case 'Note':
-      return moderatableNote(db, id, viewer);
+      return moderatableNote(db, id, reporter);
     case 'Comment':
-      return moderatableComment(db, id, viewer);
+      return moderatableComment(db, id, reporter);
     case 'Map':
-      return moderatableMap(db, id, viewer);
+      return moderatableMap(db, id, reporter);
     case 'Chapter':
-      return moderatableChapter(db, id, viewer);
+      return moderatableChapter(db, id, reporter);
     case 'Journal':
       return moderatableJournal(db, id);
     case 'User':
