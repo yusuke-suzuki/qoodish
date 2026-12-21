@@ -12,11 +12,11 @@
     "hono": "^4.13.24"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.1",
-    "@cloudflare/workers-types": "^5.20261207.1",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^24.19.4",
-    "cf": "1.0.0",
+    "cf": "1.2.0",
     "typescript": "^7.1.2",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   }
 }
