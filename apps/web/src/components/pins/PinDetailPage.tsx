@@ -19,6 +19,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
+import DirectionsButton from '../common/DirectionsButton.tsx';
 import Link from '../common/Link.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
@@ -127,6 +128,7 @@ export default function PinDetailPage({ pin, map, pinProperties }: Props) {
             onSaved={router.refresh}
           />
           <ActionButtonGroup sx={{ mt: 2 }}>
+            <DirectionsButton pin={pin} />
             <CreateNoteButton pin={pin} onCreated={router.refresh} />
             <ShareButton
               title={pinTitle(pin)}

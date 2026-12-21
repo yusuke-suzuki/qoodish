@@ -4,16 +4,28 @@ import type { ReactNode } from 'react';
 type Props = {
   icon: ReactNode;
   label: string;
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-  loading?: boolean;
-};
+} & (
+  | {
+      onClick: () => void;
+      externalHref?: never;
+      active?: boolean;
+      disabled?: boolean;
+      loading?: boolean;
+    }
+  | {
+      externalHref: string;
+      onClick?: never;
+      active?: never;
+      disabled?: never;
+      loading?: never;
+    }
+);
 
 export default function ActionButton({
   icon,
   label,
   onClick,
+  externalHref,
   active,
   disabled,
   loading
@@ -29,6 +41,11 @@ export default function ActionButton({
         disabled={disabled}
         loading={loading}
         onClick={onClick}
+        {...(externalHref !== undefined && {
+          href: externalHref,
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        })}
         aria-label={label}
         aria-pressed={active}
         sx={(theme) => {

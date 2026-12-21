@@ -47,6 +47,10 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
 
   await expect(shown(page, pinName)).toBeVisible();
   await expect(shown(page, note)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Directions' })).toHaveAttribute(
+    'href',
+    /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=[-\d.]+%2C[-\d.]+$/
+  );
 
   await page.goto(mapPath);
 

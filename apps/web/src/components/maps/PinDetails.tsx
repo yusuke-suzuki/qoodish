@@ -16,6 +16,7 @@ import useLocalePath from '../../hooks/useLocalePath.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
 import ActionButton from '../common/ActionButton.tsx';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';
+import DirectionsButton from '../common/DirectionsButton.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import ShareButton from '../common/ShareButton.tsx';
 import CreateNoteButton from '../pins/CreateNoteButton.tsx';
@@ -198,6 +199,7 @@ export default function PinDetails({
                     onSaved={onSaved}
                   />
                   <ActionButtonGroup sx={{ mt: 2 }}>
+                    <DirectionsButton pin={pin} />
                     <CreateNoteButton
                       key={pin.id}
                       pin={pin}
