@@ -34,6 +34,7 @@ export default function EditPinDialog({
   const [position, setPosition] = useState<google.maps.LatLngLiteral | null>(
     null
   );
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
 
   const disabled = !(name && position);
 
@@ -53,6 +54,7 @@ export default function EditPinDialog({
           name,
           latitude: position.lat,
           longitude: position.lng,
+          google_place_id: googlePlaceId,
           property_option_ids: offeredOptionIds(pinProperties, optionIds)
         });
 
@@ -81,6 +83,7 @@ export default function EditPinDialog({
     setName('');
     setOptionIds([]);
     setPosition(null);
+    setGooglePlaceId(null);
   };
 
   const handleEnter = () => {
@@ -121,7 +124,14 @@ export default function EditPinDialog({
       }}
     >
       <Box sx={{ mb: 2 }}>
-        <PositionForm onChange={setPosition} defaultValue={defaultPosition} />
+        <PositionForm
+          onChange={(chosen, chosenPlaceId) => {
+            setPosition(chosen);
+            setGooglePlaceId(chosenPlaceId);
+          }}
+          defaultValue={defaultPosition}
+          defaultGooglePlaceId={currentPin?.google_place_id ?? null}
+        />
       </Box>
 
       <PinNameForm defaultValue={currentPin?.name} onChange={setName} />

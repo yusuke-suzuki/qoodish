@@ -67,6 +67,7 @@ function CustomOverlays({
     key: number;
     position: google.maps.LatLngLiteral;
     name: string | null;
+    googlePlaceId: string | null;
   } | null>(null);
   const [currentPlace, setCurrentPlace] =
     useState<google.maps.places.Place | null>(null);
@@ -188,12 +189,14 @@ function CustomOverlays({
 
   const openCreatePin = (
     position: google.maps.LatLngLiteral,
-    name: string | null = null
+    name: string | null = null,
+    googlePlaceId: string | null = null
   ) => {
     setCreatePinDefaults((prev) => ({
       key: (prev?.key ?? 0) + 1,
       position,
-      name
+      name,
+      googlePlaceId
     }));
     setCreatePinDialogOpen(true);
   };
@@ -356,6 +359,7 @@ function CustomOverlays({
         map={map}
         pinProperties={pinProperties}
         defaultPosition={createPinDefaults?.position ?? null}
+        defaultGooglePlaceId={createPinDefaults?.googlePlaceId ?? null}
         defaultName={createPinDefaults?.name ?? null}
         onSaved={onPinCreated}
       />

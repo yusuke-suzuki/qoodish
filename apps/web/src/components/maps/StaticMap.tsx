@@ -2,6 +2,7 @@ import { ButtonBase, Card, CardMedia, Skeleton } from '@mui/material';
 
 type Props = {
   position: google.maps.LatLngLiteral | null;
+  googlePlaceId?: string | null;
   width: number;
   height: number;
 };
@@ -98,7 +99,22 @@ export function StaticMapImage({ position, width, height }: ImageProps) {
   );
 }
 
-function StaticMap({ position, width, height }: Props) {
+function searchUrl(
+  { lat, lng }: google.maps.LatLngLiteral,
+  googlePlaceId: string | null
+): string {
+  const url = new URL('https://www.google.com/maps/search/');
+  url.searchParams.set('api', '1');
+  url.searchParams.set('query', `${lat},${lng}`);
+
+  if (googlePlaceId) {
+    url.searchParams.set('query_place_id', googlePlaceId);
+  }
+
+  return url.toString();
+}
+
+function StaticMap({ position, googlePlaceId = null, width, height }: Props) {
   if (!position) {
     return <Skeleton variant="rectangular" width={width} height={height} />;
   }
@@ -107,7 +123,7 @@ function StaticMap({ position, width, height }: Props) {
     <Card>
       <ButtonBase
         component="a"
-        href={`https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lng}`}
+        href={searchUrl(position, googlePlaceId)}
         target="_blank"
         rel="noreferrer"
       >

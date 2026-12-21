@@ -9,7 +9,8 @@ type Props = {
   place: google.maps.places.Place | null;
   onCreatePinClick: (
     position: google.maps.LatLngLiteral,
-    name: string | null
+    name: string | null,
+    googlePlaceId: string | null
   ) => void;
   onClose: () => void;
 };
@@ -35,7 +36,11 @@ function PlacePopup({
     setDismissed(place);
 
     if (place?.location) {
-      onCreatePinClick(place.location.toJSON(), place.displayName ?? null);
+      onCreatePinClick(
+        place.location.toJSON(),
+        place.displayName ?? null,
+        place.id || null
+      );
     }
   };
 

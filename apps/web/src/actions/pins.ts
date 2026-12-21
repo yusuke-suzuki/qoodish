@@ -11,6 +11,7 @@ type CreatePinParams = {
   comment: string;
   latitude: number;
   longitude: number;
+  google_place_id: string | null;
   image_ids: number[];
   property_option_ids: number[];
 };

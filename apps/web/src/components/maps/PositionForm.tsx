@@ -7,8 +7,17 @@ import GoogleMaps from './GoogleMaps.tsx';
 import StaticMap from './StaticMap.tsx';
 
 type Props = {
-  onChange: (position: google.maps.LatLngLiteral) => void;
+  onChange: (
+    position: google.maps.LatLngLiteral,
+    googlePlaceId: string | null
+  ) => void;
   defaultValue: google.maps.LatLngLiteral | null;
+  defaultGooglePlaceId?: string | null;
+};
+
+type Choice = {
+  position: google.maps.LatLngLiteral;
+  googlePlaceId: string | null;
 };
 
 type Camera = {
@@ -19,16 +28,21 @@ type Camera = {
 const PLACE_ZOOM = 15;
 const WORLD_CAMERA: Camera = { center: { lat: 0, lng: 0 }, zoom: 2 };
 
-function PositionForm({ onChange, defaultValue }: Props) {
+function PositionForm({
+  onChange,
+  defaultValue,
+  defaultGooglePlaceId = null
+}: Props) {
   const [editPosition, setEditPosition] = useState<boolean>(false);
-  const [draft, setDraft] = useState<google.maps.LatLngLiteral | null>(null);
-  const [saved, setSaved] = useState<google.maps.LatLngLiteral | null>(null);
+  const [draft, setDraft] = useState<Choice | null>(null);
+  const [saved, setSaved] = useState<Choice | null>(null);
   const [locating, setLocating] = useState(false);
   const [located, setLocated] = useState<google.maps.LatLngLiteral | null>(
     null
   );
 
-  const position = saved ?? defaultValue;
+  const position = saved?.position ?? defaultValue;
+  const googlePlaceId = saved ? saved.googlePlaceId : defaultGooglePlaceId;
   const markerPosition = position ?? located;
   const camera = markerPosition
     ? { center: markerPosition, zoom: PLACE_ZOOM }
@@ -39,7 +53,7 @@ function PositionForm({ onChange, defaultValue }: Props) {
   const handleSave = () => {
     if (draft) {
       setSaved(draft);
-      onChange(draft);
+      onChange(draft.position, draft.googlePlaceId);
     }
 
     setEditPosition(false);
@@ -75,9 +89,9 @@ function PositionForm({ onChange, defaultValue }: Props) {
 
   useEffect(() => {
     if (!saved && defaultLat !== undefined && defaultLng !== undefined) {
-      notifyChange({ lat: defaultLat, lng: defaultLng });
+      notifyChange({ lat: defaultLat, lng: defaultLng }, defaultGooglePlaceId);
     }
-  }, [saved, defaultLat, defaultLng]);
+  }, [saved, defaultLat, defaultLng, defaultGooglePlaceId]);
 
   if (editPosition) {
     return (
@@ -98,8 +112,11 @@ function PositionForm({ onChange, defaultValue }: Props) {
           zoom={camera.zoom}
         >
           <CoodinatesConverter
-            onChange={setDraft}
+            onChange={(chosen, chosenPlaceId) =>
+              setDraft({ position: chosen, googlePlaceId: chosenPlaceId })
+            }
             defaultValue={markerPosition}
+            defaultGooglePlaceId={position ? googlePlaceId : null}
           />
         </GoogleMaps>
 
@@ -171,7 +188,12 @@ function PositionForm({ onChange, defaultValue }: Props) {
 
   return (
     <Box sx={{ position: 'relative' }}>
-      <StaticMap position={position} width={552} height={280} />
+      <StaticMap
+        position={position}
+        googlePlaceId={googlePlaceId}
+        width={552}
+        height={280}
+      />
 
       <Box
         sx={{

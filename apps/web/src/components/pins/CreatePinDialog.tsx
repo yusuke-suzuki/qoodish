@@ -22,6 +22,7 @@ type Props = {
   map: AppMap | null;
   pinProperties: PinProperty[];
   defaultPosition: google.maps.LatLngLiteral | null;
+  defaultGooglePlaceId?: string | null;
   defaultName: string | null;
 };
 
@@ -33,6 +34,7 @@ export default function CreatePinDialog({
   map,
   pinProperties,
   defaultPosition,
+  defaultGooglePlaceId = null,
   defaultName
 }: Props) {
   const dictionary = useDictionary();
@@ -46,6 +48,7 @@ export default function CreatePinDialog({
   const [position, setPosition] = useState<google.maps.LatLngLiteral | null>(
     null
   );
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
 
   const disabled = !(name && comment && map && position) || isUploading;
 
@@ -66,6 +69,7 @@ export default function CreatePinDialog({
           comment,
           latitude: position.lat,
           longitude: position.lng,
+          google_place_id: googlePlaceId,
           image_ids: uploadedImages.map((image) => image.id),
           property_option_ids: offeredOptionIds(pinProperties, optionIds)
         });
@@ -97,6 +101,7 @@ export default function CreatePinDialog({
     setOptionIds([]);
     reset();
     setPosition(null);
+    setGooglePlaceId(null);
 
     if (onExited) {
       onExited();
@@ -139,7 +144,14 @@ export default function CreatePinDialog({
       }}
     >
       <Box sx={{ mb: 2 }}>
-        <PositionForm defaultValue={defaultPosition} onChange={setPosition} />
+        <PositionForm
+          defaultValue={defaultPosition}
+          defaultGooglePlaceId={defaultGooglePlaceId}
+          onChange={(chosen, chosenPlaceId) => {
+            setPosition(chosen);
+            setGooglePlaceId(chosenPlaceId);
+          }}
+        />
       </Box>
 
       <PinNameForm defaultValue={defaultName} onChange={setName} />

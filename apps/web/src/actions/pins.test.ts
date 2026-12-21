@@ -17,6 +17,7 @@ const params = {
   comment: 'Great toast',
   latitude: 35.68,
   longitude: 139.76,
+  google_place_id: 'ChIJ-kissa',
   image_ids: [1, 2],
   property_option_ids: [5]
 };
@@ -63,6 +64,7 @@ describe('updatePin', () => {
     name: 'Kissa',
     latitude: 35.68,
     longitude: 139.76,
+    google_place_id: null,
     property_option_ids: [5]
   };
 
