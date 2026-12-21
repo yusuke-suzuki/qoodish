@@ -80,7 +80,6 @@ export default function PinNoteItem({ note, onChanged }: Props) {
             onDeleteClick={() => deleteNote(note, onChanged, onChanged)}
             onReportClick={() => setDialog('report')}
             onMuted={onChanged}
-            onBlocked={onChanged}
           />
         }
       />
