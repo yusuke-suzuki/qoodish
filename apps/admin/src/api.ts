@@ -20,8 +20,7 @@ export type ApiContext = {
 };
 
 type ApiResponse<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; detail: string | null };
+  { ok: true; data: T } | { ok: false; status: number; detail: string | null };
 
 async function request<T>(
   context: ApiContext,
