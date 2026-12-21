@@ -7,13 +7,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@cloudflare/playwright": "^1.4.0"
+    "@cloudflare/playwright": "^1.5.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.1",
-    "@cloudflare/workers-types": "^5.20261207.1",
-    "cf": "1.0.0",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "cf": "1.2.0",
     "typescript": "^7.1.2",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   }
 }
