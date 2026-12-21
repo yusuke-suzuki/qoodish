@@ -51,7 +51,7 @@ This section is the specification of these rules: change it in the same pull req
 ### Reading
 
 - A public map and what is on it are readable by anyone, signed in or not. A private map is readable only by its author and its coauthors.
-- A block works both ways: neither user can read the other's maps and the pins on them, notes, chapters or comments, nor like, comment on, bookmark or invite the other. Blocking someone ends the bookmarks and coauthorships between the two.
+- A block works both ways: neither user can read the other's maps and the pins on them, notes, chapters, journals or comments, nor like, comment on, bookmark or invite the other. Blocking someone ends the bookmarks and coauthorships between the two.
 - Muting hides the muted user from the muter's own feeds and from the notes and comments listed under a pin or a chapter. The muter can still open, like and comment on a note the muted user wrote.
 - Content the viewer cannot read, including content a moderation decision removed, is left out of lists and counts and answers 404, as if it did not exist.
 
@@ -84,13 +84,13 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 
 ### Own content
 
-| Action                                  | Who                                                                                                                                               |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Edit a note, a chapter or a comment     | Its author, while they can still read it                                                                                                          |
-| Delete a note                           | Its author, or the author of the map it is on                                                                                                     |
-| Delete a chapter or a comment           | Its author                                                                                                                                        |
-| Delete a comment on a note or a chapter | The author of that note or chapter                                                                                                                |
-| Report content                          | Anyone signed in who can read it, except its author (for a pin, the author of its current version, or the map's author once that account is gone) |
+| Action                                  | Who                                                                                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edit a note, a chapter or a comment     | Its author, while they can still read it                                                                                                                                                          |
+| Delete a note                           | Its author, or the author of the map it is on                                                                                                                                                     |
+| Delete a chapter or a comment           | Its author                                                                                                                                                                                        |
+| Delete a comment on a note or a chapter | The author of that note or chapter                                                                                                                                                                |
+| Report content                          | Anyone signed in who can read it, or could but for their own block of its author, except its author (for a pin, the author of its current version, or the map's author once that account is gone) |
 
 - Publishing a chapter needs a map its author can read when the chapter is written, blocks included; otherwise it answers 422 as a chapter whose map is not specified. A draft can still be edited.
 

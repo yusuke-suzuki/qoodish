@@ -608,16 +608,20 @@ describe('comments across a block', () => {
       .insert(blocks)
       .values({ blockerId: ids.carol, blockedId: ids.bob, createdAt: at(30) });
 
-    const blocked = await send(
-      'POST',
-      `/pins/${ids.latte}/notes/${await pinNoteOf(ids.latte)}/comments`,
-      'carol',
-      {
-        comment: 'Hi'
-      }
-    );
+    try {
+      const blocked = await send(
+        'POST',
+        `/pins/${ids.latte}/notes/${await pinNoteOf(ids.latte)}/comments`,
+        'carol',
+        {
+          comment: 'Hi'
+        }
+      );
 
-    expect(blocked.status).toBe(404);
+      expect(blocked.status).toBe(404);
+    } finally {
+      await db().delete(blocks).where(eq(blocks.blockerId, ids.carol));
+    }
   });
 });
 
@@ -753,17 +757,19 @@ describe('notes on a pin', () => {
 
   it('likes and comments on a note of its own', async () => {
     const path = `/pins/${pinId}/notes/${carolNote}`;
-    const liked = await send('POST', `${path}/like`, 'dave');
+    const liked = await send('POST', `${path}/like`, 'bob');
 
-    expect(liked.body).toMatchObject({
-      notes: [{ id: carolNote, liked: true, likes_count: 1 }]
+    expect(liked.body.notes[1]).toMatchObject({
+      id: carolNote,
+      liked: true,
+      likes_count: 1
     });
     expect(await likedNotifications('Note', carolNote)).toHaveLength(1);
 
-    const commented = await send('POST', `${path}/comments`, 'dave', {
+    const commented = await send('POST', `${path}/comments`, 'bob', {
       comment: 'On Carol'
     });
-    const [comment] = commented.body.notes[0].comments;
+    const [comment] = commented.body.notes[1].comments;
 
     expect(comment).toMatchObject({ body: 'On Carol', pin_id: pinId });
     expect(
@@ -776,35 +782,35 @@ describe('notes on a pin', () => {
     ).toMatchObject({ liked: false, likes_count: 0 });
     expect(
       (
-        await send('PUT', `${path}/comments/${comment.id}`, 'dave', {
+        await send('PUT', `${path}/comments/${comment.id}`, 'bob', {
           comment: 'Still on Carol'
         })
-      ).body.notes[0].comments[0].body
+      ).body.notes[1].comments[0].body
     ).toBe('Still on Carol');
     expect(
-      (await send('DELETE', `${path}/comments/${comment.id}`, 'dave')).body
-        .notes[0].comments
+      (await send('DELETE', `${path}/comments/${comment.id}`, 'bob')).body
+        .notes[1].comments
     ).toEqual([]);
     expect(
-      (await send('DELETE', `${path}/like`, 'dave')).body.notes[0].likes_count
+      (await send('DELETE', `${path}/like`, 'bob')).body.notes[1].likes_count
     ).toBe(0);
   });
 
   it('lets the viewer react to a note by a user they mute', async () => {
     await db()
       .insert(mutes)
-      .values({ muterId: dave.id, mutedId: ids.carol, createdAt: at(50) });
+      .values({ muterId: ids.bob, mutedId: ids.carol, createdAt: at(50) });
 
     try {
       const path = `/pins/${pinId}/notes/${carolNote}`;
 
-      expect((await send('POST', `${path}/like`, 'dave')).status).toBe(200);
-      expect((await send('DELETE', `${path}/like`, 'dave')).status).toBe(200);
+      expect((await send('POST', `${path}/like`, 'bob')).status).toBe(200);
+      expect((await send('DELETE', `${path}/like`, 'bob')).status).toBe(200);
       expect(
         (await send('POST', `/pins/${pinId}/notes/999/like`, 'carol')).status
       ).toBe(404);
     } finally {
-      await db().delete(mutes).where(eq(mutes.muterId, dave.id));
+      await db().delete(mutes).where(eq(mutes.muterId, ids.bob));
     }
   });
 
@@ -1132,7 +1138,7 @@ describe('DELETE /pins/:id', () => {
     expect(
       (
         await Promise.all(
-          (['alice', 'carol', 'dave'] as const).map((user) =>
+          (['alice', 'carol', 'bob'] as const).map((user) =>
             get(`/pins/${byAlice}`, user)
           )
         )

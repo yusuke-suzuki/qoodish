@@ -130,6 +130,12 @@ describe('GET /maps/:id', () => {
     expect((await get(`/maps/${dave.map}`, 'alice')).status).toBe(404);
     expect((await get(`/maps/${dave.map}`, 'bob')).status).toBe(200);
   });
+
+  it('hides maps of authors the viewer blocks', async () => {
+    expect((await get(`/maps/${dave.map}`, 'alice')).status).toBe(404);
+    expect((await get(`/maps/${ids.ramen}`, 'dave')).status).toBe(404);
+    expect((await get(`/maps/${ids.ramen}`, 'carol')).status).toBe(200);
+  });
 });
 
 describe('GET /maps', () => {

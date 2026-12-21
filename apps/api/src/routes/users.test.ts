@@ -602,7 +602,7 @@ describe('GET /users/:userId/notes', () => {
     }
   });
 
-  it('leaves out the notes on maps of owners the viewer blocks, but not on their own profile', async () => {
+  it('leaves out the notes on maps of owners the viewer blocks, and every note of theirs', async () => {
     const [pin] = await db()
       .insert(pins)
       .values({
@@ -639,9 +639,10 @@ describe('GET /users/:userId/notes', () => {
       expect(await idsOf(`/users/${ids.carol}/notes`, 'alice')).not.toContain(
         carolNote?.id
       );
-      expect((await idsOf(`/users/${ids.bob}/notes`, 'alice'))[0]).toBe(
+      expect((await idsOf(`/users/${ids.bob}/notes`, 'bob'))[0]).toBe(
         bobNote?.id
       );
+      expect(await idsOf(`/users/${ids.bob}/notes`, 'alice')).toEqual([]);
     } finally {
       await db()
         .delete(blocks)
@@ -690,7 +691,7 @@ describe('GET /users/:userId/notes', () => {
     }
   });
 
-  it('lists the notes of a user the viewer mutes or blocks', async () => {
+  it('lists the notes of a user the viewer mutes, but none of one they block', async () => {
     const [added] = await db()
       .insert(notes)
       .values({
@@ -702,29 +703,18 @@ describe('GET /users/:userId/notes', () => {
       })
       .returning({ id: notes.id });
     const path = `/users/${ids.bob}/notes`;
-    const relations = [
-      db()
-        .insert(mutes)
-        .values({
-          muterId: ids.carol,
-          mutedId: ids.bob,
-          createdAt: at(2)
-        }),
-      db()
-        .insert(blocks)
-        .values({
-          blockerId: ids.carol,
-          blockedId: ids.bob,
-          createdAt: at(2)
-        })
-    ];
-
     try {
-      for (const relation of relations) {
-        await relation;
+      await db()
+        .insert(mutes)
+        .values({ muterId: ids.carol, mutedId: ids.bob, createdAt: at(2) });
 
-        expect((await idsOf(path, 'carol'))[0]).toBe(added?.id);
-      }
+      expect((await idsOf(path, 'carol'))[0]).toBe(added?.id);
+
+      await db()
+        .insert(blocks)
+        .values({ blockerId: ids.carol, blockedId: ids.bob, createdAt: at(2) });
+
+      expect(await idsOf(path, 'carol')).toEqual([]);
     } finally {
       await db()
         .delete(mutes)

@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentTimestamp, database } from '../db/client.ts';
 import {
@@ -222,6 +222,41 @@ describe('POST /reports', () => {
       expect(await reportCount()).toBe(before);
     } finally {
       await db().delete(blocks).where(eq(blocks.blockerId, ids.bob));
+    }
+  });
+
+  it('files reports on content by a user the reporter blocks', async () => {
+    await db()
+      .insert(blocks)
+      .values({
+        blockerId: ids.carol,
+        blockedId: ids.alice,
+        createdAt: at(30)
+      });
+
+    const filedIds: number[] = [];
+
+    try {
+      const targets = [
+        ['Pin', ids.shoyu],
+        ['Note', ids.shoyuNote],
+        ['Map', ids.ramen],
+        ['Chapter', ids.noodleStory]
+      ] as const;
+
+      for (const [type, id] of targets) {
+        const { status, body } = await send('POST', '/reports', 'carol', {
+          moderatable_type: type,
+          moderatable_id: id,
+          category: 'spam'
+        });
+
+        expect(status, type).toBe(201);
+        filedIds.push(body.id);
+      }
+    } finally {
+      await db().delete(blocks).where(eq(blocks.blockerId, ids.carol));
+      await db().delete(reports).where(inArray(reports.id, filedIds));
     }
   });
 

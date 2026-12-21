@@ -1,12 +1,43 @@
 import { env } from 'cloudflare:test';
+import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { send } from '../test/client.ts';
-import { seedWorld } from '../test/world.ts';
+import { database } from '../db/client.ts';
+import { blocks } from '../db/schema.ts';
+import { get, send } from '../test/client.ts';
+import { dave, seedDave } from '../test/relations.ts';
+import { at, ids, seedWorld } from '../test/world.ts';
 
 const ALICE_JOURNAL = 1;
 
 beforeAll(async () => {
   await seedWorld(env.DB);
+  await seedDave(env.DB);
+});
+
+describe('GET /journals/:id', () => {
+  it('answers 404 across a block, whichever user blocked the other', async () => {
+    const db = database(env.DB);
+    const block = and(
+      eq(blocks.blockerId, ids.alice),
+      eq(blocks.blockedId, dave.id)
+    );
+
+    await db
+      .insert(blocks)
+      .values({ blockerId: ids.alice, blockedId: dave.id, createdAt: at(30) });
+    try {
+      expect((await get(`/journals/${dave.journal}`, 'alice')).status).toBe(
+        404
+      );
+      expect((await get(`/journals/${ALICE_JOURNAL}`, 'dave')).status).toBe(
+        404
+      );
+      expect((await get(`/journals/${ALICE_JOURNAL}`, 'bob')).status).toBe(200);
+    } finally {
+      await db.delete(blocks).where(block);
+    }
+    expect((await get(`/journals/${dave.journal}`, 'alice')).status).toBe(200);
+  });
 });
 
 describe('POST/DELETE /journals/:journalId/bookmark', () => {

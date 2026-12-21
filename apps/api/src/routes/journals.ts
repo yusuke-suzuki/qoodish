@@ -11,7 +11,7 @@ import {
 } from '../middleware/authenticate-user.ts';
 import { first } from '../routing.ts';
 import { id, pathParams } from '../validation.ts';
-import { notBlocking } from '../visibility.ts';
+import { unblocked } from '../visibility.ts';
 
 const journalParams = pathParams(z.object({ journalId: id }));
 
@@ -29,7 +29,7 @@ app.get('/:id', pathParams(z.object({ id })), async (c) => {
         viewer,
         and(
           eq(journals.id, c.req.valid('param').id),
-          notBlocking(viewer, journals.userId)
+          unblocked(viewer, journals.userId)
         )
       )
     )
