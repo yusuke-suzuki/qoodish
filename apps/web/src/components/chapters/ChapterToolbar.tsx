@@ -40,7 +40,6 @@ import {
   COMMAND_PRIORITY_LOW,
   FORMAT_TEXT_COMMAND,
   REDO_COMMAND,
-  SELECTION_CHANGE_COMMAND,
   UNDO_COMMAND
 } from 'lexical';
 import {
@@ -149,14 +148,6 @@ export default function ChapterToolbar() {
       editor.registerUpdateListener(({ editorState }) => {
         editorState.read(updateToolbar);
       }),
-      editor.registerCommand(
-        SELECTION_CHANGE_COMMAND,
-        () => {
-          updateToolbar();
-          return false;
-        },
-        COMMAND_PRIORITY_LOW
-      ),
       editor.registerCommand(
         CAN_UNDO_COMMAND,
         (payload) => {

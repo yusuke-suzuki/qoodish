@@ -1,6 +1,5 @@
 import { $isLinkNode, formatUrl, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { mergeRegister } from '@lexical/utils';
 import {
   FormatBold,
   FormatItalic,
@@ -23,9 +22,7 @@ import {
   $isRangeSelection,
   $setSelection,
   type BaseSelection,
-  COMMAND_PRIORITY_LOW,
-  FORMAT_TEXT_COMMAND,
-  SELECTION_CHANGE_COMMAND
+  FORMAT_TEXT_COMMAND
 } from 'lexical';
 import {
   type MouseEvent,
@@ -120,19 +117,9 @@ export default function ChapterFloatingToolbar() {
       setVisible(true);
     };
 
-    return mergeRegister(
-      editor.registerUpdateListener(({ editorState }) => {
-        editorState.read(update);
-      }),
-      editor.registerCommand(
-        SELECTION_CHANGE_COMMAND,
-        () => {
-          editor.getEditorState().read(update);
-          return false;
-        },
-        COMMAND_PRIORITY_LOW
-      )
-    );
+    return editor.registerUpdateListener(({ editorState }) => {
+      editorState.read(update);
+    });
   }, [editor]);
 
   const anchorEl = {
