@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/typescript-node:22-bookworm
+FROM mcr.microsoft.com/devcontainers/typescript-node:26-bookworm
 
 # Install Google Cloud CLI
 # https://cloud.google.com/sdk/docs/install-sdk#deb

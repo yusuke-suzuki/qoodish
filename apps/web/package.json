@@ -52,7 +52,7 @@
     "@playwright/test": "^1.66.1",
     "@serwist/cli": "^9.6.0",
     "@types/google.maps": "^3.67.1",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
