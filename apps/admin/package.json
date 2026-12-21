@@ -9,12 +9,12 @@
   },
   "dependencies": {
     "@qoodish/api-contract": "workspace:*",
-    "hono": "^4.13.24"
+    "hono": "^4.13.27"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",
     "@cloudflare/workers-types": "^5.20261217.1",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "cf": "1.2.0",
     "typescript": "^7.1.2",
     "vite": "8.4.4"

@@ -18,7 +18,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/api-contract
       hono:
-        specifier: ^4.13.24
+        specifier: ^4.13.27
         version: 4.13.27
     devDependencies:
       '@cloudflare/vite-plugin':
@@ -28,7 +28,7 @@ importers:
         specifier: ^5.20261217.1
         version: 5.20261217.1
       '@types/node':
-        specifier: ^24.19.4
+        specifier: ^24.19.5
         version: 24.19.5
       cf:
         specifier: 1.2.0
@@ -52,7 +52,7 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.3.16)(@opentelemetry/api@1.10.0)(pg@8.23.1)
       hono:
-        specifier: ^4.13.24
+        specifier: ^4.13.27
         version: 4.13.27
       jose:
         specifier: ^6.3.1
@@ -180,7 +180,7 @@ importers:
         specifier: ^0.46.0
         version: 0.46.0(typescript@7.1.2)
       next:
-        specifier: ^16.5.1
+        specifier: ^16.5.3
         version: 16.5.3(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       notistack:
         specifier: ^3.0.2
@@ -198,7 +198,7 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.114.1(esbuild@0.28.2))
       vinext:
-        specifier: ^1.4.8
+        specifier: ^1.4.9
         version: 1.4.9(@types/node@24.19.5)(@vitejs/plugin-react@6.3.1(oxc-transform-react@0.156.0)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))(@vitejs/plugin-rsc@0.5.41(react-dom@19.3.1(react@19.3.1))(react-server-dom-webpack@19.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.114.1(esbuild@0.28.2)))(react@19.3.1)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))(next@16.5.3(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-server-dom-webpack@19.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.114.1(esbuild@0.28.2)))(react@19.3.1)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
     devDependencies:
       '@cloudflare/vite-plugin':
@@ -214,7 +214,7 @@ importers:
         specifier: ^3.67.1
         version: 3.67.1
       '@types/node':
-        specifier: ^24.19.4
+        specifier: ^24.19.5
         version: 24.19.5
       '@types/react':
         specifier: ^19.3.4
