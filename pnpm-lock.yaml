@@ -18,8 +18,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/api-contract
       hono:
-        specifier: ^4.13.27
-        version: 4.13.27
+        specifier: ^5.0.3
+        version: 5.0.3
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 2.2.0
@@ -44,7 +44,7 @@ importers:
     dependencies:
       '@hono/zod-validator':
         specifier: ^0.9.1
-        version: 0.9.1(hono@4.13.27)(zod@4.6.7)
+        version: 0.9.1(hono@5.0.3)(zod@4.6.7)
       '@qoodish/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
@@ -52,8 +52,8 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.3.16)(@opentelemetry/api@1.10.0)(pg@8.23.1)
       hono:
-        specifier: ^4.13.27
-        version: 4.13.27
+        specifier: ^5.0.3
+        version: 5.0.3
       jose:
         specifier: ^6.3.1
         version: 6.3.1
@@ -4510,6 +4510,10 @@ packages:
     resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
+    engines: {node: '>=22.12.0'}
+
   html-tokenize@2.0.1:
     resolution: {integrity: sha512-QY6S+hZ0f5m1WT8WffYN+Hg+xm/w5I8XeUcAq/ZYP5wVC8xbKi4Whhru3FtrAebD5EhBW8rmFzkDI6eCAuFe2w==}
     hasBin: true
@@ -7736,9 +7740,9 @@ snapshots:
     dependencies:
       hono: 4.13.27
 
-  '@hono/zod-validator@0.9.1(hono@4.13.27)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.1(hono@5.0.3)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.27
+      hono: 5.0.3
       zod: 4.6.7
 
   '@img/colour@1.1.0': {}
@@ -10860,6 +10864,8 @@ snapshots:
       react-is: 16.13.1
 
   hono@4.13.27: {}
+
+  hono@5.0.3: {}
 
   html-tokenize@2.0.1:
     dependencies:

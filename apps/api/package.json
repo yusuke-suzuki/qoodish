@@ -23,7 +23,7 @@
     "@hono/zod-validator": "^0.9.1",
     "@qoodish/api-contract": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.27",
+    "hono": "^5.0.3",
     "jose": "^6.3.1",
     "zod": "^4.6.7"
   },
