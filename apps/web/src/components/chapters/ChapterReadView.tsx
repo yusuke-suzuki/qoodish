@@ -75,7 +75,7 @@ export default function ChapterReadView({
   const router = useRouter();
   const deleteChapter = useDeleteChapter();
   const { authenticated } = useContext(AuthContext);
-  const { pending: blockPending, block, unblock } = useBlock();
+  const { pending: blockPending, block } = useBlock();
   const { pending: mutePending, mute, unmute } = useMute();
 
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -114,12 +114,7 @@ export default function ChapterReadView({
 
   const handleBlockClick = () => {
     setMenuAnchor(null);
-
-    if (chapter.author.blocking) {
-      unblock(chapter.author.id);
-    } else {
-      setBlockDialogOpen(true);
-    }
+    setBlockDialogOpen(true);
   };
 
   const handleBlockConfirm = async () => {
@@ -264,7 +259,7 @@ export default function ChapterReadView({
               authenticated && (
                 <BlockMenuItem
                   key="block"
-                  blocking={Boolean(chapter.author.blocking)}
+                  blocking={false}
                   onClick={handleBlockClick}
                 />
               ),

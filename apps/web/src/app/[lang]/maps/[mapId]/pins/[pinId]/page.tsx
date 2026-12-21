@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import JsonLd from '../../../../../../components/common/JsonLd.tsx';
+import LeaveOnBlock from '../../../../../../components/common/LeaveOnBlock.tsx';
 import ContainedShell from '../../../../../../components/layouts/ContainedShell.tsx';
 import PinDetailPage from '../../../../../../components/pins/PinDetailPage.tsx';
 import PinGridSkeleton from '../../../../../../components/pins/PinGridSkeleton.tsx';
@@ -89,7 +90,9 @@ export default async function MapPinPage({ params }: Props) {
 
       <ContainedShell>
         <Stack spacing={{ xs: 4, sm: 6 }}>
-          <PinDetailPage pin={pin} map={map} pinProperties={pinProperties} />
+          <LeaveOnBlock userIds={[map?.author.id]}>
+            <PinDetailPage pin={pin} map={map} pinProperties={pinProperties} />
+          </LeaveOnBlock>
 
           <Suspense
             fallback={

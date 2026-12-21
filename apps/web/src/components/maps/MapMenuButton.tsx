@@ -49,7 +49,7 @@ export default function MapMenuButton({
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
 
   const dictionary = useDictionary();
-  const { pending: blockPending, block, unblock } = useBlock();
+  const { pending: blockPending, block } = useBlock();
   const { pending: mutePending, mute, unmute } = useMute();
 
   const isAuthor =
@@ -101,16 +101,7 @@ export default function MapMenuButton({
 
   const handleBlockClick = () => {
     setAnchorEl(null);
-
-    if (!map) {
-      return;
-    }
-
-    if (map.author.blocking) {
-      unblock(map.author.id);
-    } else {
-      setBlockDialogOpen(true);
-    }
+    setBlockDialogOpen(true);
   };
 
   const handleBlockConfirm = async () => {
@@ -151,10 +142,7 @@ export default function MapMenuButton({
         )}
 
         {currentProfile && map && !isAuthor && (
-          <BlockMenuItem
-            blocking={Boolean(map.author.blocking)}
-            onClick={handleBlockClick}
-          />
+          <BlockMenuItem blocking={false} onClick={handleBlockClick} />
         )}
 
         {map && !isAuthor && (

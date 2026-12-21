@@ -5,6 +5,7 @@ import ChapterContent from '../../../../../../components/chapters/ChapterContent
 import ChapterReadView from '../../../../../../components/chapters/ChapterReadView.tsx';
 import PublicChapterReadView from '../../../../../../components/chapters/PublicChapterReadView.tsx';
 import JsonLd from '../../../../../../components/common/JsonLd.tsx';
+import LeaveOnBlock from '../../../../../../components/common/LeaveOnBlock.tsx';
 import { getServerAuthState } from '../../../../../../lib/auth.ts';
 import {
   getChapter,
@@ -96,14 +97,16 @@ export default async function ChapterPage({ params }: Props) {
       <JsonLd data={chapterStructuredData(chapter, lang)} />
       <Suspense>
         {token ? (
-          <ChapterReadView
-            chapter={chapter}
-            body={<ChapterContent content={chapter.content} />}
-            map={map}
-            authorJournal={authorJournal}
-            authorPageCount={authorChapters.length}
-            comments={comments}
-          />
+          <LeaveOnBlock userIds={[chapter.author.id, map?.author.id]}>
+            <ChapterReadView
+              chapter={chapter}
+              body={<ChapterContent content={chapter.content} />}
+              map={map}
+              authorJournal={authorJournal}
+              authorPageCount={authorChapters.length}
+              comments={comments}
+            />
+          </LeaveOnBlock>
         ) : (
           <PublicChapterReadView chapterId={chapterId} lang={lang} />
         )}

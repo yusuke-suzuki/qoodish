@@ -64,16 +64,13 @@ function UserProfile({
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
-  const [blockedPostsShown, setBlockedPostsShown] = useState(false);
 
   const dictionary = useDictionary();
   const { pending: blockPending, block, unblock } = useBlock();
   const { pending: mutePending, mute, unmute } = useMute();
 
   const isOwnProfile = uid === profile.uid;
-  const postsBlocked =
-    Boolean(profile.blocked_by) ||
-    (Boolean(profile.blocking) && !blockedPostsShown);
+  const postsBlocked = Boolean(profile.blocked_by || profile.blocking);
 
   const handleBlockConfirm = async () => {
     const blocked = await block(profile.id);
@@ -83,7 +80,6 @@ function UserProfile({
     }
 
     setBlockDialogOpen(false);
-    setBlockedPostsShown(false);
   };
 
   const handleTabChange = (
@@ -239,15 +235,15 @@ function UserProfile({
                 <Alert
                   severity="info"
                   action={
-                    !blockedPostsShown && (
-                      <Button
-                        color="inherit"
-                        size="small"
-                        onClick={() => setBlockedPostsShown(true)}
-                      >
-                        {dictionary['show posts']}
-                      </Button>
-                    )
+                    <Button
+                      color="inherit"
+                      size="small"
+                      loading={blockPending}
+                      disabled={mutePending}
+                      onClick={() => unblock(profile.id)}
+                    >
+                      {dictionary.unblock}
+                    </Button>
                   }
                 >
                   {dictionary['blocking notice']}

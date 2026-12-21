@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import JsonLd from '../../../../../components/common/JsonLd.tsx';
+import LeaveOnBlock from '../../../../../components/common/LeaveOnBlock.tsx';
 import NoteDetail from '../../../../../components/notes/NoteDetail.tsx';
 import { getServerAuthState } from '../../../../../lib/auth.ts';
+import { getMap } from '../../../../../lib/maps.ts';
 import { getNote } from '../../../../../lib/notes.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
 import { localePath } from '../../../../../utils/locales.ts';
@@ -68,11 +70,15 @@ export default async function NotePage({ params }: Props) {
     notFound();
   }
 
+  const map = token ? await getMap(String(note.pin.map.id), lang, token) : null;
+
   return (
     <>
       <JsonLd data={noteStructuredData(note, lang)} />
 
-      <NoteDetail note={note} />
+      <LeaveOnBlock userIds={[note.author.id, map?.author.id]}>
+        <NoteDetail note={note} />
+      </LeaveOnBlock>
     </>
   );
 }

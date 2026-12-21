@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
 import JsonLd from '../../../../../components/common/JsonLd.tsx';
+import LeaveOnBlock from '../../../../../components/common/LeaveOnBlock.tsx';
 import MapDetailSkeleton from '../../../../../components/maps/MapDetailSkeleton.tsx';
 import MapDetailView from '../../../../../components/maps/MapDetailView.tsx';
 import PublicMapDetailView from '../../../../../components/maps/PublicMapDetailView.tsx';
@@ -84,19 +85,21 @@ async function MapLayoutContent({ lang, mapId, children, pin }: ContentProps) {
     : null;
 
   return (
-    <Suspense>
-      <JsonLd data={mapStructuredData(map, pins, lang)} />
-      <MapDetailView
-        map={map}
-        pins={pins}
-        pinProperties={pinProperties}
-        coauthors={coauthors}
-        chapters={chapters}
-        currentProfile={profile}
-        currentJourney={currentJourney}
-      />
-      {children}
-      {pin}
-    </Suspense>
+    <LeaveOnBlock userIds={[map.author.id]}>
+      <Suspense>
+        <JsonLd data={mapStructuredData(map, pins, lang)} />
+        <MapDetailView
+          map={map}
+          pins={pins}
+          pinProperties={pinProperties}
+          coauthors={coauthors}
+          chapters={chapters}
+          currentProfile={profile}
+          currentJourney={currentJourney}
+        />
+        {children}
+        {pin}
+      </Suspense>
+    </LeaveOnBlock>
   );
 }
