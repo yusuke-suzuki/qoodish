@@ -132,22 +132,22 @@ importers:
         specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@lexical/list':
-        specifier: ^0.54.0
+        specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@lexical/markdown':
         specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@lexical/react':
-        specifier: ^0.54.0
+        specifier: 0.54.0
         version: 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
       '@lexical/rich-text':
-        specifier: ^0.54.0
+        specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@lexical/selection':
-        specifier: ^0.54.0
+        specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@lexical/utils':
-        specifier: ^0.54.0
+        specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       '@mui/icons-material':
         specifier: ^9.6.0
@@ -177,7 +177,7 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1
       lexical:
-        specifier: ^0.54.0
+        specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
       next:
         specifier: ^16.5.3
