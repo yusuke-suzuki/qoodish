@@ -29,6 +29,8 @@ export const ja: Messages = {
   pin_name_required: 'ピンの名前を入力してください。',
   pin_name_exceed: 'ピンの名前が長すぎます。(最大: 100 文字)',
   pin_location_required: 'ピンの場所を選んでください。',
+  pin_place_invalid:
+    '選んだ場所を読み取れませんでした。もう一度場所を選んでください。',
   pin_has_notes: 'ノートが残っているため、このピンは削除できません。',
   pin_images_exceed: 'ピンに添付できる画像は 4 枚までです。',
   pin_property_options_invalid:

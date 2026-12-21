@@ -20,6 +20,7 @@ export default function PinNotes({ pin, onChanged }: Props) {
     name: pin.name,
     latitude: pin.latitude,
     longitude: pin.longitude,
+    google_place_id: pin.google_place_id,
     property_option_ids: pin.property_option_ids,
     map: pin.map
   };

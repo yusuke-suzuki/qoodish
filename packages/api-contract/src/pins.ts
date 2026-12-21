@@ -9,6 +9,7 @@ type PinAttributes = {
   name: string;
   latitude: number;
   longitude: number;
+  google_place_id: string | null;
   property_option_ids: number[];
   map: MapRef;
   created_at: IsoTimestamp;
@@ -39,7 +40,13 @@ export type GuestNote = NoteAttributes & {
 
 export type PinRef = Pick<
   PinAttributes,
-  'id' | 'name' | 'latitude' | 'longitude' | 'property_option_ids' | 'map'
+  | 'id'
+  | 'name'
+  | 'latitude'
+  | 'longitude'
+  | 'google_place_id'
+  | 'property_option_ids'
+  | 'map'
 >;
 
 export type NoteWithPin = Note & { pin: PinRef };

@@ -421,6 +421,45 @@ describe('POST /maps/:mapId/pins', () => {
     expect(unknown.status).toBe(404);
     expect(foreign.status).toBe(404);
   });
+
+  it('keeps the Google place the pin was chosen from', async () => {
+    const { status, body } = await send(
+      'POST',
+      `/maps/${ids.ramen}/pins`,
+      'alice',
+      {
+        name: 'Tsukemen',
+        comment: 'Dipping noodles',
+        latitude: 35.6,
+        longitude: 139.6,
+        google_place_id: 'ChIJ-tsukemen'
+      }
+    );
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ google_place_id: 'ChIJ-tsukemen' });
+    expect(await pinRevisionsOf(body.id)).toMatchObject([
+      { googlePlaceId: 'ChIJ-tsukemen' }
+    ]);
+  });
+
+  it('answers 422 for a Google place that is not a usable ID', async () => {
+    const pinWith = (googlePlaceId: unknown) =>
+      send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+        name: 'Tsukemen',
+        comment: 'Dipping noodles',
+        latitude: 35.6,
+        longitude: 139.6,
+        google_place_id: googlePlaceId
+      });
+    const responses = await Promise.all([
+      pinWith(''),
+      pinWith('x'.repeat(1001)),
+      pinWith(42)
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([422, 422, 422]);
+  });
 });
 
 describe('pins with many tag options', () => {
@@ -497,6 +536,28 @@ describe('PUT /maps/:mapId/pins/:id/property_options', () => {
       thick: thick.body.id as number
     };
   }
+
+  it('keeps the Google place of the pin when its tags change', async () => {
+    const pin = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Tsukemen',
+      comment: 'Dipping noodles',
+      latitude: 35.6,
+      longitude: 139.6,
+      google_place_id: 'ChIJ-tsukemen'
+    });
+    const { thick } = await taggablePin();
+    const retagged = await send(
+      'PUT',
+      `/maps/${ids.ramen}/pins/${pin.body.id}/property_options`,
+      'carol',
+      { property_option_ids: [thick] }
+    );
+
+    expect(retagged.body).toMatchObject({
+      property_option_ids: [thick],
+      google_place_id: 'ChIJ-tsukemen'
+    });
+  });
 
   it("lets a coauthor change the tags of the author's pin, keeping the rest", async () => {
     const { path, pinId, thin, thick } = await taggablePin();

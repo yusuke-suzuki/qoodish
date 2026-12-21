@@ -431,6 +431,7 @@ export async function guestPins(
     name: row.name,
     latitude: row.latitude,
     longitude: row.longitude,
+    google_place_id: row.googlePlaceId,
     property_option_ids: pin.propertyOptionIds,
     map,
     notes: pin.notes.map(
@@ -475,6 +476,7 @@ export async function viewerPins(
     name: row.name,
     latitude: row.latitude,
     longitude: row.longitude,
+    google_place_id: row.googlePlaceId,
     property_option_ids: pin.propertyOptionIds,
     map,
     editable: pin.editable,
@@ -522,6 +524,7 @@ function pinRef(pin: Pin | GuestPin): PinRef {
     name: pin.name,
     latitude: pin.latitude,
     longitude: pin.longitude,
+    google_place_id: pin.google_place_id,
     property_option_ids: pin.property_option_ids,
     map: pin.map
   };
@@ -583,6 +586,7 @@ type PinContent = {
   name: string;
   latitude: number;
   longitude: number;
+  googlePlaceId: string | null;
   status: 'published' | 'deleted';
 };
 
@@ -596,6 +600,14 @@ const pinName = text({
 });
 
 const pinCoordinate = coordinate('pin_location_required');
+
+const GOOGLE_PLACE_ID_LIMIT = 1000;
+
+const googlePlaceId = z
+  .string({ error: 'pin_place_invalid' })
+  .min(1, { error: 'pin_place_invalid' })
+  .max(GOOGLE_PLACE_ID_LIMIT, { error: 'pin_place_invalid' })
+  .nullable();
 
 const propertyOptionIds = z.array(id).transform((ids) => uniqueIds(ids));
 
@@ -615,6 +627,7 @@ export const newPinInput = z
     name: pinName,
     latitude: pinCoordinate,
     longitude: pinCoordinate,
+    google_place_id: googlePlaceId.optional(),
     image_ids: imageIds({
       max: NOTE_IMAGE_LIMIT,
       error: 'pin_images_exceed'
@@ -628,6 +641,7 @@ export const sharedPinInput = z
     name: pinName.optional(),
     latitude: pinCoordinate.optional(),
     longitude: pinCoordinate.optional(),
+    google_place_id: googlePlaceId.optional(),
     property_option_ids: propertyOptionIds.optional()
   })
   .transform(withChoices);
@@ -758,6 +772,7 @@ export async function createPin(
     name: changes.name,
     latitude: changes.latitude,
     longitude: changes.longitude,
+    googlePlaceId: changes.google_place_id ?? null,
     status: 'published'
   };
 
@@ -824,6 +839,7 @@ function currentPinContent(pin: PinRow): PinContent {
     name: pin.name,
     latitude: pin.latitude,
     longitude: pin.longitude,
+    googlePlaceId: pin.googlePlaceId,
     status: pin.status === 'deleted' ? 'deleted' : 'published'
   };
 }
@@ -901,6 +917,22 @@ async function runBatch(
   }
 }
 
+function placeAfter({
+  current,
+  submitted,
+  moved
+}: {
+  current: string | null;
+  submitted: string | null | undefined;
+  moved: boolean;
+}): string | null {
+  if (submitted !== undefined) {
+    return submitted;
+  }
+
+  return moved ? null : current;
+}
+
 export function reviseSharedPin(
   db: Database,
   read: () => Promise<PinRow>,
@@ -912,6 +944,10 @@ export function reviseSharedPin(
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
     const pin = await read();
     const current = currentPinContent(pin);
+    const latitude = changes.latitude ?? current.latitude;
+    const longitude = changes.longitude ?? current.longitude;
+    const moved =
+      latitude !== current.latitude || longitude !== current.longitude;
 
     await runBatch(
       db,
@@ -920,8 +956,13 @@ export function reviseSharedPin(
         content: {
           ...current,
           name: changes.name ?? current.name,
-          latitude: changes.latitude ?? current.latitude,
-          longitude: changes.longitude ?? current.longitude
+          latitude,
+          longitude,
+          googlePlaceId: placeAfter({
+            current: current.googlePlaceId,
+            submitted: changes.google_place_id,
+            moved
+          })
         },
         submitted: { propertyOptionIds: changes.propertyOptionIds },
         pinCondition: postablePinBy(editorId)

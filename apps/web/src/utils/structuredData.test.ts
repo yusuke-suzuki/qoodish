@@ -49,6 +49,7 @@ const pin = {
   property_option_ids: [],
   latitude: 35.03,
   longitude: 135.72,
+  google_place_id: null,
   map: appMap,
   editable: false,
   deletable: false,
@@ -74,6 +75,7 @@ const note = {
     name: 'Kinkaku-ji',
     latitude: 35.03,
     longitude: 135.72,
+    google_place_id: null,
     property_option_ids: [],
     map: { id: 5, name: 'Kyoto', private: false }
   },

@@ -28,6 +28,8 @@ export const en = {
   pin_name_required: 'Pin name is required.',
   pin_name_exceed: 'Pin name is too long. (Max: 100)',
   pin_location_required: 'Please choose where the pin is.',
+  pin_place_invalid:
+    'The chosen place could not be read. Please choose the place again.',
   pin_has_notes: 'This pin still has notes, so it cannot be deleted.',
   pin_images_exceed: 'Up to 4 images can be attached to a pin.',
   pin_property_options_invalid:

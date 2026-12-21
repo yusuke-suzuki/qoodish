@@ -587,6 +587,7 @@ erDiagram
     text created_at
     real latitude
     real longitude
+    text google_place_id
     text name
     integer pin_id FK
     text status
@@ -599,6 +600,7 @@ erDiagram
     integer current_revision_id FK
     real latitude
     real longitude
+    text google_place_id
     integer map_id FK
     text name
     text status

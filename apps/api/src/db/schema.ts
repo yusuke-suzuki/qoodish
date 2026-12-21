@@ -340,6 +340,7 @@ export const pins = sqliteTable(
     ),
     latitude: real('latitude').notNull(),
     longitude: real('longitude').notNull(),
+    googlePlaceId: text('google_place_id'),
     mapId: integer('map_id')
       .notNull()
       .references(() => maps.id),
@@ -362,6 +363,7 @@ export const pinRevisions = sqliteTable(
     createdAt: text('created_at').notNull(),
     latitude: real('latitude').notNull(),
     longitude: real('longitude').notNull(),
+    googlePlaceId: text('google_place_id'),
     name: text('name').notNull(),
     pinId: integer('pin_id')
       .notNull()

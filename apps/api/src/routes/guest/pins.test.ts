@@ -42,6 +42,7 @@ const shoyuPin = {
   name: 'Shoyu Ramen',
   latitude: 35.7,
   longitude: 139.7,
+  google_place_id: null,
   property_option_ids: [ids.salty, ids.sweet],
   map: { id: ids.ramen, name: 'Tokyo Ramen', private: false },
   notes: [

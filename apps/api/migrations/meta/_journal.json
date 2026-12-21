@@ -281,6 +281,13 @@
       "when": 1797807574827,
       "tag": "0039_drop_pins_user_id",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797876713146,
+      "tag": "0040_pin_google_place_ids",
+      "breakpoints": true
     }
   ]
 }

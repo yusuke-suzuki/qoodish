@@ -956,6 +956,72 @@ describe('PATCH /pins/:id', () => {
     expect(await pinRevisionsOf(pinId)).toHaveLength(2);
   });
 
+  it('keeps the Google place of a pin until it moves, unless the move names one', async () => {
+    const created = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
+      name: 'Tsukemen',
+      comment: 'Dipping noodles',
+      latitude: 35.6,
+      longitude: 139.6,
+      google_place_id: 'ChIJ-tsukemen'
+    });
+    const pinId = created.body.id as number;
+    const revise = (changes: Record<string, unknown>) =>
+      send('PATCH', `/pins/${pinId}`, 'carol', changes);
+
+    expect((await revise({ name: 'Tsukemen Place' })).body).toMatchObject({
+      google_place_id: 'ChIJ-tsukemen'
+    });
+    expect(
+      (await revise({ latitude: 35.7, longitude: 139.7 })).body
+    ).toMatchObject({ latitude: 35.7, google_place_id: null });
+    expect(
+      (
+        await revise({
+          latitude: 35.8,
+          longitude: 139.8,
+          google_place_id: 'ChIJ-new-stand'
+        })
+      ).body
+    ).toMatchObject({ google_place_id: 'ChIJ-new-stand' });
+    expect(
+      (
+        await revise({
+          latitude: 35.80001,
+          longitude: 139.80001,
+          google_place_id: 'ChIJ-new-stand'
+        })
+      ).body
+    ).toMatchObject({ google_place_id: 'ChIJ-new-stand' });
+    expect((await get(`/pins/${pinId}`, 'carol')).body).toMatchObject({
+      google_place_id: 'ChIJ-new-stand'
+    });
+    expect(
+      (await pinRevisionsOf(pinId)).map(({ googlePlaceId }) => googlePlaceId)
+    ).toEqual([
+      'ChIJ-tsukemen',
+      'ChIJ-tsukemen',
+      null,
+      'ChIJ-new-stand',
+      'ChIJ-new-stand'
+    ]);
+  });
+
+  it('answers 422 for a Google place that is not a usable ID', async () => {
+    const pinId = await alicePin();
+    const [blank, tooLong] = await Promise.all([
+      send('PATCH', `/pins/${pinId}`, 'carol', { google_place_id: '' }),
+      send('PATCH', `/pins/${pinId}`, 'carol', {
+        google_place_id: 'x'.repeat(1001)
+      })
+    ]);
+
+    expect([blank.status, tooLong.status]).toEqual([422, 422]);
+    expect(blank.body).toMatchObject({
+      detail:
+        'The chosen place could not be read. Please choose the place again.'
+    });
+  });
+
   it('answers 404 to someone who cannot edit the map or for a pin no longer published, and 422 for an invalid change', async () => {
     const pinId = await alicePin();
     const [outsider, deleted, removed, blank, retired] = await Promise.all([
