@@ -13,8 +13,10 @@ export default function ActionButtonGroup({ children, sx = [] }: Props) {
         {
           display: 'inline-grid',
           gridAutoFlow: 'column',
-          gridAutoColumns: '1fr',
-          columnGap: 2
+          gridAutoColumns: 'minmax(max-content, 1fr)',
+          columnGap: 2,
+          maxWidth: '100%',
+          overflowX: 'auto'
         },
         ...(Array.isArray(sx) ? sx : [sx])
       ]}
