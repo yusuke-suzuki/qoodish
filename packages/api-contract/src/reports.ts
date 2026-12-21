@@ -13,13 +13,7 @@ export type ReportCategory =
   | 'other';
 
 export type ModeratableType =
-  | 'Pin'
-  | 'Note'
-  | 'Comment'
-  | 'Map'
-  | 'Chapter'
-  | 'Journal'
-  | 'User';
+  'Pin' | 'Note' | 'Comment' | 'Map' | 'Chapter' | 'Journal' | 'User';
 
 export type ModerationOutcome = 'kept' | 'removed' | 'unavailable';
 
