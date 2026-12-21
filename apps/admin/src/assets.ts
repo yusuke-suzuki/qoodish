@@ -11,8 +11,7 @@ export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 
 export type Asset =
-  | { kind: 'icon'; size: IconSize }
-  | { kind: 'ogImage'; locale: Locale };
+  { kind: 'icon'; size: IconSize } | { kind: 'ogImage'; locale: Locale };
 
 function isIconSize(value: number): value is IconSize {
   return ICON_SIZES.includes(value as IconSize);

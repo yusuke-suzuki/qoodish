@@ -1,10 +1,5 @@
 export type ModeratableType =
-  | 'Pin'
-  | 'Note'
-  | 'Comment'
-  | 'Map'
-  | 'Chapter'
-  | 'User';
+  'Pin' | 'Note' | 'Comment' | 'Map' | 'Chapter' | 'User';
 
 export const REPORT_CATEGORIES = [
   'spam',
