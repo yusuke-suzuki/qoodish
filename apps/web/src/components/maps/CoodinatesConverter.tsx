@@ -4,7 +4,9 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import DraggableMarker from './DraggableMarker.tsx';
 import MapControl from './MapControl.tsx';
-import PlaceAutocomplete from './PlaceAutocomplete.tsx';
+import PlaceAutocomplete, {
+  type PlaceSelection
+} from './PlaceAutocomplete.tsx';
 
 type Props = {
   onChange: (center: google.maps.LatLngLiteral) => void;
@@ -27,7 +29,7 @@ function CoodinatesConverter({ onChange, defaultValue }: Props) {
   const [pacPosition, setPacPosition] =
     useState<google.maps.ControlPosition | null>(null);
 
-  const handlePlaceChange = (place: google.maps.places.Place) => {
+  const handlePlaceChange = ({ place }: PlaceSelection) => {
     if (!googleMap || !place?.location) {
       return;
     }

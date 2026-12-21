@@ -18,9 +18,14 @@ import { usePlaceSearch } from '../../hooks/usePlaceSearch.ts';
 import { formatDistanceMeters } from '../../utils/geo.ts';
 import { toLocale } from '../../utils/locales.ts';
 
+export type PlaceSelection = {
+  place: google.maps.places.Place;
+  prediction: google.maps.places.PlacePrediction;
+};
+
 type Props = {
   ref: RefObject<HTMLInputElement | null>;
-  onChange: (place: google.maps.places.Place) => void;
+  onChange: (selection: PlaceSelection) => void;
   label: string;
 };
 
@@ -69,7 +74,7 @@ function PlaceAutocomplete({ ref, onChange, label }: Props) {
         return;
       }
 
-      onChange(place);
+      onChange({ place, prediction });
     } catch {
       if (selectionId !== selectionIdRef.current) {
         return;

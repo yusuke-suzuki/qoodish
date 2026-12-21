@@ -13,6 +13,7 @@ import { MARKER_SIZE, SPREAD_Z_INDEX } from './constants.ts';
 import PinGroupLegs from './PinGroupLegs.tsx';
 import PinMarker from './PinMarker.tsx';
 import PinPopup from './PinPopup.tsx';
+import type { PlaceSelection } from './PlaceAutocomplete.tsx';
 import PlacePopup from './PlacePopup.tsx';
 import PositionPopup from './PositionPopup.tsx';
 
@@ -68,8 +69,7 @@ function CustomOverlays({
     position: google.maps.LatLngLiteral;
     name: string | null;
   } | null>(null);
-  const [currentPlace, setCurrentPlace] =
-    useState<google.maps.places.Place | null>(null);
+  const [currentPlace, setCurrentPlace] = useState<PlaceSelection | null>(null);
   const [pinnedPosition, setPinnedPosition] =
     useState<google.maps.LatLng | null>(null);
 
@@ -257,17 +257,18 @@ function CustomOverlays({
   // `replace` triggers an RSC refetch that hands down a freshly fetched `map`
   // object, so keying this effect on `map` alone would re-run it forever.
   // Track the place the URL was last synced to and skip repeats.
-  const lastSyncedPlaceRef = useRef<google.maps.places.Place | null>(null);
+  const lastSyncedPlaceRef = useRef<PlaceSelection | null>(null);
 
   useEffect(() => {
-    if (!googleMap || !map || !currentPlace?.location) return;
+    const location = currentPlace?.place.location;
+
+    if (!googleMap || !map || !location) return;
     if (lastSyncedPlaceRef.current === currentPlace) return;
 
     lastSyncedPlaceRef.current = currentPlace;
-    replace(
-      `${pathname}?lat=${currentPlace.location.lat()}&lng=${currentPlace.location.lng()}&zoom=17`,
-      { scroll: false }
-    );
+    replace(`${pathname}?lat=${location.lat()}&lng=${location.lng()}&zoom=17`, {
+      scroll: false
+    });
   }, [googleMap, map, currentPlace, pathname, replace]);
 
   return (
@@ -334,7 +335,7 @@ function CustomOverlays({
       )}
 
       <PlacePopup
-        place={currentPlace}
+        selection={currentPlace}
         disableCreatePin={!map?.editable}
         onCreatePinClick={openCreatePin}
         onClose={handlePlaceClose}

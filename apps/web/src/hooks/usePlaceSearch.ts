@@ -5,13 +5,10 @@ import { toLocale } from '../utils/locales.ts';
 import { useDebouncedSearch } from './useDebouncedSearch.ts';
 import { useGoogleMap } from './useGoogleMap.ts';
 
-export const PLACE_FIELDS = [
-  'id',
-  'location',
-  'displayName',
-  'plusCode',
-  'formattedAddress'
-];
+// Place Details Essentials fields only. Any Pro field, such as displayName,
+// bills the lookup that ends the session as Place Details Enterprise +
+// Atmosphere, so the name comes from the prediction instead.
+const PLACE_FIELDS = ['location', 'formattedAddress'];
 
 export function usePlaceSearch(input: string) {
   const { googleMap, currentPosition } = useGoogleMap();
