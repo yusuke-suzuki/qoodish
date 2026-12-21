@@ -15,8 +15,9 @@ test('creates a private map', async ({ page, signIn }) => {
 
   await expect(shown(page, name)).toBeVisible();
 
-  await page.reload();
+  const response = await page.reload();
 
+  expect(response?.status()).toBe(200);
   await expect(shown(page, name)).toBeVisible();
 });
 
@@ -53,7 +54,8 @@ test('edits and deletes a map', async ({ page, signIn, isMobile }) => {
 
   await expect(page.getByText('Map deleted.')).toBeVisible();
 
-  // A signed-in page streams, so it commits to 200 before the map is looked up.
-  await page.goto(mapPath);
+  const response = await page.goto(mapPath);
+
+  expect(response?.status()).toBe(404);
   await expect(page.getByText('Page Not Found')).toBeVisible();
 });

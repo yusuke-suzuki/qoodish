@@ -12,6 +12,16 @@ const PUBLIC_PATHS = [
   '/privacy'
 ];
 
+const MISSING_PATHS = [
+  '/maps/0',
+  '/maps/0/pins/0',
+  '/pins/0',
+  '/users/0',
+  '/chapters/0',
+  '/notes/0',
+  '/terms/archive/1900-01-01'
+];
+
 type GuestMap = { id: number; private: boolean };
 
 type GuestPin = {
@@ -139,6 +149,17 @@ for (const lang of LOCALES) {
       await expect(page.locator('body')).not.toBeEmpty();
     });
   }
+}
+
+for (const path of MISSING_PATHS) {
+  const route = `/en${path}`;
+
+  test(`answers ${route} with 404`, async ({ page }) => {
+    const response = await page.goto(route);
+
+    expect(response?.status(), `${route} answered as if it existed`).toBe(404);
+    await expect(page.getByText('Page Not Found')).toBeVisible();
+  });
 }
 
 test('answers the health check', async ({ request }) => {
