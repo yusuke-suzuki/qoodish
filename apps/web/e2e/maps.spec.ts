@@ -21,15 +21,21 @@ test('creates a private map', async ({ page, signIn }) => {
 });
 
 test('edits and deletes a map', async ({ page, signIn, isMobile }) => {
-  test.skip(isMobile, 'a phone opens the map sheet only by a swipe');
-
   const name = `E2E map ${Date.now()}`;
   const renamed = `${name} renamed`;
+
+  const openMapMenu = async () => {
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Show map details' }).tap();
+    }
+
+    await page.getByRole('button', { name: 'More' }).first().click();
+  };
 
   await signIn('/en');
   await createPrivateMap(page, name);
 
-  await page.getByRole('button', { name: 'More' }).first().click();
+  await openMapMenu();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
 
   const edit = page.getByRole('dialog', { name: 'Edit Map' });
@@ -44,7 +50,7 @@ test('edits and deletes a map', async ({ page, signIn, isMobile }) => {
   await page.reload();
   await expect(shown(page, renamed)).toBeVisible();
 
-  await page.getByRole('button', { name: 'More' }).first().click();
+  await openMapMenu();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page
     .getByRole('dialog', { name: 'Delete this map?' })

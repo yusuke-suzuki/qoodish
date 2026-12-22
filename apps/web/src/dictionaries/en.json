@@ -565,5 +565,7 @@
   "create note success": "Note added.",
   "note title": "{place} - {name}'s note",
   "view on map": "View on map",
+  "show map details": "Show map details",
+  "hide map details": "Hide map details",
   "view pin": "View pin"
 }
