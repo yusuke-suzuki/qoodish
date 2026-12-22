@@ -33,6 +33,7 @@ function BottomSheet({
       onOpen={onOpen}
       onClose={onClose}
       disableSwipeToOpen
+      disableBackdropTransition={invisibleBackdrop}
       sx={sx}
       slotProps={{
         backdrop: invisibleBackdrop ? { invisible: true } : undefined,
