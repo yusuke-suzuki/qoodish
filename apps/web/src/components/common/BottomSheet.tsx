@@ -40,6 +40,7 @@ function BottomSheet({
         paper: {
           sx: {
             maxHeight,
+            willChange: 'transform',
             display: 'flex',
             flexDirection: 'column'
           }
