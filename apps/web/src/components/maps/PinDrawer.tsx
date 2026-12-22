@@ -5,15 +5,17 @@ type Props = {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
+  onExited: () => void;
   details: HTMLElement | null;
 };
 
-function PinDrawer({ open, onOpen, onClose, details }: Props) {
+function PinDrawer({ open, onOpen, onClose, onExited, details }: Props) {
   return (
     <BottomSheet
       open={open}
       onOpen={onOpen}
       onClose={onClose}
+      onExited={onExited}
       invisibleBackdrop
       sx={{
         zIndex: (theme) => theme.zIndex.appBar - 1

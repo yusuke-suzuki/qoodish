@@ -54,3 +54,54 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
     page.getByRole('link', { name: `${pinName} 1 note` })
   ).toBeVisible();
 });
+
+for (const close of ['swipe', 'tap outside'] as const) {
+  test(`closes a pin's sheet with a ${close}`, async ({
+    page,
+    request,
+    isMobile
+  }) => {
+    test.skip(!isMobile, 'only a phone shows a pin in a sheet');
+
+    const pins: { id: number; map: { id: number; private: boolean } }[] =
+      await (await request.get('/api/v1/guest/pins?recent=true')).json();
+    const pin = pins.find((pin) => !pin.map.private);
+
+    test.skip(!pin, 'the API has no pin on a public map');
+
+    const mapPath = `/en/maps/${pin?.map.id}`;
+
+    await page.goto(`${mapPath}?pin=${pin?.id}`);
+
+    const milestone = page.getByRole('button', { name: 'Milestone' });
+    const sheet = page.locator('.MuiDrawer-paper').filter({ has: milestone });
+
+    await expect(milestone).toBeVisible();
+
+    if (close === 'tap outside') {
+      await page.touchscreen.tap(200, 200);
+    } else {
+      const box = await sheet.boundingBox();
+      const x = (box?.width ?? 0) / 2;
+      const y = (box?.y ?? 0) + 8;
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        dy: number
+      ) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }]
+        });
+
+      await touch('touchStart', 0);
+      for (let dy = 25; dy <= 300; dy += 25) {
+        await touch('touchMove', dy);
+      }
+      await touch('touchEnd', 300);
+    }
+
+    await expect(milestone).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`${mapPath}$`));
+  });
+}
