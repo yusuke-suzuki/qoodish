@@ -1,4 +1,4 @@
-import type { Image, ImageVariants } from '../../types/index.ts';
+import type { Image, ImageVariants } from '@qoodish/api-contract';
 import sleep from './sleep.ts';
 
 type DirectUploadAllocation = {

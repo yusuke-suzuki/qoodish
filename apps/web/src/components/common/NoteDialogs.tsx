@@ -1,6 +1,7 @@
-import type { NoteItem, Pin } from '../../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
 import { updateNote } from '../../actions/notes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 import NoteFormDialog from './NoteFormDialog.tsx';
 import ReportDialog from './ReportDialog.tsx';
 

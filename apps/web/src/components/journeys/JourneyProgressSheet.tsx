@@ -20,7 +20,6 @@ import {
   Stack,
   Typography
 } from '@mui/material';
-import { useState } from 'react';
 import type {
   Image,
   Journey,
@@ -28,7 +27,8 @@ import type {
   Milestone,
   Pin,
   Spot
-} from '../../../types/index.ts';
+} from '@qoodish/api-contract';
+import { useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';

@@ -15,10 +15,10 @@ import {
   MenuItem,
   TextField
 } from '@mui/material';
+import type { AppMap, Coauthor, Profile } from '@qoodish/api-contract';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
-import type { AppMap, Coauthor, Profile } from '../../../types/index.ts';
 import { removeCoauthor } from '../../actions/coauthors.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';

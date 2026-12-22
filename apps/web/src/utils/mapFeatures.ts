@@ -4,7 +4,7 @@ import type {
   MapFeature,
   MapFeatureCollection,
   Spot
-} from '../../types/index.ts';
+} from '@qoodish/api-contract';
 
 export function visitedSpots(checkins: JourneyCheckin[]): Spot[] {
   const spots = new Map<number | string, Spot>();

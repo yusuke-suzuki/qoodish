@@ -1,7 +1,7 @@
 import { BookmarkBorder } from '@mui/icons-material';
+import type { AppMap } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { useContext, useState, useTransition } from 'react';
-import type { AppMap } from '../../../types/index.ts';
 import { bookmarkMap } from '../../actions/mapBookmarks.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';

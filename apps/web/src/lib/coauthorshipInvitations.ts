@@ -1,7 +1,7 @@
 import type {
   CoauthorshipInvitation,
   CoauthorshipInvitationStatus
-} from '../../types/index.ts';
+} from '@qoodish/api-contract';
 import { apiFetchList } from './api.ts';
 
 export async function getCoauthorshipInvitations(

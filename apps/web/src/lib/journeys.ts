@@ -1,4 +1,4 @@
-import type { Journey, JourneySummary } from '../../types/index.ts';
+import type { Journey, JourneySummary } from '@qoodish/api-contract';
 import { apiFetch, apiFetchList, assertApiAvailable } from './api.ts';
 
 export function getMyJourneys(

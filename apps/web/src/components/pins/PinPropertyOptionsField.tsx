@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
+import type { AppMap, PinProperty } from '@qoodish/api-contract';
 import { useId } from 'react';
-import type { AppMap, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { toggleOption } from '../../utils/pinPropertyOptions.ts';
 import PinTagEditor from './PinTagEditor.tsx';

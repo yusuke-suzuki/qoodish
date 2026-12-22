@@ -4,10 +4,10 @@ import { Favorite, FavoriteBorder } from '@mui/icons-material';
 import { Box, Checkbox, Tooltip } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useContext, useState, useTransition } from 'react';
-import type { Chapter } from '../../../types/index.ts';
 import { likeChapter, unlikeChapter } from '../../actions/chapterLikes.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import { chapterTitle } from '../../utils/chapterTitle.ts';
 import ShareButton from '../common/ShareButton.tsx';
 

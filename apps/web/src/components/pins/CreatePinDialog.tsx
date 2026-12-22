@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
+import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useId, useState, useTransition } from 'react';
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { createPin } from '../../actions/pins.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import usePhotoUploads from '../../hooks/usePhotoUploads.ts';

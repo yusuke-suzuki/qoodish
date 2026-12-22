@@ -9,7 +9,7 @@ import {
   TimelineSeparator
 } from '@mui/lab';
 import { Box, IconButton, Typography } from '@mui/material';
-import type { Pin } from '../../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import type { CheckinDraft, KeyedPhoto } from '../../utils/checkinDrafts.ts';

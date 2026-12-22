@@ -1,7 +1,7 @@
 'use server';
 
-import type { ContentRef } from '../../types/index.ts';
 import { apiFetch } from '../lib/api.ts';
+import type { ContentRef } from '../lib/contentRefs.ts';
 import { cacheTagFor, commentsPath } from '../lib/contentRefs.ts';
 import { recordEvent } from '../lib/events.ts';
 import { expireTags, revalidateTags } from '../lib/revalidate.ts';

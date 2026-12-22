@@ -1,6 +1,7 @@
 'use server';
 
-import type { CursorPage, Notification } from '../../types/index.ts';
+import type { NotificationGroup } from '@qoodish/api-contract';
+import type { CursorPage } from '../lib/api.ts';
 import { apiFetch } from '../lib/api.ts';
 import { getNotifications } from '../lib/users.ts';
 
@@ -27,6 +28,6 @@ export async function markNotificationAsRead(
 export async function fetchMoreNotifications(
   lang: string,
   cursor: string
-): Promise<CursorPage<Notification>> {
+): Promise<CursorPage<NotificationGroup>> {
   return getNotifications(lang, { cursor });
 }

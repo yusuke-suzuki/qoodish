@@ -8,10 +8,10 @@ import {
   ListItemText,
   Menu
 } from '@mui/material';
+import type { Profile } from '@qoodish/api-contract';
 import { getAuth } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { Suspense, useContext, useRef, useState } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

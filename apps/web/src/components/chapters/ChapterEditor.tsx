@@ -24,22 +24,17 @@ import {
   Toolbar,
   Typography
 } from '@mui/material';
+import type { AppMap, Journal, Journey, Pin } from '@qoodish/api-contract';
 import type { LexicalEditor } from 'lexical';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useRef, useState } from 'react';
-import type {
-  AppMap,
-  Chapter,
-  Journal,
-  Journey,
-  Pin
-} from '../../../types/index.ts';
 import { restoreChapter } from '../../actions/chapters.ts';
 import useChapter from '../../hooks/useChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import type { Chapter } from '../../lib/chapters.ts';
 import { isContentEmpty } from '../../utils/chapterContent.ts';
 import {
   createMapFeatures,

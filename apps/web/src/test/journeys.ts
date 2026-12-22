@@ -1,4 +1,4 @@
-import type { Journey, JourneyCheckin } from '../../types/index.ts';
+import type { Journey, JourneyCheckin } from '@qoodish/api-contract';
 
 export function buildCheckin(
   id: number,

@@ -1,5 +1,13 @@
 'use client';
 
+import type {
+  AppMap,
+  Image,
+  Journey,
+  JourneyCheckin,
+  Milestone,
+  Pin
+} from '@qoodish/api-contract';
 import {
   useCallback,
   useContext,
@@ -9,15 +17,6 @@ import {
   useRef,
   useState
 } from 'react';
-import type {
-  AppMap,
-  Image,
-  Journey,
-  JourneyCheckin,
-  JourneyPathPoint,
-  Milestone,
-  Pin
-} from '../../types/index.ts';
 import {
   addCheckin,
   addMilestone as addMilestoneAction,
@@ -62,6 +61,7 @@ import {
   withoutDeparture,
   withReplacedCheckin
 } from '../utils/journeyState.ts';
+import type { JourneyPathPoint } from '../utils/journeyTracking.ts';
 import {
   departedSpots,
   MOVING_SAMPLE_MIN_INTERVAL_MS,

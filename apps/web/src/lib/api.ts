@@ -1,4 +1,4 @@
-import type { ApiCursorPage, CursorPage } from '../../types/index.ts';
+import type { ApiCursorPage } from '@qoodish/api-contract';
 import describeError from '../utils/describeError.ts';
 import { getDictionary } from '../utils/getDictionary.ts';
 import {
@@ -13,6 +13,11 @@ import {
   getMaintenance,
   maintenanceWriteBlockedMessage
 } from './maintenance.ts';
+
+export type CursorPage<T> = {
+  items: T[];
+  nextCursor: string | null;
+};
 
 type ApiFetchOptions = RequestInit & {
   guest?: boolean;

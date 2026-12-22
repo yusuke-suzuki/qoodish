@@ -8,11 +8,11 @@ import {
   MenuItem
 } from '@mui/material';
 import { useContext, useRef, useState } from 'react';
-import type { NoteItem } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';

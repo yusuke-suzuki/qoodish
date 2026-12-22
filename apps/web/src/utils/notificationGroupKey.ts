@@ -1,6 +1,6 @@
-import type { Notification } from '../../types/index.ts';
+import type { NotificationGroup } from '@qoodish/api-contract';
 
-export function notificationGroupKey(notification: Notification): string {
+export function notificationGroupKey(notification: NotificationGroup): string {
   return [
     notification.key,
     notification.notifiable.type,

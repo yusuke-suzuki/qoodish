@@ -8,8 +8,8 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
+import type { UserProfile } from '@qoodish/api-contract';
 import { useRef, useState } from 'react';
-import type { UserProfile } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import MuteMenuItem from '../common/MuteMenuItem.tsx';

@@ -5,8 +5,8 @@ import {
   ListItemAvatar,
   ListItemText
 } from '@mui/material';
+import type { Pin } from '@qoodish/api-contract';
 import { useState } from 'react';
-import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import AppDialog from '../common/AppDialog.tsx';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';

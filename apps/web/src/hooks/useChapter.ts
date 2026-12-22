@@ -1,10 +1,11 @@
 'use client';
 
+import type { MapFeatureCollection } from '@qoodish/api-contract';
 import type { SerializedEditorState } from 'lexical';
 import { enqueueSnackbar } from 'notistack';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { Chapter, MapFeatureCollection } from '../../types/index.ts';
 import { deleteChapter, updateChapter } from '../actions/chapters.ts';
+import type { Chapter } from '../lib/chapters.ts';
 import useDictionary from './useDictionary.ts';
 
 const AUTOSAVE_DELAY = 800;

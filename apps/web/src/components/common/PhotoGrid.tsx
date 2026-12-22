@@ -1,5 +1,5 @@
 import { Box, ButtonBase, ImageList, ImageListItem } from '@mui/material';
-import type { Image } from '../../../types/index.ts';
+import type { Image } from '@qoodish/api-contract';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 
 type Props = {

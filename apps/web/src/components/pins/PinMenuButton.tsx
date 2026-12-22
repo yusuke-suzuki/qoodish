@@ -7,8 +7,8 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
+import type { Pin } from '@qoodish/api-contract';
 import { useRef, useState } from 'react';
-import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 

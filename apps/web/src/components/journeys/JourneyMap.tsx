@@ -2,9 +2,10 @@
 
 import { Flag, Place } from '@mui/icons-material';
 import { Tooltip } from '@mui/material';
+import type { Spot } from '@qoodish/api-contract';
 import { useEffect, useRef, useState } from 'react';
-import type { JourneyPathPoint, Spot } from '../../../types/index.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import type { JourneyPathPoint } from '../../utils/journeyTracking.ts';
 import { footprintIcons } from '../../utils/journeyTrailIcons.ts';
 import GoogleMaps from '../maps/GoogleMaps.tsx';
 import MarkerView from '../maps/MarkerView.tsx';

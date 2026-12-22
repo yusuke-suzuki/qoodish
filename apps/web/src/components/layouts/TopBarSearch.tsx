@@ -10,9 +10,9 @@ import {
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useState } from 'react';
-import type { SearchResult } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useSiteSearch } from '../../hooks/useSiteSearch.ts';
+import type { SearchResult } from '../../utils/search.ts';
 import { SEARCH_RESULT_GROUPS } from '../../utils/search.ts';
 import SearchResultAvatar from './SearchResultAvatar.tsx';
 

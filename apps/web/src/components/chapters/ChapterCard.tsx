@@ -9,10 +9,10 @@ import {
   Stack,
   Typography
 } from '@mui/material';
-import type { Chapter } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import Link from '../common/Link.tsx';
 
 type Props = {

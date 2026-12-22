@@ -8,7 +8,7 @@ import {
   CardMedia,
   Typography
 } from '@mui/material';
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import Link from '../common/Link.tsx';

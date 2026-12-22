@@ -5,8 +5,8 @@ import {
   type SxProps,
   Typography
 } from '@mui/material';
+import type { MapRef, UserSummary } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type { MapRef, UserSummary } from '../../../types/index.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import AuthorAvatar from './AuthorAvatar.tsx';

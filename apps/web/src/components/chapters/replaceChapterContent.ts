@@ -1,6 +1,6 @@
 import { $createHeadingNode } from '@lexical/rich-text';
+import type { Journey } from '@qoodish/api-contract';
 import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical';
-import type { Journey } from '../../../types/index.ts';
 import { chapterSections } from '../../utils/chapterContent.ts';
 import { $createImageNode } from './ImageNode.tsx';
 

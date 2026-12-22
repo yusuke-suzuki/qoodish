@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import type { Pin } from '../../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
 import type { PopupAlign } from '../../utils/popupFit.ts';
 import { MARKER_SIZE } from './constants.ts';
 import MapPopup from './MapPopup.tsx';

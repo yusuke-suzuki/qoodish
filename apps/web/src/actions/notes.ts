@@ -1,15 +1,11 @@
 'use server';
 
-import type {
-  CursorPage,
-  GuestNoteWithPin,
-  NoteItem,
-  NoteWithPin,
-  Pin
-} from '../../types/index.ts';
+import type { GuestNoteWithPin, NoteWithPin, Pin } from '@qoodish/api-contract';
+import type { CursorPage } from '../lib/api.ts';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';
+import type { NoteItem } from '../lib/notes.ts';
 import {
   getMyNotes,
   getNoteFeed,

@@ -1,6 +1,6 @@
 'use server';
 
-import type { Journal } from '../../types/index.ts';
+import type { Journal } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
 
 type ActionResult<T = null> = {

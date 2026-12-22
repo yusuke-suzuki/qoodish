@@ -1,6 +1,6 @@
 'use server';
 
-import type { Pin } from '../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag, PINS_TAG, pinTag, userTag } from '../lib/cacheTags.ts';
 import { recordEvent } from '../lib/events.ts';

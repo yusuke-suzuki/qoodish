@@ -2,10 +2,10 @@
 
 import { DirectionsWalk, HistoryEdu } from '@mui/icons-material';
 import { Button, Fab, GlobalStyles, Grid, Menu } from '@mui/material';
+import type { JourneySummary } from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { type MouseEvent, useState } from 'react';
-import type { JourneySummary } from '../../../types/index.ts';
 import { deleteJourney, restoreJourney } from '../../actions/journeys.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';

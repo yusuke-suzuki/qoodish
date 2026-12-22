@@ -1,4 +1,5 @@
-import type { CursorPage, Pin } from '../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
+import type { CursorPage } from './api.ts';
 import {
   apiFetch,
   apiFetchList,

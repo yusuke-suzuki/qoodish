@@ -14,10 +14,10 @@ import {
   Stepper,
   Typography
 } from '@mui/material';
+import type { CountedMap, Pin } from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
-import type { CountedMap, Pin } from '../../../types/index.ts';
 import { addCheckin, recordPastJourney } from '../../actions/journeys.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

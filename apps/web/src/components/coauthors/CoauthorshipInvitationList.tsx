@@ -2,10 +2,10 @@
 
 import { MailOutlineOutlined } from '@mui/icons-material';
 import { Button, Card, CardActions, CardHeader, Stack } from '@mui/material';
+import type { CoauthorshipInvitation } from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { CoauthorshipInvitation } from '../../../types/index.ts';
 import {
   acceptCoauthorshipInvitation,
   declineCoauthorshipInvitation

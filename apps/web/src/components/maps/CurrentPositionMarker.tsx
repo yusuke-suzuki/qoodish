@@ -16,8 +16,8 @@ import {
   Typography
 } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
+import type { Profile } from '@qoodish/api-contract';
 import { useEffect, useRef, useState } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import ProfileAvatar from '../common/ProfileAvatar.tsx';

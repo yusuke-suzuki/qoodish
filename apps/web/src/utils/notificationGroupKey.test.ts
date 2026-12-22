@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Notification } from '../../types/index.ts';
+import type { NotificationGroup } from '@qoodish/api-contract';
 import { notificationGroupKey } from './notificationGroupKey.ts';
 
 const notification = (
@@ -13,7 +13,7 @@ const notification = (
     id,
     key,
     notifiable: { id: notifiableId, type, image: null }
-  }) as Notification;
+  }) as NotificationGroup;
 
 describe('notificationGroupKey', () => {
   it('matches the latest entry of a group with an earlier one', () => {

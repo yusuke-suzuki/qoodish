@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type {
-  AppMap,
-  Chapter,
-  ChapterAuthor,
-  NoteItem,
-  Pin
-} from '../../types/index.ts';
+import type { AppMap, ChapterAuthor, Pin } from '@qoodish/api-contract';
+import type { Chapter } from '../lib/chapters.ts';
+import type { NoteItem } from '../lib/notes.ts';
 import {
   chapterStructuredData,
   mapStructuredData,

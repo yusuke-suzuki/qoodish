@@ -8,7 +8,7 @@ import {
   ListItemText,
   Paper
 } from '@mui/material';
-import type { CoauthorshipInvitation } from '../../../types/index.ts';
+import type { CoauthorshipInvitation } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import Link from '../common/Link.tsx';

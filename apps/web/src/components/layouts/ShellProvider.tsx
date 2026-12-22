@@ -1,9 +1,9 @@
 'use client';
 
+import type { AppMap } from '@qoodish/api-contract';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useContext, useState } from 'react';
-import type { AppMap } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import ShellContext from '../../context/ShellContext.tsx';
 import useLocalePath from '../../hooks/useLocalePath.ts';

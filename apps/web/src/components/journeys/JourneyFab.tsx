@@ -1,7 +1,7 @@
 import { DirectionsWalk, Pause } from '@mui/icons-material';
 import { Box, Fab } from '@mui/material';
+import type { Journey } from '@qoodish/api-contract';
 import { useContext, useEffect, useState } from 'react';
-import type { Journey } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';

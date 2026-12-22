@@ -4,7 +4,7 @@ import type {
   JourneyCheckin,
   Milestone,
   Pin
-} from '../../types/index.ts';
+} from '@qoodish/api-contract';
 
 const NONE_DISMISSED: ReadonlySet<number> = new Set();
 

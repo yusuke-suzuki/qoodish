@@ -8,8 +8,8 @@ import {
   Typography,
   type TypographyProps
 } from '@mui/material';
+import type { AppMap, Coauthor, Profile } from '@qoodish/api-contract';
 import { useState } from 'react';
-import type { AppMap, Coauthor, Profile } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import CoauthorsDialog from './CoauthorsDialog.tsx';
 

@@ -2,10 +2,10 @@ import { Favorite, FavoriteBorder } from '@mui/icons-material';
 import { Checkbox, Tooltip } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useContext, useState, useTransition } from 'react';
-import type { CommentItem, ContentRef } from '../../../types/index.ts';
 import { likeComment, unlikeComment } from '../../actions/commentLikes.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { CommentItem, ContentRef } from '../../lib/contentRefs.ts';
 
 type Props = {
   subject: ContentRef;

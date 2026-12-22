@@ -8,9 +8,10 @@ import {
   Link as MuiLink,
   Typography
 } from '@mui/material';
+import type { AppMap, Spot } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type { AppMap, JourneyPathPoint, Spot } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { JourneyPathPoint } from '../../utils/journeyTracking.ts';
 import Link from '../common/Link.tsx';
 import JourneyMap from '../journeys/JourneyMap.tsx';
 

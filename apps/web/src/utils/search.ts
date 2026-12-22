@@ -1,12 +1,16 @@
-import type {
-  GuestChapter,
-  GuestMap,
-  GuestPin,
-  SearchResult,
-  UserSummary
-} from '../../types/index.ts';
+import type { GuestMap, GuestPin, UserSummary } from '@qoodish/api-contract';
+import type { GuestChapter } from '../lib/chapters.ts';
 import fetchApiList from './fetchApiList.ts';
 import { pinPhotos } from './pinPhotos.ts';
+
+export type SearchResult = {
+  type: 'map' | 'chapter' | 'pin' | 'user';
+  id: number;
+  name: string;
+  detail: string | null;
+  avatar: string | undefined;
+  href: string;
+};
 
 const MIN_TERM_LENGTH = 2;
 

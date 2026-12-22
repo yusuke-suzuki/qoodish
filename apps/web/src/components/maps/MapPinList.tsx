@@ -8,8 +8,8 @@ import {
   ListItemButton,
   ListItemText
 } from '@mui/material';
+import type { Pin } from '@qoodish/api-contract';
 import type { MouseEvent } from 'react';
-import type { Pin } from '../../../types/index.ts';
 import useCountLabel from '../../hooks/useCountLabel.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

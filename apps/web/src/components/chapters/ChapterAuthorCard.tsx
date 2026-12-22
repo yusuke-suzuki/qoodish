@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, Divider, Link as MuiLink, Typography } from '@mui/material';
-import type { ChapterAuthor, Journal } from '../../../types/index.ts';
+import type { ChapterAuthor, Journal } from '@qoodish/api-contract';
 import useCountLabel from '../../hooks/useCountLabel.ts';
 import Link from '../common/Link.tsx';
 import ProfileAvatar from '../common/ProfileAvatar.tsx';

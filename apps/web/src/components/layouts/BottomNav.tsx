@@ -8,9 +8,9 @@ import {
   GlobalStyles,
   Paper
 } from '@mui/material';
+import type { Profile } from '@qoodish/api-contract';
 import { usePathname } from 'next/navigation';
 import { Suspense, useContext } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';

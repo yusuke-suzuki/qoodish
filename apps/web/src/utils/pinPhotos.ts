@@ -1,4 +1,4 @@
-import type { Image } from '../../types/index.ts';
+import type { Image } from '@qoodish/api-contract';
 
 type PinWithNotes = { notes: readonly { images: readonly Image[] }[] };
 

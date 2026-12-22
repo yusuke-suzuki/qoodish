@@ -1,4 +1,4 @@
-import type { JourneySummary } from '../../types/index.ts';
+import type { JourneySummary } from '@qoodish/api-contract';
 
 export function journeyHeadline(
   journey: JourneySummary,

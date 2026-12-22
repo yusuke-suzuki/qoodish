@@ -7,10 +7,10 @@ import {
   useSyncExternalStore,
   useTransition
 } from 'react';
-import type { ContentRef } from '../../../types/index.ts';
 import { createComment } from '../../actions/comments.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { ContentRef } from '../../lib/contentRefs.ts';
 import PosterAvatar from './PosterAvatar.tsx';
 
 export const COMMENT_FORM_ID = 'comment';

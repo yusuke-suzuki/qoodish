@@ -1,7 +1,7 @@
 'use client';
 
 import { Place } from '@mui/icons-material';
-import type { Pin } from '../../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';
 import PlaceTile from '../common/PlaceTile.tsx';

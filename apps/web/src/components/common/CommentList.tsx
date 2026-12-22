@@ -10,12 +10,12 @@ import {
 } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
-import type { CommentItem, ContentRef } from '../../../types/index.ts';
 import { deleteComment, restoreComment } from '../../actions/comments.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
+import type { CommentItem, ContentRef } from '../../lib/contentRefs.ts';
 import { COMMENT_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import AuthorAvatar from './AuthorAvatar.tsx';
 import CommentEditForm from './CommentEditForm.tsx';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { JourneyPathPoint } from '../../../types/index.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import type { JourneyPathPoint } from '../../utils/journeyTracking.ts';
 import { footprintIcons } from '../../utils/journeyTrailIcons.ts';
 
 type Props = {

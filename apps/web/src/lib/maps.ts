@@ -1,12 +1,7 @@
-import type {
-  AppMap,
-  Chapter,
-  Coauthor,
-  Pin,
-  PinProperty
-} from '../../types/index.ts';
+import type { AppMap, Coauthor, Pin, PinProperty } from '@qoodish/api-contract';
 import { apiFetch, apiFetchList, assertApiAvailable } from './api.ts';
 import { CONTENT_TAG, MAPS_TAG, mapTag } from './cacheTags.ts';
+import type { Chapter } from './chapters.ts';
 import { cachePublic } from './publicCache.ts';
 
 async function fetchMap(

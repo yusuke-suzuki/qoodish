@@ -1,8 +1,8 @@
 'use client';
 
 import { TextField } from '@mui/material';
+import type { JourneyCheckin } from '@qoodish/api-contract';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { JourneyCheckin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 
 const AUTOSAVE_DELAY = 800;

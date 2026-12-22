@@ -1,6 +1,6 @@
 import { Place, Whatshot } from '@mui/icons-material';
 import { Box, Stack } from '@mui/material';
-import type { Pin } from '../../../types/index.ts';
+import type { Pin } from '@qoodish/api-contract';
 import { getMapPins } from '../../lib/maps.ts';
 import { getPopularPins } from '../../lib/pins.ts';
 import { getDictionary } from '../../utils/getDictionary.ts';

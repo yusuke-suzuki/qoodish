@@ -5,9 +5,9 @@ import {
   Skeleton,
   Typography
 } from '@mui/material';
+import type { Journal, PublicUser } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useState, useTransition } from 'react';
-import type { Journal, PublicUser } from '../../../types/index.ts';
 import { updateJournal } from '../../actions/journals.ts';
 import { updateProfile } from '../../actions/users.ts';
 import useDictionary from '../../hooks/useDictionary.ts';

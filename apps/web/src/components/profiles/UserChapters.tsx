@@ -13,10 +13,10 @@ import {
 } from '@mui/material';
 import { useParams, useRouter } from 'next/navigation';
 import { type MouseEvent, useState } from 'react';
-import type { Chapter } from '../../../types/index.ts';
 import useDeleteChapter from '../../hooks/useDeleteChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import ChapterCard from '../chapters/ChapterCard.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';

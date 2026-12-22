@@ -1,9 +1,9 @@
 import type {
-  CursorPage,
   GuestNoteWithPin,
-  NoteItem,
-  NoteWithPin
-} from '../../types/index.ts';
+  NoteWithPin,
+  ViewerRelation
+} from '@qoodish/api-contract';
+import type { CursorPage } from './api.ts';
 import { apiFetch, apiFetchPage, assertApiAvailable } from './api.ts';
 import {
   CONTENT_TAG,
@@ -14,6 +14,11 @@ import {
   userTag
 } from './cacheTags.ts';
 import { cachePublic } from './publicCache.ts';
+
+export type NoteItem = GuestNoteWithPin &
+  Partial<Pick<NoteWithPin, 'liked' | 'editable' | 'deletable'>> & {
+    author: Partial<ViewerRelation>;
+  };
 
 export function getTimelineNotes(
   cursor?: string

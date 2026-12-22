@@ -2,8 +2,8 @@
 
 import { TabContext, TabList, TabPanel } from '@mui/lab';
 import { Card, Tab } from '@mui/material';
+import type { CoauthorshipInvitation } from '@qoodish/api-contract';
 import { type SyntheticEvent, useState } from 'react';
-import type { CoauthorshipInvitation } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import AcceptedInvitationList from './AcceptedInvitationList.tsx';
 import CoauthorshipInvitationList from './CoauthorshipInvitationList.tsx';

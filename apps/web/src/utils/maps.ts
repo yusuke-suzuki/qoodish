@@ -1,4 +1,4 @@
-import type { CountedMap, Pin } from '../../types/index.ts';
+import type { CountedMap, Pin } from '@qoodish/api-contract';
 import fetchApiList from './fetchApiList.ts';
 
 export function fetchRelatedMaps(): Promise<CountedMap[]> {

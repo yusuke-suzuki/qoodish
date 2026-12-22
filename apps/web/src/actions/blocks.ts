@@ -1,6 +1,7 @@
 'use server';
 
-import type { BlockedAccount, CursorPage } from '../../types/index.ts';
+import type { BlockedAccount } from '@qoodish/api-contract';
+import type { CursorPage } from '../lib/api.ts';
 import { apiFetch } from '../lib/api.ts';
 import { userTag } from '../lib/cacheTags.ts';
 import { revalidateTags } from '../lib/revalidate.ts';

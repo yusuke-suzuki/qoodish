@@ -1,4 +1,4 @@
-import type { ImageVariants } from '../../types/index.ts';
+import type { ImageVariants } from '@qoodish/api-contract';
 
 const CARD_WIDTH = 400;
 const HERO_WIDTH = 800;

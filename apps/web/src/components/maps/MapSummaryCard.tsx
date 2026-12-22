@@ -9,14 +9,9 @@ import {
   Skeleton,
   Typography
 } from '@mui/material';
-import type {
-  AppMap,
-  Chapter,
-  Coauthor,
-  Pin,
-  Profile
-} from '../../../types/index.ts';
+import type { AppMap, Coauthor, Pin, Profile } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import { mapPermits } from '../../utils/mapPermits.ts';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';

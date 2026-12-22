@@ -4,7 +4,7 @@ import type {
   MapFeature,
   MapFeatureCollection,
   Spot
-} from '../../types/index.ts';
+} from '@qoodish/api-contract';
 import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import { createMapFeatures, featureSpots, spotFeature } from './mapFeatures.ts';
 

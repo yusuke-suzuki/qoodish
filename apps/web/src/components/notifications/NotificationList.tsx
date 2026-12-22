@@ -10,8 +10,8 @@ import {
   ListItemText,
   Typography
 } from '@mui/material';
+import type { NotificationGroup } from '@qoodish/api-contract';
 import { useContext, useEffect, useEffectEvent, useRef } from 'react';
-import type { Notification } from '../../../types/index.ts';
 import { markNotificationAsRead } from '../../actions/notifications.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useCountLabel from '../../hooks/useCountLabel.ts';
@@ -24,7 +24,7 @@ import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
 
 type Props = {
-  notifications: Notification[];
+  notifications: NotificationGroup[];
   onReadNotifications: () => void;
   onNotificationClick?: () => void;
 };
@@ -38,7 +38,7 @@ const NotificationList = ({
   const countLabel = useCountLabel();
   const formatRelativeTime = useRelativeTime();
 
-  const message = (notification: Notification) => {
+  const message = (notification: NotificationGroup) => {
     const messageKey = notificationMessageKey(
       notification.key,
       notification.notifiable.type

@@ -12,6 +12,11 @@ import {
   Tab,
   Typography
 } from '@mui/material';
+import type {
+  AppMap,
+  Journal,
+  UserProfile as UserProfileData
+} from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import {
   type SyntheticEvent,
@@ -19,17 +24,12 @@ import {
   useContext,
   useState
 } from 'react';
-import type {
-  AppMap,
-  Chapter,
-  Journal,
-  NoteItem,
-  UserProfile as UserProfileData
-} from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
+import type { Chapter } from '../../lib/chapters.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';
 import ProfileAvatar from '../common/ProfileAvatar.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';

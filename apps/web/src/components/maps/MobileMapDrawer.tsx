@@ -10,15 +10,10 @@ import {
   Typography
 } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
+import type { AppMap, Coauthor, Pin, Profile } from '@qoodish/api-contract';
 import { type KeyboardEvent, type PointerEvent, useId, useRef } from 'react';
-import type {
-  AppMap,
-  Chapter,
-  Coauthor,
-  Pin,
-  Profile
-} from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import { mapPermits } from '../../utils/mapPermits.ts';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import ActionButtonGroup from '../common/ActionButtonGroup.tsx';

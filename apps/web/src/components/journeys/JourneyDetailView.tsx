@@ -42,17 +42,16 @@ import {
   TextField,
   Typography
 } from '@mui/material';
-import { useParams, useRouter } from 'next/navigation';
-import { enqueueSnackbar } from 'notistack';
-import { useContext, useRef, useState } from 'react';
 import type {
   AppMap,
-  Chapter,
   Image,
   Journey,
   JourneyCheckin,
   Pin
-} from '../../../types/index.ts';
+} from '@qoodish/api-contract';
+import { useParams, useRouter } from 'next/navigation';
+import { enqueueSnackbar } from 'notistack';
+import { useContext, useRef, useState } from 'react';
 import {
   addCheckin,
   type CheckinParams,
@@ -70,6 +69,7 @@ import useLocalDateTime, {
 } from '../../hooks/useLocalDateTime.ts';
 import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import { toDatetimeLocal } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
 import { deletePaused } from '../../utils/journeyPauseStorage.ts';

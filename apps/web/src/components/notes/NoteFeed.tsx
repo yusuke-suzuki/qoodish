@@ -2,10 +2,10 @@
 
 import { Reviews } from '@mui/icons-material';
 import { Button, Stack } from '@mui/material';
+import type { GuestNoteWithPin } from '@qoodish/api-contract';
 import { useParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { GuestNoteWithPin } from '../../../types/index.ts';
 import { fetchMoreNoteFeed } from '../../actions/notes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';

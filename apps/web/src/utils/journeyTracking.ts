@@ -1,5 +1,9 @@
-import type { JourneyPathPoint } from '../../types/index.ts';
 import { distanceInMeters } from './geo.ts';
+
+export type JourneyPathPoint = {
+  latitude: number;
+  longitude: number;
+};
 
 const CHECKIN_RADIUS_METERS = 50;
 const PATH_MIN_DISTANCE_METERS = 10;

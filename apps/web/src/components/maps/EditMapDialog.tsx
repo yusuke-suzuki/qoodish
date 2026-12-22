@@ -1,4 +1,4 @@
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import { type MapParams, updateMap } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { mapPermits } from '../../utils/mapPermits.ts';

@@ -5,7 +5,7 @@ import type {
   JourneyCheckin,
   Milestone,
   Pin
-} from '../../types/index.ts';
+} from '@qoodish/api-contract';
 import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import {
   INACTIVITY_PAUSE_MS,

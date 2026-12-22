@@ -1,6 +1,6 @@
 'use server';
 
-import type { AppMap } from '../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
 import {
   CHAPTERS_TAG,

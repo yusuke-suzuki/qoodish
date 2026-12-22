@@ -1,6 +1,6 @@
 import { RateReview } from '@mui/icons-material';
+import type { Pin } from '@qoodish/api-contract';
 import { useState } from 'react';
-import type { Pin } from '../../../types/index.ts';
 import { createNote } from '../../actions/notes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import ActionButton from '../common/ActionButton.tsx';

@@ -1,6 +1,6 @@
 import { Stack } from '@mui/material';
+import type { PinProperty } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type { PinProperty } from '../../../types/index.ts';
 import { optionIcon } from '../../utils/pinPropertyOptions.ts';
 import PinPropertyIcon from './PinPropertyIcon.tsx';
 import TagChip from './TagChip.tsx';

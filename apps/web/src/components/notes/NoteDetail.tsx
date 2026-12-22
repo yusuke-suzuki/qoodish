@@ -3,9 +3,9 @@
 import { KeyboardArrowLeft } from '@mui/icons-material';
 import { Box, Button } from '@mui/material';
 import { useRouter } from 'next/navigation';
-import type { NoteItem } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 import Link from '../common/Link.tsx';
 import NoteCard from '../common/NoteCard.tsx';
 

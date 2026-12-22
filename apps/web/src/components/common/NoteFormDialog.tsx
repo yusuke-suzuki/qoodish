@@ -1,6 +1,6 @@
+import type { Image, Pin, PinRef } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useState, useTransition } from 'react';
-import type { Image, Pin, PinRef } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import usePhotoUploads from '../../hooks/usePhotoUploads.ts';
 import { uploadFailureMessage } from '../../utils/uploadImage.ts';

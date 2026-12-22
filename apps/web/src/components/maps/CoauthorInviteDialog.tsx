@@ -8,9 +8,9 @@ import {
   ListItemText,
   TextField
 } from '@mui/material';
+import type { AppMap, UserSummary } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type SyntheticEvent, useRef, useState, useTransition } from 'react';
-import type { AppMap, UserSummary } from '../../../types/index.ts';
 import { inviteCoauthor, searchUsers } from '../../actions/coauthors.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import AppDialog from '../common/AppDialog.tsx';

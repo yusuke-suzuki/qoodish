@@ -1,7 +1,7 @@
 'use client';
 
+import type { Profile } from '@qoodish/api-contract';
 import { type ReactNode, Suspense } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import useProfile from '../../hooks/useProfile.ts';
 
 type Props = {

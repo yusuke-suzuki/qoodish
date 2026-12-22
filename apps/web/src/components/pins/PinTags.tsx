@@ -1,8 +1,8 @@
 'use client';
 
+import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { useState } from 'react';
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { updatePinPropertyOptions } from '../../actions/pins.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import {

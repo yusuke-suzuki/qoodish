@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { PinProperty } from '../../types/index.ts';
+import type { PinProperty } from '@qoodish/api-contract';
 import {
   chooseOptions,
   matchesOptions,

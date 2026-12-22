@@ -11,11 +11,12 @@ import {
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { ContentRef, NoteItem } from '../../../types/index.ts';
 import useDeleteNote from '../../hooks/useDeleteNote.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
+import type { ContentRef } from '../../lib/contentRefs.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 import { notePageTitle } from '../../utils/noteTitle.ts';
 import LikeNoteButton from '../notes/LikeNoteButton.tsx';
 import NoteMenuButton from '../notes/NoteMenuButton.tsx';

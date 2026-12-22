@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type {
-  GuestChapter,
-  GuestMap,
-  GuestPin,
-  UserSummary
-} from '../../types/index.ts';
+import type { GuestMap, GuestPin, UserSummary } from '@qoodish/api-contract';
+import type { GuestChapter } from '../lib/chapters.ts';
 import {
   hasSearchableTerm,
   searchChapters,

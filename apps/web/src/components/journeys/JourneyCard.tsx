@@ -14,9 +14,9 @@ import {
   Stack,
   Typography
 } from '@mui/material';
+import type { JourneySummary } from '@qoodish/api-contract';
 import { useParams } from 'next/navigation';
 import type { MouseEvent } from 'react';
-import type { JourneySummary } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import { journeyHeadline } from '../../utils/journeyHeadline.ts';
