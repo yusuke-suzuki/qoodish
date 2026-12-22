@@ -1,8 +1,18 @@
 import { useMediaQuery, useTheme } from '@mui/material';
 import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { usePathname, useRouter } from 'next/navigation';
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { enqueueSnackbar } from 'notistack';
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState
+} from 'react';
+import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import { usePlaceLookup } from '../../hooks/usePlaceLookup.ts';
 import type { PlaceSelection } from '../../lib/places.ts';
 import { spreadAround } from '../../utils/markerGroups.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
@@ -54,6 +64,8 @@ function CustomOverlays({
   onPinDetailsClose
 }: Props) {
   const { googleMap } = useGoogleMap();
+  const dictionary = useDictionary();
+  const lookUpPlace = usePlaceLookup();
 
   const { replace } = useRouter();
   const pathname = usePathname();
@@ -210,6 +222,77 @@ function CustomOverlays({
     setPinnedPosition(null);
   };
 
+  // `replace` triggers an RSC refetch that hands down a freshly fetched `map`
+  // object, so keying this effect on `map` alone would re-run it forever.
+  // Track the place the URL was last synced to and skip repeats.
+  const lastSyncedPlaceRef = useRef<PlaceSelection | null>(null);
+  const placeLookupRef = useRef(0);
+  const lastLookupRef = useRef<{
+    placeId: string;
+    place: Promise<google.maps.places.Place>;
+  } | null>(null);
+
+  const showPlaceInView = (selection: PlaceSelection) => {
+    lastSyncedPlaceRef.current = selection;
+    setCurrentPlace(selection);
+  };
+
+  const handlePlaceSearched = (selection: PlaceSelection) => {
+    placeLookupRef.current += 1;
+    setCurrentPlace(selection);
+  };
+
+  const editable = map?.editable ?? false;
+
+  const canShowPlace = useEffectEvent(
+    () => editable && !pinDetailsOpen && !createPinDialogOpen
+  );
+
+  const handlePlaceIconClick = useEffectEvent(async (placeId: string) => {
+    if (!editable) {
+      return;
+    }
+
+    const lookupId = ++placeLookupRef.current;
+    const lookup =
+      lastLookupRef.current?.placeId === placeId
+        ? lastLookupRef.current
+        : { placeId, place: lookUpPlace(placeId) };
+
+    lastLookupRef.current = lookup;
+
+    try {
+      const place = await lookup.place;
+
+      if (lookupId !== placeLookupRef.current || !canShowPlace()) {
+        return;
+      }
+
+      showPlaceInView({ place, name: place.displayName ?? null });
+    } catch {
+      if (lastLookupRef.current === lookup) {
+        lastLookupRef.current = null;
+      }
+
+      if (lookupId !== placeLookupRef.current) {
+        return;
+      }
+
+      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    }
+  });
+
+  // A visitor who cannot add the place has no use for its billed lookup.
+  useEffect(() => {
+    if (!googleMap) {
+      return;
+    }
+
+    googleMap.setClickableIcons(editable);
+
+    return () => googleMap.setClickableIcons(true);
+  }, [googleMap, editable]);
+
   useEffect(() => {
     if (!googleMap) {
       return;
@@ -227,8 +310,14 @@ function CustomOverlays({
       event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
     ) => {
       if ('placeId' in event) {
-        // Prevent POI Click Events
+        // Google's own info window would open over ours.
         event.stop();
+
+        if (event.placeId) {
+          handlePlaceIconClick(event.placeId);
+        }
+      } else {
+        placeLookupRef.current += 1;
       }
 
       setSpread((current) => current && { ...current, collapsing: true });
@@ -237,11 +326,20 @@ function CustomOverlays({
     const handleMapRightClick = (
       event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
     ) => {
+      placeLookupRef.current += 1;
       setPinnedPosition(event.latLng);
+    };
+
+    const handleMapDoubleClick = () => {
+      placeLookupRef.current += 1;
     };
 
     const idleListener = googleMap.addListener('idle', handleIdle);
     const clickListener = googleMap.addListener('click', handleMapClick);
+    const doubleClickListener = googleMap.addListener(
+      'dblclick',
+      handleMapDoubleClick
+    );
     const rightCickListener = googleMap.addListener(
       'rightclick',
       handleMapRightClick
@@ -250,14 +348,10 @@ function CustomOverlays({
     return () => {
       idleListener.remove();
       clickListener.remove();
+      doubleClickListener.remove();
       rightCickListener.remove();
     };
   }, [googleMap]);
-
-  // `replace` triggers an RSC refetch that hands down a freshly fetched `map`
-  // object, so keying this effect on `map` alone would re-run it forever.
-  // Track the place the URL was last synced to and skip repeats.
-  const lastSyncedPlaceRef = useRef<PlaceSelection | null>(null);
 
   useEffect(() => {
     const location = currentPlace?.place.location;
@@ -348,7 +442,7 @@ function CustomOverlays({
         onClose={handlePinnedPositionClose}
       />
 
-      <CustomMapControls filter={filter} onPlaceChange={setCurrentPlace} />
+      <CustomMapControls filter={filter} onPlaceChange={handlePlaceSearched} />
 
       <CreatePinDialog
         key={createPinDefaults?.key}
