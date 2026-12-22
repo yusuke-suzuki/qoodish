@@ -2,8 +2,8 @@ import { Add } from '@mui/icons-material';
 import { Box, Button, Typography } from '@mui/material';
 import { useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { PlaceSelection } from '../../lib/places.ts';
 import MapPopup from './MapPopup.tsx';
-import type { PlaceSelection } from './PlaceAutocomplete.tsx';
 
 type Props = {
   disableCreatePin: boolean;
@@ -26,9 +26,7 @@ function PlacePopup({
   const [dismissed, setDismissed] = useState<PlaceSelection | null>(null);
   const popupOpen = selection !== null && selection !== dismissed;
   const place = selection?.place ?? null;
-  const name = selection
-    ? (selection.prediction.mainText?.text ?? selection.prediction.text.text)
-    : null;
+  const name = selection?.name ?? null;
 
   if (!selection && dismissed) {
     setDismissed(null);
@@ -49,7 +47,7 @@ function PlacePopup({
 
   return (
     <MapPopup
-      label={name ?? ''}
+      label={name ?? place?.formattedAddress ?? ''}
       position={place?.location?.toJSON() ?? null}
       open={popupOpen}
       onClose={handleClose}

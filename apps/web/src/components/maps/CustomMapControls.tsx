@@ -2,11 +2,10 @@ import { Box, Paper, Stack, useMediaQuery, useTheme } from '@mui/material';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import type { PlaceSelection } from '../../lib/places.ts';
 import CurrentPositionButton from './CurrentPositionButton.tsx';
 import MapControl from './MapControl.tsx';
-import PlaceAutocomplete, {
-  type PlaceSelection
-} from './PlaceAutocomplete.tsx';
+import PlaceAutocomplete from './PlaceAutocomplete.tsx';
 import ResetHeadingButton from './ResetHeadingButton.tsx';
 
 type Props = {

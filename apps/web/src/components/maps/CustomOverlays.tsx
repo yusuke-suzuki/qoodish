@@ -3,6 +3,7 @@ import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import type { PlaceSelection } from '../../lib/places.ts';
 import { spreadAround } from '../../utils/markerGroups.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
 import ProfileBoundary from '../common/ProfileBoundary.tsx';
@@ -13,7 +14,6 @@ import { MARKER_SIZE, SPREAD_Z_INDEX } from './constants.ts';
 import PinGroupLegs from './PinGroupLegs.tsx';
 import PinMarker from './PinMarker.tsx';
 import PinPopup from './PinPopup.tsx';
-import type { PlaceSelection } from './PlaceAutocomplete.tsx';
 import PlacePopup from './PlacePopup.tsx';
 import PositionPopup from './PositionPopup.tsx';
 
