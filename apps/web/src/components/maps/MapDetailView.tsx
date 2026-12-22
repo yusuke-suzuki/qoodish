@@ -278,6 +278,14 @@ export default function MapDetailView({
     pins.find((pin) => String(pin.id) === selectedPinId) ?? null;
   const pinDrawerOpen = selectedPin !== null;
 
+  const [dismissedPinId, setDismissedPinId] = useState<string | null>(null);
+
+  if (dismissedPinId !== null && dismissedPinId !== selectedPinId) {
+    setDismissedPinId(null);
+  }
+
+  const pinSheetOpen = pinDrawerOpen && dismissedPinId === null;
+
   // The details keep showing the pin they last showed while they close, and
   // swiping the drawer back up reopens it.
   const [lastPin, setLastPin] = useState(selectedPin);
@@ -337,6 +345,7 @@ export default function MapDetailView({
   const openPin = (pin: Pin, moveMap = false) => {
     const path = `${mapPath}/pins/${pin.id}`;
 
+    setDismissedPinId(null);
     setRequestedPin(
       String(pin.id) === routedPinId ? null : { id: String(pin.id) }
     );
@@ -359,6 +368,10 @@ export default function MapDetailView({
       router.push(path, { scroll: false });
     }
   };
+
+  // The route change renders the whole map again, so on a phone it waits until
+  // the sheet has slid away instead of holding up its first frame.
+  const dismissPinSheet = () => setDismissedPinId(selectedPinId);
 
   const selectedPinIdRef = useRef(selectedPinId);
 
@@ -406,7 +419,7 @@ export default function MapDetailView({
       );
 
       if (isSelected(pin)) {
-        closePin();
+        dismissPinSheet();
       }
     }
   };
@@ -564,9 +577,14 @@ export default function MapDetailView({
 
       <PinDrawer
         details={mdDown ? pinDetails : null}
-        open={pinDrawerOpen && mdDown}
+        open={pinSheetOpen && mdDown}
         onOpen={() => lastPin && openPin(lastPin)}
-        onClose={() => closePin()}
+        onClose={dismissPinSheet}
+        onExited={() => {
+          if (dismissedPinId !== null) {
+            closePin();
+          }
+        }}
       />
 
       <Box sx={{ display: { xs: 'block', md: 'flex' } }}>
