@@ -553,5 +553,7 @@
   "create note success": "ノートを書きました",
   "note title": "{place} - {name}さんのノート",
   "view on map": "地図で見る",
+  "show map details": "地図の詳細を表示",
+  "hide map details": "地図の詳細を閉じる",
   "view pin": "ピンを見る"
 }
