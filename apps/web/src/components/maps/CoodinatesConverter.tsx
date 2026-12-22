@@ -2,11 +2,10 @@ import { Box, Paper } from '@mui/material';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
+import type { PlaceSelection } from '../../lib/places.ts';
 import DraggableMarker from './DraggableMarker.tsx';
 import MapControl from './MapControl.tsx';
-import PlaceAutocomplete, {
-  type PlaceSelection
-} from './PlaceAutocomplete.tsx';
+import PlaceAutocomplete from './PlaceAutocomplete.tsx';
 
 type Props = {
   onChange: (center: google.maps.LatLngLiteral) => void;

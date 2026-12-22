@@ -15,13 +15,9 @@ import { enqueueSnackbar } from 'notistack';
 import { type RefObject, type SyntheticEvent, useRef, useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { usePlaceSearch } from '../../hooks/usePlaceSearch.ts';
+import type { PlaceSelection } from '../../lib/places.ts';
 import { formatDistanceMeters } from '../../utils/geo.ts';
 import { toLocale } from '../../utils/locales.ts';
-
-export type PlaceSelection = {
-  place: google.maps.places.Place;
-  prediction: google.maps.places.PlacePrediction;
-};
 
 type Props = {
   ref: RefObject<HTMLInputElement | null>;
@@ -74,7 +70,10 @@ function PlaceAutocomplete({ ref, onChange, label }: Props) {
         return;
       }
 
-      onChange({ place, prediction });
+      onChange({
+        place,
+        name: prediction.mainText?.text ?? prediction.text.text
+      });
     } catch {
       if (selectionId !== selectionIdRef.current) {
         return;
