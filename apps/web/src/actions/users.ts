@@ -1,6 +1,6 @@
 'use server';
 
-import type { Profile } from '../../types/index.ts';
+import type { Profile } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
 import {
   CHAPTERS_TAG,

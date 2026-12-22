@@ -7,9 +7,9 @@ import {
   IconButton,
   Link as MuiLink
 } from '@mui/material';
+import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { type KeyboardEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDeletePin from '../../hooks/useDeletePin.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

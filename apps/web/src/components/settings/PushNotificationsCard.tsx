@@ -12,10 +12,10 @@ import {
   Switch,
   Typography
 } from '@mui/material';
+import type { Profile } from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useContext, useState } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import { updatePreferences } from '../../actions/users.ts';
 import ServiceWorkerContext from '../../context/ServiceWorkerContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';

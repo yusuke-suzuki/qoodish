@@ -1,9 +1,10 @@
 import { HistoryEdu, Place } from '@mui/icons-material';
 import { TabContext, TabList, TabPanel } from '@mui/lab';
 import { Box, Tab } from '@mui/material';
+import type { Pin } from '@qoodish/api-contract';
 import { type SyntheticEvent, useState } from 'react';
-import type { Chapter, Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import MapChapterList from './MapChapterList.tsx';
 import MapPinList from './MapPinList.tsx';
 

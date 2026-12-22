@@ -1,7 +1,7 @@
 'use client';
 
 import { Reviews } from '@mui/icons-material';
-import type { GuestNoteWithPin } from '../../../types/index.ts';
+import type { GuestNoteWithPin } from '@qoodish/api-contract';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import PlaceTile from '../common/PlaceTile.tsx';
 import TileGrid from '../common/TileGrid.tsx';

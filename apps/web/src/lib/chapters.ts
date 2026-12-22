@@ -1,4 +1,9 @@
-import type { Chapter, CommentItem, CursorPage } from '../../types/index.ts';
+import type {
+  Chapter as ApiChapter,
+  GuestChapter as ApiGuestChapter
+} from '@qoodish/api-contract';
+import type { SerializedEditorState } from 'lexical';
+import type { CursorPage } from './api.ts';
 import {
   apiFetch,
   apiFetchList,
@@ -12,7 +17,12 @@ import {
   mapTag,
   userTag
 } from './cacheTags.ts';
+import type { CommentItem } from './contentRefs.ts';
 import { cachePublic } from './publicCache.ts';
+
+export type Chapter = ApiChapter<SerializedEditorState>;
+
+export type GuestChapter = ApiGuestChapter<SerializedEditorState>;
 
 async function fetchChapter(
   chapterId: string | number,

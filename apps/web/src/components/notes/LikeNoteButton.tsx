@@ -2,10 +2,10 @@ import { Favorite, FavoriteBorder } from '@mui/icons-material';
 import { Checkbox, Tooltip } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useContext, useTransition } from 'react';
-import type { NoteItem } from '../../../types/index.ts';
 import { likeNote, unlikeNote } from '../../actions/notes.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 
 type Props = {
   note: NoteItem;

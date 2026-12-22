@@ -10,8 +10,8 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
+import type { AppMap, PinProperty } from '@qoodish/api-contract';
 import { useId, useState } from 'react';
-import type { AppMap, PinProperty } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { optionIcon } from '../../utils/pinPropertyOptions.ts';
 import PinPropertyIcon from '../common/PinPropertyIcon.tsx';

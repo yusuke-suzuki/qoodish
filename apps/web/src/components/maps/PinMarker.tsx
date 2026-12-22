@@ -1,7 +1,7 @@
 import { Check, Flag, Place } from '@mui/icons-material';
 import { Avatar, AvatarGroup, Badge, Tooltip, Typography } from '@mui/material';
+import type { Pin } from '@qoodish/api-contract';
 import { useEffect, useState } from 'react';
-import type { Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';

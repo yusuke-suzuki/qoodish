@@ -1,4 +1,4 @@
-import type { CursorPage } from '../../types/index.ts';
+import type { CursorPage } from '../lib/api.ts';
 
 type Options = {
   maxRequests: number;

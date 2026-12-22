@@ -1,7 +1,7 @@
 'use client';
 
 import { Divider, Stack } from '@mui/material';
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import RecommendMaps from './RecommendMaps.tsx';
 import TrendingMaps from './TrendingMaps.tsx';
 

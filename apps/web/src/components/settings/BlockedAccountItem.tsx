@@ -7,7 +7,7 @@ import {
   ListItemText,
   Link as MuiLink
 } from '@mui/material';
-import type { BlockedAccount } from '../../../types/index.ts';
+import type { BlockedAccount } from '@qoodish/api-contract';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

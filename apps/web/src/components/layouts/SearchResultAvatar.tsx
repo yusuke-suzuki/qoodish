@@ -1,6 +1,6 @@
 import { HistoryEdu, Place } from '@mui/icons-material';
 import { Avatar, type SxProps, type Theme } from '@mui/material';
-import type { SearchResult } from '../../../types/index.ts';
+import type { SearchResult } from '../../utils/search.ts';
 import MapAvatar from '../common/MapAvatar.tsx';
 
 type Props = {

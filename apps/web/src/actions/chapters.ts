@@ -1,14 +1,11 @@
 'use server';
 
+import type { Journey, MapFeatureCollection } from '@qoodish/api-contract';
 import type { SerializedEditorState } from 'lexical';
-import type {
-  Chapter,
-  CursorPage,
-  Journey,
-  MapFeatureCollection
-} from '../../types/index.ts';
+import type { CursorPage } from '../lib/api.ts';
 import { apiFetch } from '../lib/api.ts';
 import { CHAPTERS_TAG, chapterTag, mapTag, userTag } from '../lib/cacheTags.ts';
+import type { Chapter } from '../lib/chapters.ts';
 import { getChapterFeed } from '../lib/chapters.ts';
 import { recordEvent } from '../lib/events.ts';
 import { expireTags, revalidateTags } from '../lib/revalidate.ts';

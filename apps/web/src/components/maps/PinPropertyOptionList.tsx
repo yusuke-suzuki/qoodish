@@ -9,8 +9,8 @@ import {
   ListItemIcon,
   ListItemText
 } from '@mui/material';
+import type { PinProperty, PinPropertyOption } from '@qoodish/api-contract';
 import { useState } from 'react';
-import type { PinProperty, PinPropertyOption } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import {
   PIN_PROPERTY_OPTION_NAME_LIMIT,

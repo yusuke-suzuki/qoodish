@@ -1,6 +1,6 @@
 'use server';
 
-import type { Journey, JourneyCheckin, Milestone } from '../../types/index.ts';
+import type { Journey, JourneyCheckin, Milestone } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
 import { recordEvent } from '../lib/events.ts';
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
-import type { CursorPage, NoteWithPin } from '../../types/index.ts';
+import type { NoteWithPin } from '@qoodish/api-contract';
+import type { CursorPage } from '../lib/api.ts';
 import {
   apiRequests,
   expiredTags,

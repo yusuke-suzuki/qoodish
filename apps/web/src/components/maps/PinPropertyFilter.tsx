@@ -8,8 +8,8 @@ import {
   MenuItem,
   Stack
 } from '@mui/material';
+import type { PinProperty } from '@qoodish/api-contract';
 import { useId, useState } from 'react';
-import type { PinProperty } from '../../../types/index.ts';
 import { chooseOptions, optionIcon } from '../../utils/pinPropertyOptions.ts';
 import PinPropertyIcon from '../common/PinPropertyIcon.tsx';
 

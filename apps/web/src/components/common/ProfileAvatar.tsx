@@ -1,6 +1,6 @@
 import { AccountCircle } from '@mui/icons-material';
 import { Avatar } from '@mui/material';
-import type { ImageVariants } from '../../../types/index.ts';
+import type { ImageVariants } from '@qoodish/api-contract';
 
 type Props = {
   profile?: { name: string; image: ImageVariants | null } | null;

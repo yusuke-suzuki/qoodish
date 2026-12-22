@@ -1,13 +1,13 @@
 import type {
   AppMap,
   BlockedAccount,
-  CursorPage,
   Journal,
   MutedAccount,
-  Notification,
+  NotificationGroup,
   Profile,
   UserProfile
-} from '../../types/index.ts';
+} from '@qoodish/api-contract';
+import type { CursorPage } from './api.ts';
 import {
   apiFetch,
   apiFetchList,
@@ -193,8 +193,8 @@ export function getMutedAccounts(
 export function getNotifications(
   lang: string,
   { cursor, read }: { cursor?: string; read?: boolean } = {}
-): Promise<CursorPage<Notification>> {
-  return apiFetchPage<Notification>('/v2/me/notifications', {
+): Promise<CursorPage<NotificationGroup>> {
+  return apiFetchPage<NotificationGroup>('/v2/me/notifications', {
     lang,
     cursor,
     query: read === undefined ? undefined : { read: String(read) }

@@ -10,9 +10,9 @@ import {
   DialogTitle,
   IconButton
 } from '@mui/material';
+import type { Image, JourneyCheckin } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useId, useState } from 'react';
-import type { Image, JourneyCheckin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import uploadImage, {
   splitOversizedImages,

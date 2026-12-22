@@ -1,12 +1,8 @@
 'use client';
 
 import { Box, useMediaQuery, useTheme } from '@mui/material';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { enqueueSnackbar } from 'notistack';
-import { useContext, useEffect, useRef, useState } from 'react';
 import type {
   AppMap,
-  Chapter,
   Coauthor,
   Journey,
   JourneyCheckin,
@@ -14,12 +10,16 @@ import type {
   Pin,
   PinProperty,
   Profile
-} from '../../../types/index.ts';
+} from '@qoodish/api-contract';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { enqueueSnackbar } from 'notistack';
+import { useContext, useEffect, useRef, useState } from 'react';
 import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
 import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
+import type { Chapter } from '../../lib/chapters.ts';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';

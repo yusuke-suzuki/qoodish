@@ -1,9 +1,9 @@
 import { Box, Button, TextField } from '@mui/material';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { CommentItem, ContentRef } from '../../../types/index.ts';
 import { updateComment } from '../../actions/comments.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import type { CommentItem, ContentRef } from '../../lib/contentRefs.ts';
 
 type Props = {
   subject: ContentRef;

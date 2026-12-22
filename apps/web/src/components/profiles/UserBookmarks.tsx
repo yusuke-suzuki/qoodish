@@ -1,5 +1,5 @@
 import { Bookmarks } from '@mui/icons-material';
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import DiscoverButton from '../common/DiscoverButton.tsx';
 import NoContents from '../common/NoContents.tsx';

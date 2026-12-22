@@ -1,5 +1,5 @@
+import type { Image } from '@qoodish/api-contract';
 import { useState } from 'react';
-import type { Image } from '../../types/index.ts';
 import uploadImage from '../utils/uploadImage.ts';
 
 export type PhotoItem =

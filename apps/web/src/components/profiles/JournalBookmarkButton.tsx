@@ -2,9 +2,9 @@
 
 import { Bookmark, BookmarkBorder } from '@mui/icons-material';
 import { Button } from '@mui/material';
+import type { Journal } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { useContext, useState, useTransition } from 'react';
-import type { Journal } from '../../../types/index.ts';
 import {
   bookmarkJournal,
   removeJournalBookmark

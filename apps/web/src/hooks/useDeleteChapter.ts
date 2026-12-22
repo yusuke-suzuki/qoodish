@@ -1,8 +1,8 @@
 'use client';
 
 import { enqueueSnackbar } from 'notistack';
-import type { Chapter } from '../../types/index.ts';
 import { deleteChapter, restoreChapter } from '../actions/chapters.ts';
+import type { Chapter } from '../lib/chapters.ts';
 import { CHAPTER_RESTORABLE_FOR_MS } from '../utils/restorablePeriods.ts';
 import useDictionary from './useDictionary.ts';
 import useUndoSnackbar from './useUndoSnackbar.tsx';

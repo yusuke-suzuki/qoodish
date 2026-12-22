@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
-import type { CursorPage, Notification } from '../../types/index.ts';
+import type { NotificationGroup } from '@qoodish/api-contract';
+import type { CursorPage } from '../lib/api.ts';
 import {
   apiRequests,
   failWith,
@@ -12,7 +13,7 @@ const getNotifications =
     (
       lang: string,
       options: { cursor: string }
-    ) => Promise<CursorPage<Notification>>
+    ) => Promise<CursorPage<NotificationGroup>>
   >();
 
 mock.module(new URL('../lib/users.ts', import.meta.url).href, {

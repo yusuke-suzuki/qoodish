@@ -1,8 +1,9 @@
+import type { NotificationGroup } from '@qoodish/api-contract';
 import { createContext } from 'react';
-import type { CursorPage, Notification } from '../../types/index.ts';
+import type { CursorPage } from '../lib/api.ts';
 
 const UnreadNotificationsContext = createContext<
-  Promise<CursorPage<Notification>>
+  Promise<CursorPage<NotificationGroup>>
 >(Promise.resolve({ items: [], nextCursor: null }));
 
 export default UnreadNotificationsContext;

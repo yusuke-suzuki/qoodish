@@ -1,7 +1,7 @@
 import { useMediaQuery, useTheme } from '@mui/material';
+import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import { spreadAround } from '../../utils/markerGroups.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';

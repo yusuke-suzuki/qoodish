@@ -2,7 +2,7 @@
 
 import { Map as MapIcon } from '@mui/icons-material';
 import { Avatar, Chip } from '@mui/material';
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import Link from '../common/Link.tsx';
 

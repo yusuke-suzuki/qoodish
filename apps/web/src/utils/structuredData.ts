@@ -1,10 +1,6 @@
-import type {
-  AppMap,
-  Chapter,
-  NoteItem,
-  Pin,
-  UserSummary
-} from '../../types/index.ts';
+import type { AppMap, Pin, UserSummary } from '@qoodish/api-contract';
+import type { Chapter } from '../lib/chapters.ts';
+import type { NoteItem } from '../lib/notes.ts';
 import { SUPPORT_EMAIL } from './brand.ts';
 import { getDictionary } from './getDictionary.ts';
 import { localePath } from './locales.ts';

@@ -1,4 +1,4 @@
-import type { JourneyPathPoint } from '../../types/index.ts';
+import type { JourneyPathPoint } from './journeyTracking.ts';
 
 const KEY_PREFIX = 'qoodish.journeyTrail.v1';
 

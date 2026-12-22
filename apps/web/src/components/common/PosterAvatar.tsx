@@ -1,7 +1,7 @@
 import { Person } from '@mui/icons-material';
 import { Avatar } from '@mui/material';
+import type { Profile } from '@qoodish/api-contract';
 import { useContext } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import ProfileBoundary from './ProfileBoundary.tsx';
 

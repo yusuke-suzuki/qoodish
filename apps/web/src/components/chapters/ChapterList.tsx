@@ -1,7 +1,7 @@
 'use client';
 
 import { Divider, Paper, Stack } from '@mui/material';
-import type { Chapter } from '../../../types/index.ts';
+import type { Chapter } from '../../lib/chapters.ts';
 import ChapterCard from './ChapterCard.tsx';
 
 type Props = {

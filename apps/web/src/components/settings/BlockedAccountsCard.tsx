@@ -1,10 +1,10 @@
 'use client';
 
 import { Button, Card, CardContent, List, Typography } from '@mui/material';
+import type { BlockedAccount } from '@qoodish/api-contract';
 import { useParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { BlockedAccount } from '../../../types/index.ts';
 import { fetchMoreBlockedAccounts } from '../../actions/blocks.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';

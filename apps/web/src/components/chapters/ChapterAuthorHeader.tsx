@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, Link as MuiLink, Typography } from '@mui/material';
-import type { ChapterAuthor } from '../../../types/index.ts';
+import type { ChapterAuthor } from '@qoodish/api-contract';
 import Link from '../common/Link.tsx';
 import ProfileAvatar from '../common/ProfileAvatar.tsx';
 

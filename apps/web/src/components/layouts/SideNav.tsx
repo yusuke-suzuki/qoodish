@@ -1,8 +1,8 @@
 'use client';
 
 import { Box, Drawer, ListItemButton, Typography } from '@mui/material';
+import type { Profile } from '@qoodish/api-contract';
 import { Suspense } from 'react';
-import type { Profile } from '../../../types/index.ts';
 import useNavDestinations, {
   type NavDestination
 } from '../../hooks/useNavDestinations.ts';

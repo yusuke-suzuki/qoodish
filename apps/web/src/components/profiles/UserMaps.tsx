@@ -1,5 +1,5 @@
 import { Map as MapIcon } from '@mui/icons-material';
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import CreateMapButton from '../common/CreateMapButton.tsx';
 import NoContents from '../common/NoContents.tsx';

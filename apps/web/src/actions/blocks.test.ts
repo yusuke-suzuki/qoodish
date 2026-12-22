@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
-import type { BlockedAccount, CursorPage } from '../../types/index.ts';
+import type { BlockedAccount } from '@qoodish/api-contract';
+import type { CursorPage } from '../lib/api.ts';
 import {
   apiRequests,
   failWith,

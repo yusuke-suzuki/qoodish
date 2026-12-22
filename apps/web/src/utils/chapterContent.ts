@@ -1,4 +1,5 @@
 import type { SerializedHeadingNode } from '@lexical/rich-text';
+import type { Image, Journey } from '@qoodish/api-contract';
 import type {
   SerializedEditorState,
   SerializedLexicalNode,
@@ -6,7 +7,6 @@ import type {
   SerializedRootNode,
   SerializedTextNode
 } from 'lexical';
-import type { Image, Journey } from '../../types/index.ts';
 
 export const IMAGE_NODE_TYPE = 'image';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { Grid } from '@mui/material';
-import type { AppMap } from '../../../types/index.ts';
+import type { AppMap } from '@qoodish/api-contract';
 import MapCard from './MapCard.tsx';
 
 type Props = {

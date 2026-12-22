@@ -1,7 +1,7 @@
 import { Reviews } from '@mui/icons-material';
 import { Box, CardHeader, Divider, Stack } from '@mui/material';
+import type { Pin, PinRef } from '@qoodish/api-contract';
 import { useId } from 'react';
-import type { Pin, PinRef } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import NoContents from '../common/NoContents.tsx';
 import PinNoteItem from './PinNoteItem.tsx';

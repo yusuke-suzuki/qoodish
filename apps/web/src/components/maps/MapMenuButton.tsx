@@ -13,8 +13,8 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
+import type { AppMap, Profile } from '@qoodish/api-contract';
 import { useRef, useState } from 'react';
-import type { AppMap, Profile } from '../../../types/index.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';

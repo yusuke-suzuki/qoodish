@@ -7,7 +7,7 @@ import {
   ListItemText,
   Link as MuiLink
 } from '@mui/material';
-import type { MutedAccount } from '../../../types/index.ts';
+import type { MutedAccount } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useMute from '../../hooks/useMute.ts';

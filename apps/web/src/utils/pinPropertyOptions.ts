@@ -1,4 +1,4 @@
-import type { PinProperty, PinPropertyOption } from '../../types/index.ts';
+import type { PinProperty, PinPropertyOption } from '@qoodish/api-contract';
 
 export const PIN_PROPERTY_NAME_LIMIT = 30;
 

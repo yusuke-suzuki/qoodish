@@ -6,9 +6,13 @@ import {
   Typography
 } from '@mui/material';
 import type { MouseEvent, ReactNode } from 'react';
-import type { AutocompleteOption } from '../../../types/index.ts';
 import { highlightMatches } from '../../utils/highlightMatches.ts';
 import Link from './Link.tsx';
+
+type AutocompleteOption = {
+  label: string;
+  value: string;
+};
 
 type Props = {
   option: AutocompleteOption;

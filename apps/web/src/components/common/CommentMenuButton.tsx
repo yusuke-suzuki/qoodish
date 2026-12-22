@@ -6,11 +6,12 @@ import {
   Menu,
   MenuItem
 } from '@mui/material';
+import type { Profile } from '@qoodish/api-contract';
 import { useRef, useState } from 'react';
-import type { CommentItem, Profile } from '../../../types/index.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useMute from '../../hooks/useMute.ts';
+import type { CommentItem } from '../../lib/contentRefs.ts';
 import BlockMenuItem from './BlockMenuItem.tsx';
 import BlockUserDialog from './BlockUserDialog.tsx';
 import DeleteMenuItem from './DeleteMenuItem.tsx';

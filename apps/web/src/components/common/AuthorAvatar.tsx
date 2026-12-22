@@ -1,5 +1,5 @@
 import { Avatar, Link as MuiLink, type SxProps } from '@mui/material';
-import type { UserSummary } from '../../../types/index.ts';
+import type { UserSummary } from '@qoodish/api-contract';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import Link from './Link.tsx';
 

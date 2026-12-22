@@ -1,7 +1,7 @@
 'use client';
 
+import type { Pin } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
-import type { Pin } from '../../types/index.ts';
 import { deletePin, restorePin } from '../actions/pins.ts';
 import { PIN_RESTORABLE_FOR_MS } from '../utils/restorablePeriods.ts';
 import useDictionary from './useDictionary.ts';

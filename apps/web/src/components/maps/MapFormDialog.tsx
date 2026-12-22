@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
+import type { AppMap } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type FormEvent, useState, useTransition } from 'react';
-import type { AppMap } from '../../../types/index.ts';
 import type { MapParams } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import usePhotoUploads from '../../hooks/usePhotoUploads.ts';

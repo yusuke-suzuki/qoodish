@@ -12,15 +12,9 @@ import {
   Paper,
   Typography
 } from '@mui/material';
+import type { AppMap, Journal } from '@qoodish/api-contract';
 import { useParams, useRouter } from 'next/navigation';
 import { type ReactNode, useContext, useState } from 'react';
-import type {
-  AppMap,
-  Chapter,
-  CommentItem,
-  ContentRef,
-  Journal
-} from '../../../types/index.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useBlock from '../../hooks/useBlock.ts';
 import useCountLabel from '../../hooks/useCountLabel.ts';
@@ -28,6 +22,8 @@ import useDeleteChapter from '../../hooks/useDeleteChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useMute from '../../hooks/useMute.ts';
+import type { Chapter } from '../../lib/chapters.ts';
+import type { CommentItem, ContentRef } from '../../lib/contentRefs.ts';
 import { featureSpots } from '../../utils/mapFeatures.ts';
 import BlockMenuItem from '../common/BlockMenuItem.tsx';
 import BlockUserDialog from '../common/BlockUserDialog.tsx';

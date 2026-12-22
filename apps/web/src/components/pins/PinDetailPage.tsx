@@ -11,9 +11,9 @@ import {
   Divider,
   Link as MuiLink
 } from '@mui/material';
+import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { AppMap, Pin, PinProperty } from '../../../types/index.ts';
 import useDeletePin from '../../hooks/useDeletePin.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

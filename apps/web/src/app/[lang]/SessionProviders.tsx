@@ -1,8 +1,9 @@
+import type { NotificationGroup } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type { CursorPage, Notification } from '../../../types/index.ts';
 import AuthProvider from '../../components/auth/AuthProvider.tsx';
 import PushSubscriptionSync from '../../components/auth/PushSubscriptionSync.tsx';
 import TermsRevisionNotice from '../../components/legal/TermsRevisionNotice.tsx';
+import type { CursorPage } from '../../lib/api.ts';
 import { getServerAuthState } from '../../lib/auth.ts';
 import { getMyAccount, getNotifications } from '../../lib/users.ts';
 import { pendingTermsRevision } from '../../utils/getLegalDocument.ts';
@@ -22,7 +23,7 @@ export default async function SessionProviders({ children, lang }: Props) {
   );
   // The bell is chrome, drawn above every error boundary: an outage there
   // must cost the unread count, not the page.
-  const noNotifications: CursorPage<Notification> = {
+  const noNotifications: CursorPage<NotificationGroup> = {
     items: [],
     nextCursor: null
   };

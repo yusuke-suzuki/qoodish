@@ -11,14 +11,14 @@ import {
   MenuItem,
   Snackbar
 } from '@mui/material';
-import { useRouter } from 'next/navigation';
-import { enqueueSnackbar } from 'notistack';
-import { useEffect, useRef, useState, useTransition } from 'react';
 import type {
   AppMap,
   PinProperty,
   PinPropertyOption
-} from '../../../types/index.ts';
+} from '@qoodish/api-contract';
+import { useRouter } from 'next/navigation';
+import { enqueueSnackbar } from 'notistack';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import {
   createPinProperty,
   createPinPropertyOption,

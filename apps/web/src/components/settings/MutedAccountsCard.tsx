@@ -1,10 +1,10 @@
 'use client';
 
 import { Button, Card, CardContent, List, Typography } from '@mui/material';
+import type { MutedAccount } from '@qoodish/api-contract';
 import { useParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { MutedAccount } from '../../../types/index.ts';
 import { fetchMoreMutedAccounts } from '../../actions/mutes.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';

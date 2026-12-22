@@ -10,9 +10,9 @@ import {
   Settings,
   type SvgIconComponent
 } from '@mui/icons-material';
+import type { Profile } from '@qoodish/api-contract';
 import { usePathname } from 'next/navigation';
 import { useContext } from 'react';
-import type { Profile } from '../../types/index.ts';
 import AuthContext from '../context/AuthContext.ts';
 import useDictionary from './useDictionary.ts';
 import useLocalePath from './useLocalePath.ts';

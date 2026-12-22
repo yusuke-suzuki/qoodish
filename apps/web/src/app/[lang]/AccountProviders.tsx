@@ -1,17 +1,14 @@
 'use client';
 
+import type { NotificationGroup, Profile } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type {
-  CursorPage,
-  Notification,
-  Profile
-} from '../../../types/index.ts';
 import ProfileContext from '../../context/ProfileContext.ts';
 import UnreadNotificationsContext from '../../context/UnreadNotificationsContext.ts';
+import type { CursorPage } from '../../lib/api.ts';
 
 type Props = {
   profilePromise: Promise<Profile | null>;
-  unreadNotificationsPromise: Promise<CursorPage<Notification>>;
+  unreadNotificationsPromise: Promise<CursorPage<NotificationGroup>>;
   children: ReactNode;
 };
 

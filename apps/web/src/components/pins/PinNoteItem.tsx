@@ -10,12 +10,12 @@ import {
   Stack
 } from '@mui/material';
 import { useState } from 'react';
-import type { NoteItem } from '../../../types/index.ts';
 import useDeleteNote from '../../hooks/useDeleteNote.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import useSyncedState from '../../hooks/useSyncedState.ts';
+import type { NoteItem } from '../../lib/notes.ts';
 import { notePageTitle } from '../../utils/noteTitle.ts';
 import { responsiveImage } from '../../utils/responsiveImage.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';

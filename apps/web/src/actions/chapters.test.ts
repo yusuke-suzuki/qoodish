@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import type { SerializedEditorState } from 'lexical';
-import type { Chapter, CursorPage } from '../../types/index.ts';
+import type { CursorPage } from '../lib/api.ts';
+import type { Chapter } from '../lib/chapters.ts';
 import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import {
   apiFetch,

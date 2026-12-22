@@ -1,5 +1,6 @@
 'use client';
 
+import type { Problem } from '@qoodish/api-contract';
 import { problemType } from '@qoodish/api-contract';
 import { getApps, initializeApp } from 'firebase/app';
 import {
@@ -19,7 +20,6 @@ import {
   useRef,
   useState
 } from 'react';
-import type { Problem } from '../../../types/index.ts';
 import AuthContext, { type SignOutCleanup } from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useEmailLinkHandler from '../../hooks/useEmailLinkHandler.ts';

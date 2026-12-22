@@ -1,6 +1,6 @@
 'use server';
 
-import type { UserSummary } from '../../types/index.ts';
+import type { UserSummary } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
 import { mapTag } from '../lib/cacheTags.ts';
 import { expireTags, revalidateTags } from '../lib/revalidate.ts';

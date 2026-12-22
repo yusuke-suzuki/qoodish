@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { JourneySummary } from '../../types/index.ts';
+import type { JourneySummary } from '@qoodish/api-contract';
 import { journeyHeadline } from './journeyHeadline.ts';
 
 function summary(overrides: Partial<JourneySummary> = {}): JourneySummary {

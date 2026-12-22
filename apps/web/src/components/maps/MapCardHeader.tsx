@@ -4,8 +4,8 @@ import {
   Skeleton,
   Typography
 } from '@mui/material';
+import type { AppMap } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type { AppMap } from '../../../types/index.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
 import useRelativeTime from '../../hooks/useRelativeTime.ts';
 import AuthorAvatar from '../common/AuthorAvatar.tsx';

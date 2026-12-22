@@ -1,9 +1,9 @@
 'use client';
 import { Button, List } from '@mui/material';
+import type { NotificationGroup } from '@qoodish/api-contract';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useState, useTransition } from 'react';
-import type { Notification } from '../../../types/index.ts';
 import { fetchMoreNotifications } from '../../actions/notifications.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLoadMoreOnVisible from '../../hooks/useLoadMoreOnVisible.ts';
@@ -11,11 +11,11 @@ import { notificationGroupKey } from '../../utils/notificationGroupKey.ts';
 import NotificationList from './NotificationList.tsx';
 
 type Props = {
-  notifications: Notification[];
+  notifications: NotificationGroup[];
   nextCursor: string | null;
 };
 
-function uniqueGroups(notifications: Notification[]) {
+function uniqueGroups(notifications: NotificationGroup[]) {
   return notifications.filter(
     (notification, index) =>
       notifications.findIndex(
@@ -34,9 +34,9 @@ export default function NotificationsFeed({
   const { lang } = useParams<{ lang: string }>();
 
   const [firstPage, setFirstPage] = useState(notifications);
-  const [moreNotifications, setMoreNotifications] = useState<Notification[]>(
-    []
-  );
+  const [moreNotifications, setMoreNotifications] = useState<
+    NotificationGroup[]
+  >([]);
   const [moreCursor, setMoreCursor] = useState<string | null>();
   const [isPending, startTransition] = useTransition();
 

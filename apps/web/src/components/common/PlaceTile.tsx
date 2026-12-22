@@ -2,8 +2,8 @@
 
 import { PhotoLibrary } from '@mui/icons-material';
 import { Box, ButtonBase, type SvgIconProps, Typography } from '@mui/material';
+import type { ImageVariants } from '@qoodish/api-contract';
 import type { ComponentType } from 'react';
-import type { ImageVariants } from '../../../types/index.ts';
 import {
   responsiveImage,
   TILE_GRID_SIZES

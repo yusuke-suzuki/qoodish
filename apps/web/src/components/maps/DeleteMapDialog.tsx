@@ -1,6 +1,6 @@
+import type { AppMap } from '@qoodish/api-contract';
 import { useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import type { AppMap } from '../../../types/index.ts';
 import { deleteMap, restoreMap } from '../../actions/maps.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';

@@ -1,7 +1,7 @@
 import { Bookmark } from '@mui/icons-material';
+import type { AppMap, Profile } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { useContext, useState, useTransition } from 'react';
-import type { AppMap, Profile } from '../../../types/index.ts';
 import { removeBookmark } from '../../actions/mapBookmarks.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';

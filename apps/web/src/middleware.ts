@@ -1,5 +1,5 @@
+import type { Pin } from '@qoodish/api-contract';
 import { type NextRequest, NextResponse } from 'next/server';
-import type { Pin } from '../types/index.ts';
 import { performApiFetch } from './lib/api.ts';
 import {
   clearedSessionCookies,

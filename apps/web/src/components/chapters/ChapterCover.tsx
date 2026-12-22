@@ -9,9 +9,9 @@ import {
   IconButton,
   Typography
 } from '@mui/material';
+import type { ImageVariants } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { type ChangeEvent, useEffect, useEffectEvent, useState } from 'react';
-import type { ImageVariants } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import uploadImage, {
   MAX_IMAGE_FILE_SIZE,

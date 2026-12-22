@@ -6,8 +6,8 @@ import {
   Skeleton,
   type SxProps
 } from '@mui/material';
+import type { AppMap, Pin } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
-import type { AppMap, Pin } from '../../../types/index.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import MapAvatar from '../common/MapAvatar.tsx';
 

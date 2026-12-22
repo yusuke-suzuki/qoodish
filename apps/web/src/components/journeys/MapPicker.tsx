@@ -6,7 +6,7 @@ import {
   ListItemText,
   TextField
 } from '@mui/material';
-import type { CountedMap } from '../../../types/index.ts';
+import type { CountedMap } from '@qoodish/api-contract';
 import useDictionary from '../../hooks/useDictionary.ts';
 import DiscoverButton from '../common/DiscoverButton.tsx';
 import MapAvatar from '../common/MapAvatar.tsx';
