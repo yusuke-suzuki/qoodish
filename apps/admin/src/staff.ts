@@ -1,5 +1,3 @@
-export type { Role, StaffMember, StaffRole } from '@qoodish/api-contract';
-
 export type GrantInput = {
   email: string;
   role_id: number;

@@ -1,5 +1,3 @@
-export type { ModerationObjection } from '@qoodish/api-contract';
-
 export type ModerationObjectionInput = {
   decision_id: number;
   details: string;

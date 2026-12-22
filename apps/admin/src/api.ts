@@ -1,11 +1,15 @@
-import { ACCESS_JWT_HEADER } from './access.ts';
-import type { Locale } from './i18n/index.ts';
 import type {
   ModerationObjection,
-  ModerationObjectionInput
-} from './objections.ts';
-import type { DecisionInput, Report, ReportDetail } from './reports.ts';
-import type { GrantInput, Role, StaffMember } from './staff.ts';
+  Report,
+  ReportDetail,
+  Role,
+  StaffMember
+} from '@qoodish/api-contract';
+import { ACCESS_JWT_HEADER } from './access.ts';
+import type { Locale } from './i18n/index.ts';
+import type { ModerationObjectionInput } from './objections.ts';
+import type { DecisionInput } from './reports.ts';
+import type { GrantInput } from './staff.ts';
 
 const API_TIMEOUT_MS = 15000;
 
