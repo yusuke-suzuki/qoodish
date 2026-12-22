@@ -49,6 +49,7 @@
         "useReactCompiler": "error"
       },
       "style": {
+        "useImportType": "error",
         "noRestrictedImports": {
           "level": "error",
           "options": {

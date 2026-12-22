@@ -43,6 +43,7 @@ These apply to `apps/web/src/dictionaries` and `apps/api/src/i18n`.
 
 - User-facing text comes from the dictionaries through `useDictionary`.
 - Code comments are in English.
+- Types follow the placement rules in `CLAUDE.md`: contract types imported from `@qoodish/api-contract` under their own names, a derived type exported by the module that produces its data, a type only one file needs kept in that file, and no barrel file or catch-all types module.
 - No `useMemo`, `useCallback` or `memo` added for performance, and Effects follow the React Compiler rules in `CLAUDE.md`.
 - Mutations go through Server Actions in `src/actions/`, and the UI refreshes from the server afterwards.
 - The layout works on a small screen, and every control can be reached and operated with the keyboard.
