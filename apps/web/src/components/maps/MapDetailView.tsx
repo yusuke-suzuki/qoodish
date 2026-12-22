@@ -474,6 +474,14 @@ export default function MapDetailView({
     }
   }, [routedPinId, router]);
 
+  const [pinDetailsAlign, setPinDetailsAlign] = useState<PopupAlign>('fit');
+  const [pinDetailsKey, setPinDetailsKey] = useState(0);
+
+  const handleMarkerClick = (pin: Pin) => {
+    setPinDetailsAlign('fit');
+    openPin(pin);
+  };
+
   const handlePinCreated = (pin: Pin | null) => {
     if (!pin) {
       router.refresh();
@@ -482,14 +490,6 @@ export default function MapDetailView({
 
     refreshAfterRouteFrom.current = { pinId: routedPinId };
     handleMarkerClick(pin);
-  };
-
-  const [pinDetailsAlign, setPinDetailsAlign] = useState<PopupAlign>('fit');
-  const [pinDetailsKey, setPinDetailsKey] = useState(0);
-
-  const handleMarkerClick = (pin: Pin) => {
-    setPinDetailsAlign('fit');
-    openPin(pin);
   };
 
   const handleDesktopListPinClick = (pin: Pin) => {
