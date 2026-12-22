@@ -1,5 +1,5 @@
+import type { Role, StaffMember } from '@qoodish/api-contract';
 import { dictionaryFor, type Locale } from '../i18n/index.ts';
-import type { Role, StaffMember } from '../staff.ts';
 import { Layout } from './Layout.tsx';
 
 export type GrantFormState = {

@@ -1,5 +1,5 @@
+import type { ModerationObjection } from '@qoodish/api-contract';
 import { dictionaryFor, type Locale } from '../i18n/index.ts';
-import type { ModerationObjection } from '../objections.ts';
 import { formatDateTime } from './format.ts';
 import { Layout } from './Layout.tsx';
 

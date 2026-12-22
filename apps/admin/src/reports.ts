@@ -5,17 +5,6 @@ import type {
   ReportDetail
 } from '@qoodish/api-contract';
 
-export type {
-  Decision,
-  ModeratableType,
-  ModerationOutcome,
-  Report,
-  ReportCategory,
-  ReportDetail,
-  ReportStatus,
-  ReviewedDecision
-} from '@qoodish/api-contract';
-
 export const REPORT_CATEGORIES = [
   'spam',
   'harassment',

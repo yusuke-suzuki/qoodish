@@ -1,11 +1,10 @@
+import type {
+  ModerationOutcome,
+  ReportDetail as ReportDetailData
+} from '@qoodish/api-contract';
 import type { Child } from 'hono/jsx';
 import { dictionaryFor, type Locale } from '../i18n/index.ts';
-import {
-  allowedOutcomes,
-  type ModerationOutcome,
-  publicPath,
-  type ReportDetail as ReportDetailData
-} from '../reports.ts';
+import { allowedOutcomes, publicPath } from '../reports.ts';
 import { formatDateTime } from './format.ts';
 import { Layout } from './Layout.tsx';
 import { reporterLabel } from './ReportList.tsx';

@@ -3,7 +3,7 @@ import type {
   ModerationOutcome,
   ReportCategory,
   ReportStatus
-} from '../reports.ts';
+} from '@qoodish/api-contract';
 
 export type Dictionary = {
   appName: string;

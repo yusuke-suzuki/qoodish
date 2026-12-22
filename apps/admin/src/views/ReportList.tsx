@@ -1,6 +1,6 @@
+import type { Report } from '@qoodish/api-contract';
 import type { Dictionary } from '../i18n/dictionary.ts';
 import { dictionaryFor, type Locale } from '../i18n/index.ts';
-import type { Report } from '../reports.ts';
 import { formatDateTime } from './format.ts';
 import { Layout } from './Layout.tsx';
 
