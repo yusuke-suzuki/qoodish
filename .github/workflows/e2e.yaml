@@ -55,3 +55,11 @@ jobs:
       - name: Test the built worker
         run: |
           pnpm e2e
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: apps/web/screenshots
+          retention-days: 1
