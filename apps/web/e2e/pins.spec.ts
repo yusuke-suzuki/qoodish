@@ -55,6 +55,75 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
   ).toBeVisible();
 });
 
+test('adds a place clicked on the map', async ({ page, signIn }) => {
+  const mapName = `E2E map ${Date.now()}`;
+
+  await signIn('/en');
+  await createPrivateMap(page, mapName);
+
+  const addToMap = page.getByRole('button', { name: 'Add to this map' });
+  const map = page.locator('.gm-style').first();
+  const box = await map.boundingBox();
+
+  if (!box) {
+    throw new Error('The map takes no room on the page.');
+  }
+
+  // The map opens on Tokyo Station, so some point of a grid inside the
+  // controls along its edges lands on a place.
+  const points = [1, 2, 3, 4].flatMap((row) =>
+    [1, 2, 3, 4].map((column) => ({
+      x: (box.width * column) / 5,
+      y: (box.height * row) / 5
+    }))
+  );
+
+  // The map ignores a click until its first idle, which nothing on the page
+  // announces.
+  await expect(async () => {
+    for (const position of points) {
+      // A point under the page's own controls refuses the click, which
+      // would otherwise wait for the whole test.
+      const clicked = await map
+        .click({ position, timeout: 2000 })
+        .then(() => true)
+        .catch(() => false);
+
+      if (!clicked) {
+        continue;
+      }
+
+      const opened = await addToMap
+        .waitFor({ state: 'visible', timeout: 2000 })
+        .then(() => true)
+        .catch(() => false);
+
+      if (opened) {
+        return;
+      }
+    }
+
+    throw new Error('No point of the grid landed on a place.');
+  }).toPass({ timeout: 45_000 });
+
+  await test.step('add the place', async () => {
+    await addToMap.click({ timeout: 15_000 });
+
+    const dialog = page.getByRole('dialog', { name: 'Add Pin' });
+    const name = dialog.getByLabel('Name');
+
+    await expect(name).not.toHaveValue('');
+    // A place's own name can run past the 30 characters a pin's name allows.
+    await name.fill(`E2E place ${Date.now()}`);
+    await dialog
+      .getByRole('textbox', { name: 'Leave what makes this place special' })
+      .fill('Clicked on the map by the end-to-end tests.');
+    await submit(dialog);
+
+    await expect(page.getByText('Pin added.')).toBeVisible();
+  });
+});
+
 for (const close of ['swipe', 'tap outside'] as const) {
   test(`closes a pin's sheet with a ${close}`, async ({
     page,
