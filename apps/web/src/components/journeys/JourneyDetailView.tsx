@@ -383,12 +383,14 @@ export default function JourneyDetailView({
   // The trail is only ever held in this browser until the journey is finished,
   // so ending from another device stamps the finish without one.
   const handleEnd = async () => {
-    const { success, error } = await finishJourney(
+    const { success, error, gone } = await finishJourney(
       journey.id,
       uid ? encodePath(loadTrail(uid, journey.id)) : ''
-    ).catch(() => ({ success: false, error: undefined }));
+    ).catch(() => ({ success: false, error: undefined, gone: false }));
 
-    if (!success) {
+    // Sent again after a lost answer, the finish finds nothing left to end,
+    // and the refreshed page shows what became of the journey.
+    if (!success && !gone) {
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
         variant: 'error'
       });

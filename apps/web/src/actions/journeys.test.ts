@@ -140,6 +140,18 @@ describe('finishJourney', () => {
     });
     assert.deepEqual(recordedEvents(), []);
   });
+
+  it('says the journey is gone when nothing is left to finish', async () => {
+    const { finishJourney } = await actions();
+    failWith('Not Found', 404);
+
+    assert.deepEqual(await finishJourney(11, ''), {
+      success: false,
+      error: 'Not Found',
+      gone: true
+    });
+    assert.deepEqual(recordedEvents(), []);
+  });
 });
 
 describe('deleteJourney', () => {

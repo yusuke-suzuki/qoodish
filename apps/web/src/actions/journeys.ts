@@ -8,6 +8,7 @@ type ActionResult<T = null> = {
   success: boolean;
   data?: T | null;
   error?: string;
+  gone?: boolean;
 };
 
 export async function initJourney(
@@ -76,7 +77,7 @@ export async function finishJourney(
   journeyId: number,
   encodedPath: string
 ): Promise<ActionResult<Journey>> {
-  const { data, error } = await apiFetch<Journey>(
+  const { data, error, status } = await apiFetch<Journey>(
     `/me/journeys/${journeyId}/finish`,
     {
       method: 'POST',
@@ -84,8 +85,12 @@ export async function finishJourney(
     }
   );
 
+  // A finish sent again after its answer was lost finds the journey ended
+  // already, or removed, and either way nothing is left to finish.
   if (error) {
-    return { success: false, error };
+    return status === 404
+      ? { success: false, error, gone: true }
+      : { success: false, error };
   }
 
   if (data) {
