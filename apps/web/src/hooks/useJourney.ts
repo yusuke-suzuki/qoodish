@@ -971,8 +971,13 @@ export default function useJourney({
     // A pending write would put the finished trail straight back.
     discardTrailSave();
 
-    deleteTrail(uid, current.id);
-    deletePaused(uid, current.id);
+    // A journey gone without this finish, as when it was removed elsewhere,
+    // keeps this browser's copy for the journey to come back to.
+    if (!result.gone) {
+      deleteTrail(uid, current.id);
+      deletePaused(uid, current.id);
+    }
+
     commitJourney(null);
     trailRef.current = [];
     setTrail([]);

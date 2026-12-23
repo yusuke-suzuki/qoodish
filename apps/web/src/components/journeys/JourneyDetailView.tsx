@@ -397,7 +397,9 @@ export default function JourneyDetailView({
       return;
     }
 
-    if (uid) {
+    // A journey gone without this finish, as when it was removed elsewhere,
+    // keeps this browser's copy for the journey to come back to.
+    if (uid && !gone) {
       deleteTrail(uid, journey.id);
       deletePaused(uid, journey.id);
     }
