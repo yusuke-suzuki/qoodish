@@ -953,10 +953,12 @@ export default function useJourney({
     }
 
     const points = trailRef.current;
+    // A request that never reaches the server rejects instead of answering,
+    // and the dialog would otherwise sit there with nothing said.
     const { success, data, error } = await finishJourney(
       current.id,
       encodePath(points)
-    );
+    ).catch(() => unanswered);
 
     if (!success || !data) {
       onError(error);

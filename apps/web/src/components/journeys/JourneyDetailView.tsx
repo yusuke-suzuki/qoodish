@@ -386,7 +386,7 @@ export default function JourneyDetailView({
     const { success, error } = await finishJourney(
       journey.id,
       uid ? encodePath(loadTrail(uid, journey.id)) : ''
-    );
+    ).catch(() => ({ success: false, error: undefined }));
 
     if (!success) {
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
