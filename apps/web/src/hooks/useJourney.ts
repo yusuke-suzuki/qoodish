@@ -117,6 +117,7 @@ type ActionResult<T> = {
   success: boolean;
   data?: T | null;
   error?: string;
+  gone?: boolean;
 };
 
 const unanswered: ActionResult<never> = { success: false };
@@ -955,13 +956,15 @@ export default function useJourney({
     const points = trailRef.current;
     // A request that never reaches the server rejects instead of answering,
     // and the dialog would otherwise sit there with nothing said.
-    const { success, data, error } = await finishJourney(
-      current.id,
-      encodePath(points)
-    ).catch(() => unanswered);
+    const result = await finishJourney(current.id, encodePath(points)).catch(
+      () => unanswered
+    );
+    // Sent again after a lost answer, the finish finds nothing left to end,
+    // and the journey's own page shows what became of it.
+    const finished = result.gone ? current : result.data;
 
-    if (!success || !data) {
-      onError(error);
+    if (!finished) {
+      onError(result.error);
       return null;
     }
 
@@ -981,7 +984,7 @@ export default function useJourney({
     setStationary(false);
     sampleIntervalRef.current = MOVING_SAMPLE_MIN_INTERVAL_MS;
 
-    return { journey: data, trail: points };
+    return { journey: finished, trail: points };
   };
 
   return {
