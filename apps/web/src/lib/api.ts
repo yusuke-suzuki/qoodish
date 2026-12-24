@@ -35,6 +35,7 @@ export type ApiResult<T> = {
   data: T | null;
   error: string | null;
   status: number;
+  etag?: string;
 };
 
 // The error string travels straight into a snackbar, so a failure the API
@@ -92,7 +93,8 @@ export async function performApiFetch<T>(
     }
 
     const data = await res.json();
-    return { data, error: null, status: res.status };
+    const etag = res.headers.get('ETag');
+    return { data, error: null, status: res.status, ...(etag && { etag }) };
   } catch (error) {
     const timedOut = isTimeoutError(error);
 

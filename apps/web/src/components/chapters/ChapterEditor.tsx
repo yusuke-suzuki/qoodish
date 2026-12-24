@@ -45,6 +45,7 @@ import { CHAPTER_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
+import SaveStatusIcon, { type SaveStatus } from '../common/SaveStatusIcon.tsx';
 import PinPickerDialog from '../journeys/PinPickerDialog.tsx';
 import ChapterAuthorCard from './ChapterAuthorCard.tsx';
 import ChapterAuthorHeader from './ChapterAuthorHeader.tsx';
@@ -62,6 +63,7 @@ const LONG_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 
 type Props = {
   chapter: Chapter;
+  etag?: string;
   // Deleting a map nullifies the chapters on it, so the chapter outlives it.
   map: AppMap | null;
   journey: Journey | null;
@@ -72,6 +74,7 @@ type Props = {
 
 export default function ChapterEditor({
   chapter: initialChapter,
+  etag,
   map,
   journey,
   pins,
@@ -86,9 +89,12 @@ export default function ChapterEditor({
 
   const readPath = `/${lang}/chapters/${initialChapter.id}`;
 
+  const editorRef = useRef<LexicalEditor | null>(null);
+
   const {
     chapter,
     unsaved,
+    saveFailed,
     discarding,
     updateTitle,
     updateContent,
@@ -97,7 +103,11 @@ export default function ChapterEditor({
     discardChapter,
     publishChapter,
     unpublishChapter
-  } = useChapter(initialChapter);
+  } = useChapter(initialChapter, etag, (content) => {
+    const editor = editorRef.current;
+
+    editor?.setEditorState(editor.parseEditorState(JSON.stringify(content)));
+  });
 
   const markerSpots = featureSpots(chapter.map_features);
 
@@ -106,6 +116,15 @@ export default function ChapterEditor({
     : undefined;
 
   const [coverSaving, setCoverSaving] = useState(false);
+
+  let saveStatus: SaveStatus = 'saved';
+
+  if (saveFailed) {
+    saveStatus = 'failed';
+  } else if (unsaved || coverSaving) {
+    saveStatus = 'saving';
+  }
+
   const [markerPickerOpen, setMarkerPickerOpen] = useState(false);
 
   const usedPinIds = new Set(
@@ -158,8 +177,6 @@ export default function ChapterEditor({
   const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [unpublishDialogOpen, setUnpublishDialogOpen] = useState(false);
-
-  const editorRef = useRef<LexicalEditor | null>(null);
 
   const handlePublishConfirm = async () => {
     const { success } = await publishChapter();
@@ -256,6 +273,8 @@ export default function ChapterEditor({
                 locale={lang}
               />
             </Box>
+
+            <SaveStatusIcon status={saveStatus} />
 
             {chapter.status === 'draft' && !isContentEmpty(chapter.content) && (
               <Button

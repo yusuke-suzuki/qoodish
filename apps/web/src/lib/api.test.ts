@@ -77,6 +77,21 @@ describe('performApiFetch', () => {
     assert.deepEqual(result, { data: { id: 1 }, error: null, status: 200 });
   });
 
+  it('answers the ETag of the resource', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('{}', { headers: { ETag: '"7"' } })
+    );
+
+    const { etag } = await performApiFetch('/me/chapters/1', {
+      token: 'token-1',
+      acceptLanguage: 'ja'
+    });
+
+    assert.equal(etag, '"7"');
+  });
+
   it('falls back to the guest API without a token', async (t) => {
     const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
       jsonResponse([])

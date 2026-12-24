@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import SignInRequired from '../../../../../../components/auth/SignInRequired.tsx';
 import ChapterEditor from '../../../../../../components/chapters/ChapterEditor.tsx';
 import { getServerAuthState } from '../../../../../../lib/auth.ts';
-import { getChapter, getUserChapters } from '../../../../../../lib/chapters.ts';
+import {
+  getMyChapter,
+  getUserChapters
+} from '../../../../../../lib/chapters.ts';
 import { getMyJourney } from '../../../../../../lib/journeys.ts';
 import { getMap, getMapPins } from '../../../../../../lib/maps.ts';
 import { getUserJournal } from '../../../../../../lib/users.ts';
@@ -31,15 +34,13 @@ export default async function ChapterEditPage({ params }: Props) {
     return <SignInRequired title={getDictionary(lang).edit} />;
   }
 
-  const chapter = await getChapter(chapterId, lang, token);
+  const own = await getMyChapter(chapterId, lang);
 
-  if (!chapter) {
-    notFound();
-  }
-
-  if (!chapter.editable) {
+  if (!own) {
     redirect(`/${lang}/chapters/${chapterId}`);
   }
+
+  const { chapter, etag } = own;
 
   // Deleting a map nullifies the chapters on it, so the chapter outlives it.
   const mapId = chapter.map_id;
@@ -59,6 +60,7 @@ export default async function ChapterEditPage({ params }: Props) {
   return (
     <ChapterEditor
       chapter={chapter}
+      etag={etag}
       map={map}
       journey={journey}
       pins={pins}

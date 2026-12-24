@@ -4,19 +4,47 @@ import type { MapFeatureCollection } from '@qoodish/api-contract';
 import type { SerializedEditorState } from 'lexical';
 import { enqueueSnackbar } from 'notistack';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { deleteChapter, updateChapter } from '../actions/chapters.ts';
+import {
+  deleteChapter,
+  type UpdateChapterResult,
+  updateChapter
+} from '../actions/chapters.ts';
 import type { Chapter } from '../lib/chapters.ts';
+import {
+  forgetChapterDraft,
+  isEditedElsewhere,
+  keepChapterDraft,
+  loadChapterDraft
+} from '../utils/chapterDraftStorage.ts';
 import useDictionary from './useDictionary.ts';
 
 const AUTOSAVE_DELAY = 800;
+const MAX_RETRY_DELAY = 30_000;
 
-export default function useChapter(initialChapter: Chapter) {
+type SavedVersion = {
+  etag?: string;
+  saved: Chapter;
+  unanswered: Chapter | null;
+};
+
+export default function useChapter(
+  initialChapter: Chapter,
+  initialEtag: string | undefined,
+  onReplace: (content: SerializedEditorState) => void
+) {
   const dictionary = useDictionary();
 
   const [chapter, setChapter] = useState<Chapter>(initialChapter);
   const [savedAt, setSavedAt] = useState(initialChapter.updated_at);
 
-  const saveErrorNotifiedRef = useRef(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [retries, setRetries] = useState(0);
+
+  const versionRef = useRef<SavedVersion>({
+    etag: initialEtag,
+    saved: initialChapter,
+    unanswered: null
+  });
 
   // A flush that fires after the chapter is deleted would resurrect it.
   const discardedRef = useRef(false);
@@ -33,7 +61,78 @@ export default function useChapter(initialChapter: Chapter) {
     request: Promise<boolean>;
   } | null>(null);
 
-  const flush = (draft?: Chapter): Promise<boolean> => {
+  const save = async (
+    current: Chapter,
+    status?: Chapter['status']
+  ): Promise<boolean> => {
+    const version = versionRef.current;
+    const sent = version.unanswered ?? current;
+    const isLatest = sent.updated_at === current.updated_at;
+
+    version.unanswered = sent;
+    keepChapterDraft(current, version);
+
+    const answer = await updateChapter(
+      current.id,
+      {
+        title: sent.title,
+        status: isLatest ? status : undefined,
+        content: sent.content,
+        map_features: sent.map_features
+      },
+      version.etag
+    ).catch((): UpdateChapterResult => ({ success: false, status: 0 }));
+    const { success, data, etag } = answer;
+
+    if (data) {
+      if (!success && isEditedElsewhere(data, version)) {
+        versionRef.current = { etag, saved: data, unanswered: null };
+        forgetChapterDraft(data);
+        setChapter(data);
+        setSavedAt(data.updated_at);
+        setSaveFailed(false);
+        setRetries(0);
+        onReplace(data.content);
+        return false;
+      }
+
+      version.etag = etag;
+      version.saved = data;
+      setChapter((latest) => ({ ...latest, status: data.status }));
+
+      if (!success) {
+        return save(current, status);
+      }
+    }
+
+    const refused = answer.status === 422;
+
+    if (success || refused) {
+      version.unanswered = null;
+
+      if (!isLatest) {
+        return save(current, status);
+      }
+    }
+
+    if (success) {
+      if (loadChapterDraft(current)?.keptAt === current.updated_at) {
+        forgetChapterDraft(current);
+      }
+
+      setSavedAt(current.updated_at);
+    }
+
+    setSaveFailed(!success);
+    setRetries((count) => (success || (refused && !status) ? 0 : count + 1));
+
+    return success;
+  };
+
+  const flush = (
+    draft?: Chapter,
+    status?: Chapter['status']
+  ): Promise<boolean> => {
     const current = draft ?? chapter;
 
     // A discarded chapter has nothing left to save, and a draft already on
@@ -46,6 +145,10 @@ export default function useChapter(initialChapter: Chapter) {
     if (current.updated_at === savedAt) {
       return inFlightRef.current?.request ?? Promise.resolve(true);
     }
+
+    const version = versionRef.current;
+
+    keepChapterDraft(current, version);
 
     const inFlight = inFlightRef.current;
     const stamp = current.updated_at;
@@ -64,33 +167,14 @@ export default function useChapter(initialChapter: Chapter) {
           await inFlight.request.catch(() => false);
         }
 
-        // The chapter may have been discarded while the earlier save was
-        // settling; a request issued now would recreate it.
-        if (discardedRef.current) {
+        // The chapter may have been discarded, or replaced by an edit made
+        // elsewhere, while the earlier save was settling; a request issued now
+        // would recreate it or overwrite that edit.
+        if (discardedRef.current || versionRef.current !== version) {
           return false;
         }
 
-        const { success } = await updateChapter(current.id, {
-          title: current.title,
-          status: current.status,
-          content: current.content,
-          map_features: current.map_features
-        });
-
-        if (success) {
-          setSavedAt(stamp);
-          saveErrorNotifiedRef.current = false;
-          return true;
-        }
-
-        if (!saveErrorNotifiedRef.current) {
-          saveErrorNotifiedRef.current = true;
-          enqueueSnackbar(dictionary['save chapter failed'], {
-            variant: 'error'
-          });
-        }
-
-        return false;
+        return await save(current, status);
       } finally {
         if (inFlightRef.current?.request === request) {
           inFlightRef.current = null;
@@ -119,6 +203,25 @@ export default function useChapter(initialChapter: Chapter) {
   }, [chapter, savedAt]);
 
   useEffect(() => {
+    if (retries === 0) {
+      return;
+    }
+
+    const retry = () => {
+      flushLatest();
+    };
+    const delay = Math.min(1000 * 2 ** (retries - 1), MAX_RETRY_DELAY);
+    const timer = window.setTimeout(retry, delay);
+
+    window.addEventListener('online', retry);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [retries]);
+
+  useEffect(() => {
     const handlePageHide = () => {
       flushLatest();
     };
@@ -141,6 +244,34 @@ export default function useChapter(initialChapter: Chapter) {
       updated_at: new Date().toISOString()
     }));
   };
+
+  const restoreDraft = useEffectEvent(() => {
+    const draft = loadChapterDraft(initialChapter);
+
+    if (!draft) {
+      return;
+    }
+
+    if (isEditedElsewhere(initialChapter, draft)) {
+      forgetChapterDraft(initialChapter);
+      return;
+    }
+
+    const { edits, unanswered } = draft;
+
+    versionRef.current.unanswered = unanswered && {
+      ...initialChapter,
+      ...unanswered
+    };
+    onReplace(edits.content);
+    mutate((current) => ({ ...current, ...edits }));
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => restoreDraft());
+
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const updateTitle = (title: string) => {
     mutate((current) => ({ ...current, title }));
@@ -180,6 +311,7 @@ export default function useChapter(initialChapter: Chapter) {
 
       if (result.success) {
         discardedRef.current = true;
+        forgetChapterDraft(chapter);
       } else {
         setDiscardingState(false);
       }
@@ -196,15 +328,15 @@ export default function useChapter(initialChapter: Chapter) {
       return { success: false };
     }
 
-    // Persist any pending title/content edits first so the cover-only
-    // partial update does not race the debounced autosave.
-    await flush();
-
-    const { success, data } = await updateChapter(chapter.id, {
+    const { success, data, etag } = await updateChapter(chapter.id, {
       image_ids: imageIds
     });
 
     if (success && data) {
+      if (!isEditedElsewhere(data, versionRef.current)) {
+        versionRef.current.etag = etag;
+      }
+
       setChapter((prev) => ({ ...prev, image: data.image }));
       return { success: true };
     }
@@ -218,10 +350,8 @@ export default function useChapter(initialChapter: Chapter) {
       return { success: false };
     }
 
-    // The status travels through the shared save pipeline as a normal draft:
-    // a dedicated status request would race the autosave, and adopting its
-    // response into state would overwrite edits typed while it was on the
-    // wire.
+    // The status travels through the shared save pipeline: a dedicated status
+    // request would race the autosave.
     const next: Chapter = {
       ...chapter,
       status,
@@ -230,17 +360,16 @@ export default function useChapter(initialChapter: Chapter) {
 
     setChapter(next);
 
-    // flush notifies its own failures but dedups repeats; an explicit save
-    // must always be able to report, so the dedup flag resets first.
-    saveErrorNotifiedRef.current = false;
-
-    const saved = await flush(next);
+    const saved = await flush(next, status);
 
     if (!saved) {
       // Leaving the new status on screen would claim the chapter is published
       // when the server still has it as a draft. Edits typed while the
       // request was in flight stay; only the status goes back.
-      setChapter((current) => ({ ...current, status: chapter.status }));
+      const { status: savedStatus } = versionRef.current.saved;
+
+      setChapter((current) => ({ ...current, status: savedStatus }));
+      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
     }
 
     return { success: saved };
@@ -255,6 +384,7 @@ export default function useChapter(initialChapter: Chapter) {
   return {
     chapter,
     unsaved,
+    saveFailed: unsaved && saveFailed,
     discarding,
     updateTitle,
     updateContent,
