@@ -28,7 +28,7 @@ pnpm typecheck   # TypeScript, in every workspace
 pnpm test        # unit tests, in the workspaces that have them
 ```
 
-Pull requests run all of these in CI, along with the web app's smoke tests.
+Pull requests run all of these in CI, along with the web app's smoke tests and a check of the commit messages and the pull request title (`.github/scripts/check-commits.sh`).
 
 ## Deployment
 
