@@ -66,6 +66,7 @@ export const en = {
   journey_already_finished: 'The journey has already finished.',
   journey_not_in_progress: 'The journey is not in progress.',
   journey_encoded_path_exceed: 'The journey path is too large.',
+  journey_path_time_invalid: 'The time the path was recorded is not valid.',
   journey_period_invalid: 'The journey must start before it finishes.',
   journey_period_in_future: 'The journey cannot finish in the future.',
   duplicate_milestone: 'The pin is already added as a milestone.',

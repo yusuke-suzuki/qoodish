@@ -1512,6 +1512,126 @@ describe('journey writes', () => {
     expect((await journeyRow(cafeJourney))?.encodedPath).toBeNull();
   });
 
+  it('saves the path of a journey in progress, which finishing keeps', async () => {
+    const journeyId = await newJourney('alice', ids.cafe);
+    const path = 'a~l~Fjk~uOwHJy@P';
+    const save = (body: unknown, uid = 'alice') =>
+      send('PUT', `/me/journeys/${journeyId}/path`, uid, body);
+
+    expect(await save({ encoded_path: path })).toEqual(
+      conflict('The journey has not started yet.', 'journey_not_started')
+    );
+    await send('POST', `/me/journeys/${journeyId}/start`, 'alice');
+
+    expect((await save({ encoded_path: path }, 'bob')).status).toBe(404);
+    expect(await save({ encoded_path: 'a'.repeat(1_000_001) })).toEqual(
+      invalid('The journey path is too large.', 'journey_encoded_path_exceed')
+    );
+    expect(await save({ encoded_path: path, recorded_at: 'soon' })).toEqual(
+      invalid(
+        'The time the path was recorded is not valid.',
+        'journey_path_time_invalid'
+      )
+    );
+    expect((await save({ encoded_path: path })).status).toBe(204);
+    expect(
+      await decryptAttribute(
+        (await journeyRow(journeyId))?.encodedPath ?? '',
+        secrets
+      )
+    ).toBe(path);
+
+    // An older, shorter copy from another device does not replace it, nor
+    // count as something recorded.
+    const before = (await journeyRow(journeyId))?.updatedAt;
+
+    expect((await save({ encoded_path: 'a~l~F' })).status).toBe(204);
+    expect(
+      await decryptAttribute(
+        (await journeyRow(journeyId))?.encodedPath ?? '',
+        secrets
+      )
+    ).toBe(path);
+    expect((await journeyRow(journeyId))?.updatedAt).toBe(before);
+
+    // Nor does a longer copy recorded apart from it, as on a second device.
+    expect((await save({ encoded_path: '_p~iF~ps|U_ulLnnqC' })).status).toBe(
+      204
+    );
+    expect(
+      await decryptAttribute(
+        (await journeyRow(journeyId))?.encodedPath ?? '',
+        secrets
+      )
+    ).toBe(path);
+
+    const recorded = await get(`/me/journeys/${journeyId}`, 'alice');
+
+    expect(recorded.body).toMatchObject({
+      finished_at: null,
+      encoded_path: path
+    });
+    expect(recorded.body.updated_at >= recorded.body.started_at).toBe(true);
+
+    // Finishing with an older copy, as from a browser that fell behind,
+    // keeps the longer path too.
+    const finished = await send(
+      'POST',
+      `/me/journeys/${journeyId}/finish`,
+      'alice',
+      { encoded_path: 'a~l~F' }
+    );
+
+    expect(finished.body).toMatchObject({
+      finished_at: expect.any(String),
+      encoded_path: path
+    });
+    expect((await save({ encoded_path: path })).status).toBe(404);
+  });
+
+  it('dates a late path copy by when it was recorded, never later than now', async () => {
+    const journeyId = await newJourney('alice', ids.cafe);
+    const started = await send(
+      'POST',
+      `/me/journeys/${journeyId}/start`,
+      'alice'
+    );
+    const recordedAt = new Date(
+      Date.parse(started.body.started_at) + 1
+    ).toISOString();
+    const save = (body: unknown) =>
+      send('PUT', `/me/journeys/${journeyId}/path`, 'alice', body);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(
+      (await save({ encoded_path: 'a~l~F', recorded_at: recordedAt })).status
+    ).toBe(204);
+    expect(
+      Date.parse(
+        (await get(`/me/journeys/${journeyId}`, 'alice')).body.updated_at
+      )
+    ).toBe(Date.parse(recordedAt));
+
+    // A device clock set ahead dates the copy no later than now.
+    expect(
+      (
+        await save({
+          encoded_path: 'a~l~Fjk~uO',
+          recorded_at: '2999-01-01T00:00:00Z'
+        })
+      ).status
+    ).toBe(204);
+    expect(
+      Date.parse(
+        (await get(`/me/journeys/${journeyId}`, 'alice')).body.updated_at
+      )
+    ).toBeLessThanOrEqual(Date.now());
+
+    // Later tests start journeys on the same map.
+    await send('POST', `/me/journeys/${journeyId}/finish`, 'alice', {});
+  });
+
   it('adds milestones to an unfinished journey in order', async () => {
     cafeJourney = await newJourney('alice', ids.cafe);
     const add = (pinId: unknown, uid = 'alice', journeyId = cafeJourney) =>
