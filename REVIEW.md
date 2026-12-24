@@ -14,6 +14,11 @@ These instructions calibrate `/code-review` for this repository. The rules thems
 
 ## Always check
 
+### Comments and commits
+
+- Every comment that the diff adds, or leaves in code it changes, meets the Code Comments rule of `CLAUDE.md`. Ask for one that does not to be deleted, not reworded.
+- The commits, title and description of the pull request follow section 6 of `CLAUDE.md`. CI checks only the form of the messages, so read each one for the rest: English, the imperative mood, a body that explains why, and one logical change. When reviewing by number, read the commits of that pull request, not of the branch checked out.
+
 ### Asynchronous UI
 
 Most defects found in past reviews were races between a pending request and what the user does meanwhile. For every `await` in a component, hook or Server Action caller, check what happens when:
@@ -42,7 +47,6 @@ These apply to `apps/web/src/dictionaries` and `apps/api/src/i18n`.
 ### Web app (`apps/web`)
 
 - User-facing text comes from the dictionaries through `useDictionary`.
-- Code comments are in English.
 - Types follow the placement rules in `CLAUDE.md`: contract types imported from `@qoodish/api-contract` under their own names, a derived type exported by the module that produces its data, a type only one file needs kept in that file, and no barrel file or catch-all types module.
 - No `useMemo`, `useCallback` or `memo` added for performance, and Effects follow the React Compiler rules in `CLAUDE.md`.
 - Mutations go through Server Actions in `src/actions/`, and the UI refreshes from the server afterwards.
