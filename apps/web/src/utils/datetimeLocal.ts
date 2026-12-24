@@ -6,3 +6,11 @@ export function toDatetimeLocal(value: string | Date): string {
     date.getMonth() + 1
   )}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+export function fromDatetimeLocal(value: string, earliest?: string): string {
+  if (earliest && toDatetimeLocal(value) === toDatetimeLocal(earliest)) {
+    return earliest;
+  }
+
+  return new Date(value).toISOString();
+}
