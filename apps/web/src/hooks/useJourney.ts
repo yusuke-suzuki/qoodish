@@ -28,6 +28,7 @@ import {
   restoreCheckin as restoreCheckinAction,
   restoreJourney,
   restoreMilestone as restoreMilestoneAction,
+  saveJourneyPath,
   startJourney,
   updateCheckin
 } from '../actions/journeys.ts';
@@ -41,6 +42,10 @@ import {
   settleCheckin,
   unansweredArrivals
 } from '../utils/automaticCheckins.ts';
+import {
+  PATH_SYNC_INTERVAL_MS,
+  shouldSyncPath
+} from '../utils/journeyPathSync.ts';
 import {
   deletePaused,
   loadPaused,
@@ -72,11 +77,12 @@ import {
   trackPosition
 } from '../utils/journeyTracking.ts';
 import {
+  aheadOfSaved,
   deleteTrail,
-  loadTrail,
+  restoreTrail,
   saveTrail
 } from '../utils/journeyTrailStorage.ts';
-import { encodePath } from '../utils/polyline.ts';
+import { sendablePath } from '../utils/polyline.ts';
 import { retryUnconfirmed } from '../utils/unconfirmedRetry.ts';
 
 const CHECKIN_VIBRATION_MS = 30;
@@ -118,9 +124,42 @@ type ActionResult<T> = {
   data?: T | null;
   error?: string;
   gone?: boolean;
+  retry?: boolean;
 };
 
 const unanswered: ActionResult<never> = { success: false };
+
+type PathSync = {
+  unsynced: boolean;
+  sending: boolean;
+  lastSyncedAt: number;
+  requested: boolean;
+  refusedJourneyId: number | null;
+  active: boolean;
+  wake: (() => void) | null;
+};
+
+const freshPathSync = (): PathSync => ({
+  unsynced: false,
+  sending: false,
+  lastSyncedAt: 0,
+  requested: false,
+  refusedJourneyId: null,
+  active: true,
+  wake: null
+});
+
+const retryWait = (state: PathSync, ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+
+    state.wake = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  }).finally(() => {
+    state.wake = null;
+  });
 
 type Args = {
   map: AppMap;
@@ -192,6 +231,7 @@ export default function useJourney({
 
   const trailSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trailDirtyRef = useRef(false);
+  const pathSyncRef = useRef<PathSync>(freshPathSync());
 
   const commitJourney = (next: Journey | null) => {
     if (next?.id !== journeyRef.current?.id) {
@@ -212,6 +252,85 @@ export default function useJourney({
     trailDirtyRef.current = false;
   }, []);
 
+  const syncPath = useCallback((immediate: boolean) => {
+    const state = pathSyncRef.current;
+
+    if (immediate && state.sending) {
+      state.requested = true;
+      state.wake?.();
+    }
+
+    const sendable = () => {
+      const current = journeyRef.current;
+
+      if (
+        (!state.active && !state.requested) ||
+        !current?.started_at ||
+        current.finished_at ||
+        current.id === state.refusedJourneyId
+      ) {
+        return null;
+      }
+
+      return trailRef.current.length > 0 ? current : null;
+    };
+
+    if (!sendable() || !shouldSyncPath(state, Date.now(), { immediate })) {
+      return;
+    }
+
+    state.sending = true;
+
+    const send = async () => {
+      for (;;) {
+        const current = sendable();
+
+        if (!current || !state.unsynced) {
+          break;
+        }
+
+        state.requested = false;
+        state.unsynced = false;
+
+        const encoded = sendablePath(trailRef.current);
+
+        if (encoded === null) {
+          state.refusedJourneyId = current.id;
+          break;
+        }
+
+        const result = await saveJourneyPath(current.id, encoded).catch(
+          () => unanswered
+        );
+
+        if (result.success) {
+          if (!state.requested) {
+            break;
+          }
+
+          continue;
+        }
+
+        if (result.retry === false) {
+          state.refusedJourneyId = current.id;
+          break;
+        }
+
+        state.unsynced = true;
+
+        if (!state.requested) {
+          await retryWait(state, PATH_SYNC_INTERVAL_MS);
+        }
+      }
+
+      state.sending = false;
+      state.requested = false;
+      state.lastSyncedAt = Date.now();
+    };
+
+    send();
+  }, []);
+
   const flushTrail = useCallback(() => {
     const dirty = trailDirtyRef.current;
 
@@ -221,14 +340,16 @@ export default function useJourney({
 
     if (dirty && uid && current) {
       saveTrail(uid, current.id, trailRef.current);
+      syncPath(false);
     }
-  }, [uid, discardTrailSave]);
+  }, [uid, discardTrailSave, syncPath]);
 
   const commitTrail = (points: JourneyPathPoint[]) => {
     trailRef.current = points;
     setTrail(points);
 
     trailDirtyRef.current = true;
+    pathSyncRef.current.unsynced = true;
 
     if (trailSaveRef.current === null) {
       trailSaveRef.current = setTimeout(flushTrail, TRAIL_SAVE_INTERVAL_MS);
@@ -236,23 +357,30 @@ export default function useJourney({
   };
 
   useEffect(() => {
+    const putAway = () => {
+      flushTrail();
+      syncPath(true);
+    };
+
     const flush = () => {
       if (document.visibilityState === 'hidden') {
-        flushTrail();
+        putAway();
       }
     };
 
     // pagehide is the only one of the two a bfcache navigation guarantees,
     // and visibilitychange the only one backgrounding an app fires.
-    window.addEventListener('pagehide', flushTrail);
+    window.addEventListener('pagehide', putAway);
     document.addEventListener('visibilitychange', flush);
+    pathSyncRef.current.active = true;
 
     return () => {
-      window.removeEventListener('pagehide', flushTrail);
+      window.removeEventListener('pagehide', putAway);
       document.removeEventListener('visibilitychange', flush);
-      flushTrail();
+      putAway();
+      pathSyncRef.current.active = false;
     };
-  }, [flushTrail]);
+  }, [flushTrail, syncPath]);
 
   const commitPaused = useCallback(
     (next: boolean) => {
@@ -291,15 +419,20 @@ export default function useJourney({
     const current = journeyRef.current;
 
     if (current?.started_at && !current.finished_at) {
-      const stored = loadTrail(uid, current.id);
+      const stored = restoreTrail(uid, current.id, current.encoded_path);
       trailRef.current = stored;
       setTrail(stored);
+
+      if (aheadOfSaved(stored, current.encoded_path)) {
+        pathSyncRef.current.unsynced = true;
+        syncPath(true);
+      }
 
       const storedPaused = loadPaused(uid, current.id);
       pausedRef.current = storedPaused;
       setPaused(storedPaused);
     }
-  }, [uid]);
+  }, [uid, syncPath]);
 
   const commitCheckin = (journeyId: number, next: JourneyCheckin) => {
     const latest = journeyRef.current;
@@ -483,7 +616,7 @@ export default function useJourney({
       return;
     }
 
-    lastPositionAtRef.current = position.timestamp;
+    lastPositionAtRef.current = Date.now();
 
     const fix: TrackingFix = {
       latitude: position.coords.latitude,
@@ -549,6 +682,8 @@ export default function useJourney({
     for (const pin of decision.reached) {
       performCheckin(pin, fix.timestamp);
     }
+
+    syncPath(false);
   };
 
   // The geolocation watch and the sampling timer outlive the render that
@@ -956,7 +1091,7 @@ export default function useJourney({
     const points = trailRef.current;
     // A request that never reaches the server rejects instead of answering,
     // and the dialog would otherwise sit there with nothing said.
-    const result = await finishJourney(current.id, encodePath(points)).catch(
+    const result = await finishJourney(current.id, sendablePath(points)).catch(
       () => unanswered
     );
     // Sent again after a lost answer, the finish finds nothing left to end,
@@ -978,6 +1113,8 @@ export default function useJourney({
       deletePaused(uid, current.id);
     }
 
+    pathSyncRef.current.active = false;
+    pathSyncRef.current = freshPathSync();
     commitJourney(null);
     trailRef.current = [];
     setTrail([]);

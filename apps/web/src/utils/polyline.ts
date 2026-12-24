@@ -67,3 +67,11 @@ export function decodePath(encoded: string | null): JourneyPathPoint[] {
 
   return points;
 }
+
+export const SENDABLE_PATH_LIMIT = 450_000;
+
+export function sendablePath(points: JourneyPathPoint[]): string | null {
+  const encoded = encodePath(points);
+
+  return encoded.length <= SENDABLE_PATH_LIMIT ? encoded : null;
+}

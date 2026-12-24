@@ -5,7 +5,14 @@ import {
   memoryStorage,
   throwingStorage
 } from '../test/localStorage.ts';
-import { deleteTrail, loadTrail, saveTrail } from './journeyTrailStorage.ts';
+import {
+  aheadOfSaved,
+  deleteTrail,
+  loadTrail,
+  restoreTrail,
+  saveTrail
+} from './journeyTrailStorage.ts';
+import { encodePath } from './polyline.ts';
 
 const TRAIL = [
   { latitude: 35.6586, longitude: 139.7454 },
@@ -52,6 +59,39 @@ describe('journeyTrailStorage', () => {
 
     assert.deepEqual(loadTrail('user-1', 1), []);
     assert.deepEqual(loadTrail('user-1', 2), TRAIL);
+  });
+
+  it('restores the longer of the trails in this browser and on the server', () => {
+    const shorter = encodePath([{ latitude: 35, longitude: 139 }]);
+    const longer = [...TRAIL, { latitude: 35.66, longitude: 139.747 }];
+
+    saveTrail('user-1', 1, TRAIL);
+
+    assert.deepEqual(restoreTrail('user-1', 1, shorter), TRAIL);
+    assert.deepEqual(
+      restoreTrail('user-1', 1, encodePath(longer)),
+      longer.map(({ latitude, longitude }) => ({ latitude, longitude }))
+    );
+  });
+
+  it('keeps a trail recorded apart from the one on the server', () => {
+    const apart = encodePath([
+      { latitude: 34, longitude: 135 },
+      { latitude: 34.1, longitude: 135.1 },
+      { latitude: 34.2, longitude: 135.2 }
+    ]);
+
+    saveTrail('user-1', 1, TRAIL);
+
+    assert.deepEqual(restoreTrail('user-1', 1, apart), TRAIL);
+    assert.equal(aheadOfSaved(TRAIL, apart), false);
+  });
+
+  it('falls back to the trail the server keeps', () => {
+    const saved = encodePath(TRAIL);
+
+    assert.deepEqual(restoreTrail('user-1', 1, saved), TRAIL);
+    assert.deepEqual(restoreTrail('user-2', 1, null), []);
   });
 
   it('degrades silently when storage access is denied', () => {

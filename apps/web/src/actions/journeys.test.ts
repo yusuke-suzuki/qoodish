@@ -154,6 +154,45 @@ describe('finishJourney', () => {
   });
 });
 
+describe('saveJourneyPath', () => {
+  it('saves the trail', async () => {
+    const { saveJourneyPath } = await actions();
+
+    assert.deepEqual(await saveJourneyPath(11, '_p~iF~ps|U'), {
+      success: true
+    });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/me/journeys/11/path',
+        method: 'PUT',
+        body: { encoded_path: '_p~iF~ps|U' }
+      }
+    ]);
+  });
+
+  it('reports the API error', async () => {
+    const { saveJourneyPath } = await actions();
+    failWith();
+
+    assert.deepEqual(await saveJourneyPath(11, '_p~iF~ps|U'), {
+      success: false,
+      error: 'Forbidden',
+      retry: true
+    });
+  });
+
+  it('says not to retry once the journey has ended or gone', async () => {
+    const { saveJourneyPath } = await actions();
+    failWith('Not Found', 404);
+
+    assert.deepEqual(await saveJourneyPath(11, '_p~iF~ps|U'), {
+      success: false,
+      error: 'Not Found',
+      retry: false
+    });
+  });
+});
+
 describe('deleteJourney', () => {
   it('deletes the journey', async () => {
     const { deleteJourney } = await actions();
