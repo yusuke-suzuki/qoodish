@@ -503,7 +503,8 @@ export default function useJourney({
 
   const mutateCheckin = async (
     checkin: JourneyCheckin,
-    params: { image_ids?: number[]; note?: string | null }
+    params: { image_ids?: number[]; note?: string | null },
+    { notify = true }: { notify?: boolean } = {}
   ): Promise<boolean> => {
     const current = journeyRef.current;
 
@@ -518,7 +519,10 @@ export default function useJourney({
     );
 
     if (!success || !data) {
-      onError(error ?? null);
+      if (notify) {
+        onError(error ?? null);
+      }
+
       return false;
     }
 
@@ -557,7 +561,7 @@ export default function useJourney({
     checkin: JourneyCheckin,
     note: string | null
   ): Promise<boolean> => {
-    return mutateCheckin(checkin, { note });
+    return mutateCheckin(checkin, { note }, { notify: false });
   };
 
   const performCheckin = async (

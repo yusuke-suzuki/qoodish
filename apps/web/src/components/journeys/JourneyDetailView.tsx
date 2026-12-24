@@ -201,7 +201,8 @@ export default function JourneyDetailView({
 
   const persistCheckin = async (
     checkinId: number,
-    paramsFor: (latest: JourneyCheckin) => CheckinParams
+    paramsFor: (latest: JourneyCheckin) => CheckinParams,
+    notify: boolean
   ): Promise<boolean> => {
     const latest = checkinsRef.current.find(
       (existing) => existing.id === checkinId
@@ -218,9 +219,12 @@ export default function JourneyDetailView({
     );
 
     if (!success || !data) {
-      enqueueSnackbar(error ?? dictionary['an error occurred'], {
-        variant: 'error'
-      });
+      if (notify) {
+        enqueueSnackbar(error ?? dictionary['an error occurred'], {
+          variant: 'error'
+        });
+      }
+
       return false;
     }
 
@@ -233,9 +237,10 @@ export default function JourneyDetailView({
 
   const saveCheckin = (
     checkin: JourneyCheckin,
-    paramsFor: (latest: JourneyCheckin) => CheckinParams
+    paramsFor: (latest: JourneyCheckin) => CheckinParams,
+    { notify = true }: { notify?: boolean } = {}
   ): Promise<boolean> => {
-    const persist = () => persistCheckin(checkin.id, paramsFor);
+    const persist = () => persistCheckin(checkin.id, paramsFor, notify);
     const queued = (
       saveQueuesRef.current.get(checkin.id) ?? Promise.resolve()
     ).then(persist, persist);
@@ -281,7 +286,7 @@ export default function JourneyDetailView({
     checkin: JourneyCheckin,
     note: string | null
   ): Promise<boolean> => {
-    return saveCheckin(checkin, () => ({ note }));
+    return saveCheckin(checkin, () => ({ note }), { notify: false });
   };
 
   const handleClosePicker = () => {
