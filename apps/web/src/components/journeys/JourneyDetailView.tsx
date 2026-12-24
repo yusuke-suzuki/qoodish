@@ -70,7 +70,10 @@ import useLocalDateTime, {
 import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import type { Chapter } from '../../lib/chapters.ts';
-import { toDatetimeLocal } from '../../utils/datetimeLocal.ts';
+import {
+  fromDatetimeLocal,
+  toDatetimeLocal
+} from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
 import { deletePaused } from '../../utils/journeyPauseStorage.ts';
 import { deleteTrail, loadTrail } from '../../utils/journeyTrailStorage.ts';
@@ -317,7 +320,12 @@ export default function JourneyDetailView({
     const { success, data, error } = await addCheckin(
       journey.id,
       pendingPin.id,
-      { checkedInAt: new Date(pendingTime).toISOString() }
+      {
+        checkedInAt: fromDatetimeLocal(
+          pendingTime,
+          journey.started_at ?? undefined
+        )
+      }
     );
 
     setAddingCheckin(false);
