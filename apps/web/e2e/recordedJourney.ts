@@ -1,0 +1,51 @@
+import { expect, type Page } from '@playwright/test';
+import { createPrivateMap } from './forms.ts';
+import { LOCAL_API_URL } from './localApi.ts';
+
+const SESSION_COOKIE = '__session';
+
+async function post<T>(page: Page, path: string, data: object): Promise<T> {
+  const cookies = await page.context().cookies();
+  const token = cookies.find(({ name }) => name === SESSION_COOKIE)?.value;
+  const response = await page.request.post(`${LOCAL_API_URL}${path}`, {
+    data,
+    headers: { Authorization: `Bearer ${token}` }
+  });
+
+  expect(response.ok(), `${path} answered ${response.status()}`).toBe(true);
+
+  return response.json();
+}
+
+export async function recordJourney(
+  page: Page,
+  period: { startedAt: string; finishedAt: string },
+  checkedInAt: string[]
+): Promise<{ journeyPath: string; pinNames: string[] }> {
+  await createPrivateMap(page, `E2E map ${Date.now()}`);
+
+  const mapPath = new URL(page.url()).pathname.replace('/en', '');
+  const journey = await post<{ id: number }>(page, `/v2${mapPath}/journeys`, {
+    started_at: period.startedAt,
+    finished_at: period.finishedAt
+  });
+  const pinNames: string[] = [];
+
+  for (const [index, time] of checkedInAt.entries()) {
+    const name = `E2E pin ${index + 1}`;
+    const pin = await post<{ id: number }>(page, `${mapPath}/pins`, {
+      name,
+      comment: 'Noted by the end-to-end tests.',
+      latitude: 35.6812,
+      longitude: 139.7671
+    });
+
+    await post(page, `/me/journeys/${journey.id}/checkins`, {
+      pin_id: pin.id,
+      checked_in_at: time
+    });
+    pinNames.push(name);
+  }
+
+  return { journeyPath: `/en/journeys/${journey.id}`, pinNames };
+}

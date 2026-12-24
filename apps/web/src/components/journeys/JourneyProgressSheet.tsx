@@ -163,7 +163,11 @@ function TimelineRow({
         {item.checkin && (
           <>
             <Box sx={{ mb: 1 }}>
-              <CheckinNoteField checkin={item.checkin} onSave={onSaveNote} />
+              <CheckinNoteField
+                key={item.checkin.id}
+                checkin={item.checkin}
+                onSave={onSaveNote}
+              />
             </Box>
 
             <Box sx={{ mt: 1, mb: 0.5 }}>
