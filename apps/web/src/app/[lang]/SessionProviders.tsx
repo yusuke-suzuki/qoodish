@@ -2,6 +2,7 @@ import type { NotificationGroup } from '@qoodish/api-contract';
 import type { ReactNode } from 'react';
 import AuthProvider from '../../components/auth/AuthProvider.tsx';
 import PushSubscriptionSync from '../../components/auth/PushSubscriptionSync.tsx';
+import QuietJourneyNotice from '../../components/journeys/QuietJourneyNotice.tsx';
 import TermsRevisionNotice from '../../components/legal/TermsRevisionNotice.tsx';
 import type { CursorPage } from '../../lib/api.ts';
 import { getServerAuthState } from '../../lib/auth.ts';
@@ -44,6 +45,7 @@ export default async function SessionProviders({ children, lang }: Props) {
       >
         <PushSubscriptionSync />
         <TermsRevisionNotice effectiveOn={pendingTermsRevision()} />
+        <QuietJourneyNotice />
         {children}
       </AccountProviders>
     </AuthProvider>

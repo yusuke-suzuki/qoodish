@@ -1,14 +1,16 @@
 import { expect, type Page } from '@playwright/test';
 
 const NOT_QUIET = /(\\*)"quietSince\\*":null/g;
-const STORED_TIMES = /^qoodish\.journeyTrailSavedAt\.v1:/;
+const STORED_TIMES = /^qoodish\.journey(?:TrailSavedAt|KeptOpenAt)\.v1:/;
 
 // Chromium refuses localStorage to a document fulfilled from a route.
 async function reportQuietSince(page: Page, byMs: number) {
   const since = new Date(Date.now() - byMs).toISOString();
 
   await page.route(
-    (url) => url.pathname.startsWith('/en'),
+    (url) =>
+      url.pathname.startsWith('/en') ||
+      url.pathname === '/api/v1/me/journeys/open',
     async (route) => {
       if (route.request().resourceType() !== 'fetch') {
         await route.fallback();
@@ -18,7 +20,7 @@ async function reportQuietSince(page: Page, byMs: number) {
       const response = await route.fetch();
       const contentType = response.headers()['content-type'] ?? '';
 
-      if (!/text\/|component/.test(contentType)) {
+      if (!/text\/|component|json/.test(contentType)) {
         await route.fulfill({ response });
         return;
       }
@@ -58,6 +60,11 @@ async function ageStoredTimes(page: Page, byMs: number) {
   );
 }
 
+export async function leaveJourneyFor(page: Page, byMs: number) {
+  await ageStoredTimes(page, byMs);
+  await reportQuietSince(page, byMs);
+}
+
 export async function returnToMapLater(
   page: Page,
   mapName: string,
@@ -82,8 +89,7 @@ export async function returnToMapLater(
     .toBeDefined();
 
   await page.goto(journeyPath ?? '/en/journeys');
-  await ageStoredTimes(page, byMs);
-  await reportQuietSince(page, byMs);
+  await leaveJourneyFor(page, byMs);
 
   const link = page.getByRole('link', { name: mapName });
 

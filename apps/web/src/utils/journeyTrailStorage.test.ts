@@ -8,9 +8,12 @@ import {
 import {
   aheadOfSaved,
   deleteTrail,
+  forgetKeptOpenExcept,
+  loadKeptOpenAt,
   loadTrail,
   loadTrailSavedAt,
   restoreTrail,
+  saveKeptOpenAt,
   saveTrail,
   undatedTrail
 } from './journeyTrailStorage.ts';
@@ -121,6 +124,31 @@ describe('journeyTrailStorage', () => {
     saveTrail('user-1', 1, TRAIL, SAVED_AT);
 
     assert.equal(undatedTrail('user-1', 1), false);
+  });
+
+  it('remembers when a quiet journey was kept going, until it is deleted', () => {
+    assert.equal(loadKeptOpenAt('user-1', 1), null);
+
+    saveKeptOpenAt('user-1', 1);
+
+    assert.ok(Date.parse(loadKeptOpenAt('user-1', 1) ?? '') > 0);
+    assert.equal(loadKeptOpenAt('user-1', 2), null);
+
+    deleteTrail('user-1', 1);
+
+    assert.equal(loadKeptOpenAt('user-1', 1), null);
+  });
+
+  it('forgets keeping going a journey that is no longer open', () => {
+    saveKeptOpenAt('user-1', 1);
+    saveKeptOpenAt('user-1', 2);
+    saveKeptOpenAt('user-2', 3);
+
+    forgetKeptOpenExcept('user-1', [2]);
+
+    assert.equal(loadKeptOpenAt('user-1', 1), null);
+    assert.ok(loadKeptOpenAt('user-1', 2));
+    assert.ok(loadKeptOpenAt('user-2', 3));
   });
 
   it('degrades silently when storage access is denied', () => {

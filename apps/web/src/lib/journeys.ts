@@ -14,6 +14,29 @@ export function getMyJourneys(
   });
 }
 
+export async function getOpenJourneys(): Promise<Journey[] | null> {
+  const { data, error } = await apiFetch<JourneySummary[]>('/me/journeys');
+
+  if (error || !data) {
+    return null;
+  }
+
+  const open = data.filter(
+    (journey) => journey.started_at && !journey.finished_at
+  );
+  const details = await Promise.all(
+    open.map((journey) => apiFetch<Journey>(`/me/journeys/${journey.id}`))
+  );
+
+  if (details.some(({ error, status }) => error && status !== 404)) {
+    return null;
+  }
+
+  return details.flatMap(({ data: journey }) =>
+    journey?.started_at && !journey.finished_at ? [journey] : []
+  );
+}
+
 export async function getMyJourney(
   journeyId: string,
   lang: string,

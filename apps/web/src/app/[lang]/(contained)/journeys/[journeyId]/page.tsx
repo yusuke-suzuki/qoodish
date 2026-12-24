@@ -7,6 +7,7 @@ import { getChapter } from '../../../../../lib/chapters.ts';
 import { getMyJourney } from '../../../../../lib/journeys.ts';
 import { getMap, getMapPins } from '../../../../../lib/maps.ts';
 import { getDictionary } from '../../../../../utils/getDictionary.ts';
+import { staleSince } from '../../../../../utils/journeyState.ts';
 
 type Props = {
   params: Promise<{ lang: string; journeyId: string }>;
@@ -45,12 +46,16 @@ export default async function JourneyPage({ params }: Props) {
     journey.chapter_id ? getChapter(journey.chapter_id, lang, token) : null
   ]);
 
+  // biome-ignore lint/nursery/useReactCompiler: a Server Component renders once per request, so this reads the server's clock once.
+  const now = Date.now();
+
   return (
     <JourneyDetailView
       journey={journey}
       chapter={chapter}
       map={map}
       pins={pins}
+      quietSince={staleSince(journey, now)}
     />
   );
 }
