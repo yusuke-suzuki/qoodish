@@ -509,13 +509,21 @@ export const checkinInput = z.object({
   ...checkinFields
 });
 
+const encodedPathField = z
+  .string()
+  .refine((value) => characters(value) <= ENCODED_PATH_LIMIT, {
+    error: 'journey_encoded_path_exceed'
+  });
+
 export const finishInput = z.object({
-  encoded_path: z
-    .string()
-    .refine((value) => characters(value) <= ENCODED_PATH_LIMIT, {
-      error: 'journey_encoded_path_exceed'
-    })
-    .nullish()
+  encoded_path: encodedPathField.nullish()
+});
+
+// recorded_at is when the trail last gained a point, which can be well
+// before the copy reaches the server.
+export const pathInput = z.object({
+  encoded_path: encodedPathField,
+  recorded_at: timestamp('journey_path_time_invalid').optional()
 });
 
 function unfinishedJourneyOf(userId: number, mapId: SQLWrapper) {
@@ -659,6 +667,45 @@ export async function startJourney(
   }
 }
 
+// Every copy of a trail grows by appending to it, and an encoded polyline
+// keeps the encoding of the points before as its start. A copy is kept only
+// when it carries on from the one the server has: an older copy cannot
+// shorten it, and one recorded apart, as on a second device at once, cannot
+// join two walks with a line across the map.
+async function extendedPath(
+  journey: JourneyRecord,
+  encodedPath: string,
+  secrets: EncryptionSecrets
+): Promise<string | undefined> {
+  const saved =
+    journey.encodedPath === null
+      ? ''
+      : await decryptAttribute(journey.encodedPath, secrets);
+
+  return encodedPath.length > saved.length && encodedPath.startsWith(saved)
+    ? await encryptAttribute(encodedPath, secrets)
+    : undefined;
+}
+
+function earlierOf(time: string, other: string): string {
+  return time < other ? time : other;
+}
+
+function laterOf(time: string, other: string): string {
+  return time > other ? time : other;
+}
+
+// A journey is only written over the path it was read with. Each write
+// encrypts the path with a fresh IV, so a path or a finish sent from another
+// device meanwhile changes it and makes the write read the journey again.
+const JOURNEY_WRITE_ATTEMPTS = 5;
+
+function readVersion(journey: JourneyRecord): SQL {
+  return journey.encodedPath === null
+    ? isNull(journeys.encodedPath)
+    : eq(journeys.encodedPath, journey.encodedPath);
+}
+
 export async function finishJourney(
   db: Database,
   owner: JourneyOwner,
@@ -667,30 +714,92 @@ export async function finishJourney(
     secrets
   }: { encodedPath: string | null | undefined; secrets: EncryptionSecrets }
 ): Promise<void> {
-  const journey = await ownJourney(db, owner, unfinishedJourney);
+  for (let attempt = 0; attempt < JOURNEY_WRITE_ATTEMPTS; attempt++) {
+    const journey = await ownJourney(db, owner, unfinishedJourney);
 
-  if (journey.startedAt === null) {
-    throw new ApiError('Conflict', undefined, ['journey_not_started']);
+    if (journey.startedAt === null) {
+      throw new ApiError('Conflict', undefined, ['journey_not_started']);
+    }
+
+    // The finish carries this browser's copy of the trail, which can be
+    // older than the one another device has saved since.
+    const now = currentTimestamp();
+    const encrypted =
+      encodedPath !== null && present(encodedPath)
+        ? await extendedPath(journey, encodedPath, secrets)
+        : undefined;
+    const finished = await db
+      .update(journeys)
+      .set({
+        finishedAt: now,
+        updatedAt: now,
+        ...(encrypted === undefined ? {} : { encodedPath: encrypted })
+      })
+      .where(and(ownedJourney(owner, unfinishedJourney), readVersion(journey)))
+      .returning({ id: journeys.id });
+
+    if (finished.length > 0) {
+      return;
+    }
   }
 
-  const encrypted =
-    encodedPath !== null && present(encodedPath)
-      ? await encryptAttribute(encodedPath, secrets)
-      : undefined;
-  const now = currentTimestamp();
-  const finished = await db
-    .update(journeys)
-    .set({
-      finishedAt: now,
-      updatedAt: now,
-      ...(encrypted === undefined ? {} : { encodedPath: encrypted })
-    })
-    .where(
-      and(ownedJourney(owner, unfinishedJourney), isNotNull(journeys.startedAt))
-    )
-    .returning({ id: journeys.id });
+  throw new ApiError('Conflict');
+}
 
-  first(finished);
+// The trail is sent while the journey is recorded, so that what was walked
+// does not depend on one browser keeping it until the journey ends. The
+// journey's updated time follows when the trail was recorded, not when the
+// copy arrived, so that a journey left open is still found quiet after a
+// late copy, and is asked about with the time it last recorded.
+export async function saveJourneyPath(
+  db: Database,
+  owner: JourneyOwner,
+  {
+    encodedPath,
+    recordedAt,
+    secrets
+  }: {
+    encodedPath: string;
+    recordedAt?: string;
+    secrets: EncryptionSecrets;
+  }
+): Promise<void> {
+  for (let attempt = 0; attempt < JOURNEY_WRITE_ATTEMPTS; attempt++) {
+    const journey = await ownJourney(db, owner, unfinishedJourney);
+
+    if (journey.startedAt === null) {
+      throw new ApiError('Conflict', undefined, ['journey_not_started']);
+    }
+
+    const encrypted = await extendedPath(journey, encodedPath, secrets);
+
+    // A copy no longer than the one kept records nothing new, and must not
+    // move the time the journey last recorded.
+    if (encrypted === undefined) {
+      return;
+    }
+
+    // A device's clock can run ahead of the server's, and a copy never moves
+    // the time back.
+    const now = currentTimestamp();
+    const saved = await db
+      .update(journeys)
+      .set({
+        updatedAt: laterOf(
+          journey.updatedAt,
+          recordedAt === undefined ? now : earlierOf(recordedAt, now)
+        ),
+        encodedPath: encrypted
+      })
+      .where(and(ownedJourney(owner, unfinishedJourney), readVersion(journey)))
+      .returning({ id: journeys.id });
+
+    if (saved.length > 0) {
+      return;
+    }
+  }
+
+  throw new ApiError('Conflict');
 }
 
 export function journeyDependentsDeletion(

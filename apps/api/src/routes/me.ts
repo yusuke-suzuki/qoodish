@@ -75,6 +75,7 @@ import {
   newCheckinInput,
   ownedJourney,
   ownJourney,
+  pathInput,
   recordCheckin,
   recordedCheckin,
   removeMilestone,
@@ -82,6 +83,7 @@ import {
   restoreJourney,
   restoreMilestone,
   reviseCheckin,
+  saveJourneyPath,
   startJourney
 } from '../journeys.ts';
 import { viewerMaps } from '../maps.ts';
@@ -467,6 +469,20 @@ app.post('/journeys/:id/finish', idParams, jsonBody(finishInput), async (c) => {
   });
 
   return c.json<Journey>(await ownJourneyDetail(db, c.env, owner));
+});
+
+app.put('/journeys/:id/path', idParams, jsonBody(pathInput), async (c) => {
+  await saveJourneyPath(
+    c.get('db'),
+    { userId: c.get('viewer').id, journeyId: c.req.valid('param').id },
+    {
+      encodedPath: c.req.valid('json').encoded_path,
+      recordedAt: c.req.valid('json').recorded_at,
+      secrets: encryptionSecrets(c.env)
+    }
+  );
+
+  return c.body(null, 204);
 });
 
 app.post(
