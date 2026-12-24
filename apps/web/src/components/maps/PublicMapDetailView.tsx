@@ -49,6 +49,7 @@ export default async function PublicMapDetailView({ mapId, lang }: Props) {
         chapters={chapters}
         currentProfile={null}
         currentJourney={null}
+        quietSince={null}
       />
     </>
   );

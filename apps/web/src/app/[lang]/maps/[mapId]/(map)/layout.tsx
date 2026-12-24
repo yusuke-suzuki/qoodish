@@ -16,6 +16,7 @@ import {
   getMapPins
 } from '../../../../../lib/maps.ts';
 import { getMyProfile } from '../../../../../lib/users.ts';
+import { staleSince } from '../../../../../utils/journeyState.ts';
 import { mapStructuredData } from '../../../../../utils/structuredData.ts';
 
 type Props = {
@@ -83,6 +84,8 @@ async function MapLayoutContent({ lang, mapId, children, pin }: ContentProps) {
   const currentJourney = currentSummary
     ? await getMyJourney(String(currentSummary.id), lang, token)
     : null;
+  // biome-ignore lint/nursery/useReactCompiler: a Server Component renders once per request, so this reads the server's clock once.
+  const now = Date.now();
 
   return (
     <LeaveOnBlock userIds={[map.author.id]}>
@@ -96,6 +99,7 @@ async function MapLayoutContent({ lang, mapId, children, pin }: ContentProps) {
           chapters={chapters}
           currentProfile={profile}
           currentJourney={currentJourney}
+          quietSince={currentJourney ? staleSince(currentJourney, now) : null}
         />
         {children}
         {pin}
