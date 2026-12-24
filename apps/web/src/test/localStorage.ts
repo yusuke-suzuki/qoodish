@@ -1,4 +1,7 @@
-export type StorageStub = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type StorageStub = Pick<
+  Storage,
+  'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'
+>;
 
 export function installLocalStorage(stub: StorageStub): void {
   (globalThis as unknown as { window: { localStorage: StorageStub } }).window =
@@ -12,6 +15,10 @@ export function memoryStorage(): StorageStub & { store: Map<string, string> } {
 
   return {
     store,
+    get length() {
+      return store.size;
+    },
+    key: (index) => [...store.keys()][index] ?? null,
     getItem: (key) => store.get(key) ?? null,
     setItem: (key, value) => {
       store.set(key, value);
@@ -27,5 +34,13 @@ export function throwingStorage(): StorageStub {
     throw new Error('denied');
   };
 
-  return { getItem: denied, setItem: denied, removeItem: denied };
+  return {
+    get length(): number {
+      return denied();
+    },
+    key: denied,
+    getItem: denied,
+    setItem: denied,
+    removeItem: denied
+  };
 }

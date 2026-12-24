@@ -58,6 +58,7 @@ import {
   isEmptyPlan,
   isInactive,
   isRecording,
+  lastRecordedAt,
   type RemainingSpots,
   remainingSpots,
   withCheckin,
@@ -86,6 +87,11 @@ import {
   undatedTrail
 } from '../utils/journeyTrailStorage.ts';
 import { sendablePath } from '../utils/polyline.ts';
+import {
+  type QuietJourney,
+  quietJourney,
+  storedJourneyTimes
+} from '../utils/quietJourneys.ts';
 import { retryUnconfirmed } from '../utils/unconfirmedRetry.ts';
 
 const CHECKIN_VIBRATION_MS = 30;
@@ -175,6 +181,7 @@ type Args = {
   onPosition: (position: GeolocationPosition) => void;
   onLocationError: () => void;
   onPaused: (reason: PauseReason) => void;
+  onQuiet: (quiet: QuietJourney) => void;
   onError: (message?: string | null) => void;
 };
 
@@ -194,6 +201,7 @@ export default function useJourney({
   onPosition,
   onLocationError,
   onPaused,
+  onQuiet,
   onError
 }: Args) {
   const { uid, authenticated, setSignInRequired } = useContext(AuthContext);
@@ -414,7 +422,8 @@ export default function useJourney({
   );
 
   const notifyPaused = useEffectEvent(onPaused);
-  const quietOnServer = useEffectEvent(() => quietSince !== null);
+  const notifyQuiet = useEffectEvent(onQuiet);
+  const serverQuietSince = useEffectEvent(() => quietSince);
 
   // Must run before the watch effect below registers: a position delivered
   // while the stored trail is not yet hydrated would make commitTrail
@@ -434,8 +443,15 @@ export default function useJourney({
       const savedAt = loadTrailSavedAt(uid, current.id);
       const undated = undatedTrail(uid, current.id);
 
-      const quiet =
-        !undated && quietOnServer() && idleSince(savedAt, Date.now());
+      const now = Date.now();
+      const since = serverQuietSince();
+      const asked = quietJourney(
+        current,
+        since,
+        now,
+        storedJourneyTimes(uid, current.id)
+      );
+      const quiet = !undated && since !== null && idleSince(savedAt, now);
 
       if (aheadOfSaved(stored, current.encoded_path)) {
         pathSyncRef.current.unsynced = true;
@@ -444,7 +460,14 @@ export default function useJourney({
 
       const storedPaused = loadPaused(uid, current.id);
 
-      if (quiet && !storedPaused) {
+      if (asked && !undated) {
+        commitPaused(true);
+        notifyQuiet(asked);
+      } else if (asked) {
+        pausedRef.current = storedPaused;
+        setPaused(storedPaused);
+        notifyQuiet(asked);
+      } else if (quiet && !storedPaused) {
         commitPaused(true);
         notifyPaused('inactivity');
       } else {
@@ -749,8 +772,28 @@ export default function useJourney({
     }
 
     const check = () => {
-      if (isInactive(lastPositionAtRef.current, Date.now())) {
-        commitPaused(true);
+      if (!isInactive(lastPositionAtRef.current, Date.now())) {
+        return;
+      }
+
+      const current = journeyRef.current;
+      const stored =
+        uid && current ? storedJourneyTimes(uid, current.id) : null;
+      const asked =
+        current && stored
+          ? quietJourney(
+              current,
+              stored.trailSavedAt ?? lastRecordedAt(current),
+              Date.now(),
+              { ...stored, undated: stored.trailSavedAt === null }
+            )
+          : null;
+
+      commitPaused(true);
+
+      if (asked) {
+        notifyQuiet(asked);
+      } else {
         notifyPaused('inactivity');
       }
     };
@@ -760,7 +803,7 @@ export default function useJourney({
     const intervalId = setInterval(check, INACTIVITY_CHECK_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
-  }, [visible, recording, commitPaused]);
+  }, [uid, visible, recording, commitPaused]);
 
   const notifyLocationError = useEffectEvent(onLocationError);
 

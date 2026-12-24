@@ -51,7 +51,7 @@ import type {
 } from '@qoodish/api-contract';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   addCheckin,
   type CheckinParams,
@@ -76,9 +76,18 @@ import {
 } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
 import { deletePaused } from '../../utils/journeyPauseStorage.ts';
-import { deleteTrail, restoreTrail } from '../../utils/journeyTrailStorage.ts';
+import {
+  deleteTrail,
+  restoreTrail,
+  saveKeptOpenAt
+} from '../../utils/journeyTrailStorage.ts';
 import { visitedSpots } from '../../utils/mapFeatures.ts';
 import { decodePath, sendablePath } from '../../utils/polyline.ts';
+import {
+  type QuietJourney,
+  quietJourney,
+  storedJourneyTimes
+} from '../../utils/quietJourneys.ts';
 import {
   CHECKIN_RESTORABLE_FOR_MS,
   JOURNEY_RESTORABLE_FOR_MS
@@ -89,6 +98,7 @@ import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
+import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
@@ -119,13 +129,15 @@ type Props = {
   // Deleting a map nullifies the journeys on it, so the journey outlives it.
   map: AppMap | null;
   pins: Pin[];
+  quietSince: string | null;
 };
 
 export default function JourneyDetailView({
   journey,
   chapter,
   map,
-  pins
+  pins,
+  quietSince
 }: Props) {
   const dictionary = useDictionary();
   const showUndo = useUndoSnackbar();
@@ -388,6 +400,31 @@ export default function JourneyDetailView({
   const started = Boolean(journey.started_at);
   const active = started && !journey.finished_at && !ended;
 
+  const [quiet, setQuiet] = useState<QuietJourney | null>(null);
+  const [endingQuiet, setEndingQuiet] = useState(false);
+  const askedRef = useRef<number | null>(null);
+  const journeyId = journey.id;
+
+  const askIfQuiet = useEffectEvent((signedIn: string) => {
+    setQuiet(
+      quietJourney(
+        journey,
+        quietSince,
+        Date.now(),
+        storedJourneyTimes(signedIn, journey.id)
+      )
+    );
+  });
+
+  useEffect(() => {
+    if (!uid || !active || askedRef.current === journeyId) {
+      return;
+    }
+
+    askedRef.current = journeyId;
+    askIfQuiet(uid);
+  }, [uid, active, journeyId]);
+
   useEffect(() => {
     if (uid && journey.finished_at) {
       deleteTrail(uid, journey.id);
@@ -395,7 +432,7 @@ export default function JourneyDetailView({
     }
   }, [uid, journey.id, journey.finished_at]);
 
-  const handleEnd = async () => {
+  const handleEnd = async (): Promise<boolean> => {
     const { success, error, gone } = await finishJourney(
       journey.id,
       uid
@@ -409,7 +446,7 @@ export default function JourneyDetailView({
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
         variant: 'error'
       });
-      return;
+      return false;
     }
 
     // A journey gone without this finish, as when it was removed elsewhere,
@@ -423,6 +460,28 @@ export default function JourneyDetailView({
     setEnded(true);
     setEndOpen(false);
     router.refresh();
+
+    return true;
+  };
+
+  const handleEndQuiet = async () => {
+    setEndingQuiet(true);
+
+    const ended = await handleEnd();
+
+    setEndingQuiet(false);
+
+    if (ended) {
+      setQuiet(null);
+    }
+  };
+
+  const handleKeepQuiet = () => {
+    if (uid) {
+      saveKeptOpenAt(uid, journey.id);
+    }
+
+    setQuiet(null);
   };
 
   const handleDeleteConfirm = async () => {
@@ -845,7 +904,16 @@ export default function JourneyDetailView({
       <EndJourneyDialog
         open={endOpen}
         onClose={() => setEndOpen(false)}
-        onEnd={handleEnd}
+        onEnd={async () => {
+          await handleEnd();
+        }}
+      />
+
+      <QuietJourneyDialog
+        quiet={active ? quiet : null}
+        loading={endingQuiet}
+        onContinue={handleKeepQuiet}
+        onEnd={handleEndQuiet}
       />
 
       <ConfirmDeleteDialog

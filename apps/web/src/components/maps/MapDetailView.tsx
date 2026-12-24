@@ -14,22 +14,26 @@ import type {
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import { useContext, useEffect, useRef, useState } from 'react';
+import AuthContext from '../../context/AuthContext.ts';
 import ShellContext from '../../context/ShellContext.tsx';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useHydrated from '../../hooks/useHydrated.ts';
 import useJourney, { type PauseReason } from '../../hooks/useJourney.ts';
 import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import type { Chapter } from '../../lib/chapters.ts';
+import { saveKeptOpenAt } from '../../utils/journeyTrailStorage.ts';
 import { mapTitle } from '../../utils/mapTitle.ts';
 import { groupOverlapping } from '../../utils/markerGroups.ts';
 import { matchesOptions } from '../../utils/pinPropertyOptions.ts';
 import { pinTitle } from '../../utils/pinTitle.ts';
 import type { PopupAlign } from '../../utils/popupFit.ts';
+import type { QuietJourney } from '../../utils/quietJourneys.ts';
 import {
   CHECKIN_RESTORABLE_FOR_MS,
   MILESTONE_RESTORABLE_FOR_MS
 } from '../../utils/restorablePeriods.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
+import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import EndJourneyDialog from '../journeys/EndJourneyDialog.tsx';
 import JourneyFab from '../journeys/JourneyFab.tsx';
@@ -73,6 +77,7 @@ export default function MapDetailView({
 }: Props) {
   const theme = useTheme();
   const canRecord = useMediaQuery(theme.breakpoints.down('lg'));
+  const { uid } = useContext(AuthContext);
   const mdDown = useMediaQuery(theme.breakpoints.down('md'));
   const dictionary = useDictionary();
 
@@ -104,6 +109,9 @@ export default function MapDetailView({
       { variant: 'warning' }
     );
   };
+
+  const [quietJourney, setQuietJourney] = useState<QuietJourney | null>(null);
+  const [endingQuiet, setEndingQuiet] = useState(false);
 
   const handleJourneyError = (message?: string | null) => {
     enqueueSnackbar(message ?? dictionary['an error occurred'], {
@@ -141,6 +149,7 @@ export default function MapDetailView({
     onPosition: setJourneyPosition,
     onLocationError: handleLocationError,
     onPaused: handlePaused,
+    onQuiet: setQuietJourney,
     onError: handleJourneyError
   });
 
@@ -453,17 +462,43 @@ export default function MapDetailView({
     );
   };
 
-  const handleEnd = async () => {
+  const handleEnd = async (): Promise<boolean> => {
     const finished = await end();
 
     if (!finished) {
-      return;
+      return false;
     }
 
     endUndoScope(journeyMilestonesUndoScope(finished.journey.id));
     setEndDialogOpen(false);
     setProgressOpen(false);
     router.push(`/${lang}/journeys/${finished.journey.id}`);
+
+    return true;
+  };
+
+  const handleEndQuiet = async () => {
+    setEndingQuiet(true);
+
+    const ended = await handleEnd();
+
+    setEndingQuiet(false);
+
+    if (ended) {
+      setQuietJourney(null);
+    }
+  };
+
+  const handleKeepQuiet = () => {
+    if (uid && quietJourney) {
+      saveKeptOpenAt(uid, quietJourney.journey.id);
+    }
+
+    setQuietJourney(null);
+
+    if (canRecord && paused) {
+      handlePaused('inactivity');
+    }
   };
 
   const currentZoom = zoom ? Number(zoom) : undefined;
@@ -725,7 +760,16 @@ export default function MapDetailView({
       <EndJourneyDialog
         open={endDialogOpen}
         onClose={() => setEndDialogOpen(false)}
-        onEnd={handleEnd}
+        onEnd={async () => {
+          await handleEnd();
+        }}
+      />
+
+      <QuietJourneyDialog
+        quiet={journey && quietJourney}
+        loading={endingQuiet}
+        onContinue={handleKeepQuiet}
+        onEnd={handleEndQuiet}
       />
     </>
   );
