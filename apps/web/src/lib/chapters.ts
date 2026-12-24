@@ -134,6 +134,16 @@ export function getUserChapters(
     : getPublicUserChapters(userId, lang);
 }
 
+export async function getMyChapter(
+  chapterId: string | number,
+  lang: string
+): Promise<{ chapter: Chapter; etag?: string } | null> {
+  const path = `/me/chapters/${chapterId}`;
+  const { data, status, etag } = await apiFetch<Chapter>(path, { lang });
+  assertApiAvailable(status, path);
+  return data && { chapter: data, etag };
+}
+
 export function getMyChapters(
   lang: string,
   token?: string

@@ -163,7 +163,12 @@ describe('updateChapter', () => {
       status: 'draft'
     });
 
-    assert.deepEqual(result, { success: true, data: updated });
+    assert.deepEqual(result, {
+      success: true,
+      data: updated,
+      status: 200,
+      etag: undefined
+    });
     assert.deepEqual(apiRequests(), [
       {
         path: '/me/chapters/5',
@@ -218,9 +223,43 @@ describe('updateChapter', () => {
 
     const result = await updateChapter(5, { status: 'published' });
 
-    assert.deepEqual(result, { success: false, error: 'Forbidden' });
+    assert.deepEqual(result, {
+      success: false,
+      error: 'Forbidden',
+      status: 403
+    });
     assert.deepEqual(expiredTags(), []);
     assert.deepEqual(recordedEvents(), []);
+  });
+
+  it('answers the current chapter when the version it edited was replaced', async () => {
+    const { updateChapter } = await actions();
+    const current = chapter({ title: 'From the laptop' });
+    apiFetch.mock.mockImplementation(async (_path, options) =>
+      options?.method === 'PUT'
+        ? { data: null, error: 'Changed', status: 412 }
+        : { data: current, error: null, status: 200, etag: '"8"' }
+    );
+
+    const result = await updateChapter(5, { title: 'From here' }, '"7"');
+
+    assert.deepEqual(result, {
+      success: false,
+      data: current,
+      status: 200,
+      etag: '"8"'
+    });
+    assert.deepEqual(apiFetch.mock.calls[0].arguments[1]?.headers, {
+      'If-Match': '"7"'
+    });
+    assert.deepEqual(
+      apiRequests().map(({ path, method }) => [path, method]),
+      [
+        ['/me/chapters/5', 'PUT'],
+        ['/me/chapters/5', undefined]
+      ]
+    );
+    assert.deepEqual(expiredTags(), []);
   });
 });
 

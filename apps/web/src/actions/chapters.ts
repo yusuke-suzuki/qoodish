@@ -33,6 +33,11 @@ type UpdateChapterParams = {
   image_ids?: number[];
 };
 
+export type UpdateChapterResult = ActionResult<Chapter> & {
+  status: number;
+  etag?: string;
+};
+
 export async function fetchMoreChapterFeed(
   lang: string,
   cursor: string
@@ -85,15 +90,29 @@ export async function writeJourneyChapter(
 
 export async function updateChapter(
   chapterId: number,
-  params: UpdateChapterParams
-): Promise<ActionResult<Chapter>> {
-  const { data, error } = await apiFetch<Chapter>(`/me/chapters/${chapterId}`, {
+  params: UpdateChapterParams,
+  ifMatch?: string
+): Promise<UpdateChapterResult> {
+  const path = `/me/chapters/${chapterId}`;
+  const { data, error, status, etag } = await apiFetch<Chapter>(path, {
     method: 'PUT',
+    headers: ifMatch ? { 'If-Match': ifMatch } : undefined,
     body: JSON.stringify(params)
   });
 
+  if (status === 412) {
+    const current = await apiFetch<Chapter>(path);
+
+    return {
+      success: false,
+      data: current.data,
+      status: current.status,
+      etag: current.etag
+    };
+  }
+
   if (error) {
-    return { success: false, error };
+    return { success: false, error, status };
   }
 
   expireTags([
@@ -107,7 +126,7 @@ export async function updateChapter(
     recordEvent({ name: 'publish_chapter', params: { chapter_id: chapterId } });
   }
 
-  return { success: true, data };
+  return { success: true, data, status, etag };
 }
 
 export async function deleteChapter(
