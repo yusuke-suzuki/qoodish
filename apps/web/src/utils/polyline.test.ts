@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { JourneyPathPoint } from './journeyTracking.ts';
-import { decodePath, encodePath } from './polyline.ts';
+import {
+  decodePath,
+  encodePath,
+  SENDABLE_PATH_LIMIT,
+  sendablePath
+} from './polyline.ts';
 
 // Worked example from Google's Encoded Polyline Algorithm Format reference.
 const REFERENCE_POINTS: JourneyPathPoint[] = [
@@ -79,5 +84,23 @@ describe('round trip', () => {
     }));
 
     assertPathsClose(decodePath(encodePath(points)), points);
+  });
+});
+
+describe('sendablePath', () => {
+  it('encodes a trail within the limit', () => {
+    const points = [{ latitude: 38.5, longitude: -120.2 }];
+
+    assert.equal(sendablePath(points), encodePath(points));
+  });
+
+  it('leaves out a trail too long to send', () => {
+    const points = Array.from({ length: 60_000 }, (_, index) => ({
+      latitude: index % 2 === 0 ? 0 : 80,
+      longitude: index % 2 === 0 ? 0 : 170
+    }));
+
+    assert.ok(encodePath(points).length > SENDABLE_PATH_LIMIT);
+    assert.equal(sendablePath(points), null);
   });
 });

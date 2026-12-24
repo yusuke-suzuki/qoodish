@@ -51,7 +51,7 @@ import type {
 } from '@qoodish/api-contract';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import {
   addCheckin,
   type CheckinParams,
@@ -73,9 +73,9 @@ import type { Chapter } from '../../lib/chapters.ts';
 import { toDatetimeLocal } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
 import { deletePaused } from '../../utils/journeyPauseStorage.ts';
-import { deleteTrail, loadTrail } from '../../utils/journeyTrailStorage.ts';
+import { deleteTrail, restoreTrail } from '../../utils/journeyTrailStorage.ts';
 import { visitedSpots } from '../../utils/mapFeatures.ts';
-import { decodePath, encodePath } from '../../utils/polyline.ts';
+import { decodePath, sendablePath } from '../../utils/polyline.ts';
 import {
   CHECKIN_RESTORABLE_FOR_MS,
   JOURNEY_RESTORABLE_FOR_MS
@@ -380,12 +380,19 @@ export default function JourneyDetailView({
   const started = Boolean(journey.started_at);
   const active = started && !journey.finished_at && !ended;
 
-  // The trail is only ever held in this browser until the journey is finished,
-  // so ending from another device stamps the finish without one.
+  useEffect(() => {
+    if (uid && journey.finished_at) {
+      deleteTrail(uid, journey.id);
+      deletePaused(uid, journey.id);
+    }
+  }, [uid, journey.id, journey.finished_at]);
+
   const handleEnd = async () => {
     const { success, error, gone } = await finishJourney(
       journey.id,
-      uid ? encodePath(loadTrail(uid, journey.id)) : ''
+      uid
+        ? sendablePath(restoreTrail(uid, journey.id, journey.encoded_path))
+        : ''
     ).catch(() => ({ success: false, error: undefined, gone: false }));
 
     // Sent again after a lost answer, the finish finds nothing left to end,

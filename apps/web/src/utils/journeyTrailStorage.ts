@@ -1,4 +1,5 @@
 import type { JourneyPathPoint } from './journeyTracking.ts';
+import { decodePath, encodePath } from './polyline.ts';
 
 const KEY_PREFIX = 'qoodish.journeyTrail.v1';
 
@@ -33,4 +34,26 @@ export function deleteTrail(uid: string, journeyId: number): void {
   try {
     window.localStorage.removeItem(storageKey(uid, journeyId));
   } catch (_error) {}
+}
+
+export function aheadOfSaved(
+  points: JourneyPathPoint[],
+  savedPath: string | null
+): boolean {
+  const saved = savedPath ?? '';
+  const encoded = encodePath(points);
+
+  return encoded.length > saved.length && encoded.startsWith(saved);
+}
+
+export function restoreTrail(
+  uid: string,
+  journeyId: number,
+  savedPath: string | null
+): JourneyPathPoint[] {
+  const stored = loadTrail(uid, journeyId);
+
+  return stored.length > 0 && !(savedPath ?? '').startsWith(encodePath(stored))
+    ? stored
+    : decodePath(savedPath);
 }

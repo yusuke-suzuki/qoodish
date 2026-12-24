@@ -9,6 +9,7 @@ type ActionResult<T = null> = {
   data?: T | null;
   error?: string;
   gone?: boolean;
+  retry?: boolean;
 };
 
 export async function initJourney(
@@ -75,7 +76,7 @@ export async function startJourney(
 
 export async function finishJourney(
   journeyId: number,
-  encodedPath: string
+  encodedPath: string | null
 ): Promise<ActionResult<Journey>> {
   const { data, error, status } = await apiFetch<Journey>(
     `/me/journeys/${journeyId}/finish`,
@@ -98,6 +99,28 @@ export async function finishJourney(
   }
 
   return { success: true, data };
+}
+
+const PATH_REFUSED_STATUSES = [404, 422];
+
+export async function saveJourneyPath(
+  journeyId: number,
+  encodedPath: string
+): Promise<ActionResult> {
+  const { error, status } = await apiFetch(`/me/journeys/${journeyId}/path`, {
+    method: 'PUT',
+    body: JSON.stringify({ encoded_path: encodedPath })
+  });
+
+  if (error) {
+    return {
+      success: false,
+      error,
+      retry: !PATH_REFUSED_STATUSES.includes(status)
+    };
+  }
+
+  return { success: true };
 }
 
 export async function deleteJourney(journeyId: number): Promise<ActionResult> {
