@@ -9,8 +9,10 @@ import {
   aheadOfSaved,
   deleteTrail,
   loadTrail,
+  loadTrailSavedAt,
   restoreTrail,
-  saveTrail
+  saveTrail,
+  undatedTrail
 } from './journeyTrailStorage.ts';
 import { encodePath } from './polyline.ts';
 
@@ -18,6 +20,7 @@ const TRAIL = [
   { latitude: 35.6586, longitude: 139.7454 },
   { latitude: 35.659, longitude: 139.746 }
 ];
+const SAVED_AT = '2026-01-01T10:00:00.000Z';
 
 describe('journeyTrailStorage', () => {
   let storage: ReturnType<typeof memoryStorage>;
@@ -28,7 +31,7 @@ describe('journeyTrailStorage', () => {
   });
 
   it('round-trips a trail per user and journey', () => {
-    saveTrail('user-1', 1, TRAIL);
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
 
     assert.deepEqual(loadTrail('user-1', 1), TRAIL);
     assert.deepEqual(loadTrail('user-1', 2), []);
@@ -36,7 +39,7 @@ describe('journeyTrailStorage', () => {
   });
 
   it('stores under the versioned key existing trails rely on', () => {
-    saveTrail('user-1', 1, TRAIL);
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
 
     assert.ok(storage.store.has('qoodish.journeyTrail.v1:user-1:1'));
   });
@@ -52,8 +55,8 @@ describe('journeyTrailStorage', () => {
   });
 
   it('deletes only the addressed trail', () => {
-    saveTrail('user-1', 1, TRAIL);
-    saveTrail('user-1', 2, TRAIL);
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
+    saveTrail('user-1', 2, TRAIL, SAVED_AT);
 
     deleteTrail('user-1', 1);
 
@@ -65,7 +68,7 @@ describe('journeyTrailStorage', () => {
     const shorter = encodePath([{ latitude: 35, longitude: 139 }]);
     const longer = [...TRAIL, { latitude: 35.66, longitude: 139.747 }];
 
-    saveTrail('user-1', 1, TRAIL);
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
 
     assert.deepEqual(restoreTrail('user-1', 1, shorter), TRAIL);
     assert.deepEqual(
@@ -81,7 +84,7 @@ describe('journeyTrailStorage', () => {
       { latitude: 34.2, longitude: 135.2 }
     ]);
 
-    saveTrail('user-1', 1, TRAIL);
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
 
     assert.deepEqual(restoreTrail('user-1', 1, apart), TRAIL);
     assert.equal(aheadOfSaved(TRAIL, apart), false);
@@ -94,11 +97,37 @@ describe('journeyTrailStorage', () => {
     assert.deepEqual(restoreTrail('user-2', 1, null), []);
   });
 
+  it('remembers when the trail was last stored, until it is deleted', () => {
+    assert.equal(loadTrailSavedAt('user-1', 1), null);
+
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
+
+    assert.equal(loadTrailSavedAt('user-1', 1), SAVED_AT);
+
+    deleteTrail('user-1', 1);
+
+    assert.equal(loadTrailSavedAt('user-1', 1), null);
+  });
+
+  it('tells a trail stored without a time', () => {
+    window.localStorage.setItem(
+      'qoodish.journeyTrail.v1:user-1:1',
+      JSON.stringify(TRAIL)
+    );
+
+    assert.equal(undatedTrail('user-1', 1), true);
+    assert.equal(undatedTrail('user-1', 2), false);
+
+    saveTrail('user-1', 1, TRAIL, SAVED_AT);
+
+    assert.equal(undatedTrail('user-1', 1), false);
+  });
+
   it('degrades silently when storage access is denied', () => {
     installLocalStorage(throwingStorage());
 
     assert.deepEqual(loadTrail('user-1', 1), []);
-    assert.doesNotThrow(() => saveTrail('user-1', 1, TRAIL));
+    assert.doesNotThrow(() => saveTrail('user-1', 1, TRAIL, SAVED_AT));
     assert.doesNotThrow(() => deleteTrail('user-1', 1));
   });
 });

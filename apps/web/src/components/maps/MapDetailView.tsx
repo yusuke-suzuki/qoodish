@@ -58,6 +58,7 @@ type Props = {
   chapters: Chapter[];
   currentProfile: Profile | null;
   currentJourney: Journey | null;
+  quietSince: string | null;
 };
 
 export default function MapDetailView({
@@ -67,7 +68,8 @@ export default function MapDetailView({
   coauthors,
   chapters,
   currentProfile,
-  currentJourney
+  currentJourney,
+  quietSince
 }: Props) {
   const theme = useTheme();
   const canRecord = useMediaQuery(theme.breakpoints.down('lg'));
@@ -132,6 +134,7 @@ export default function MapDetailView({
     map,
     pins,
     initialJourney: currentJourney,
+    quietSince,
     canRecord,
     onCheckin: handleCheckin,
     onCheckinFailed: handleCheckinFailed,

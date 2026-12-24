@@ -9,12 +9,15 @@ import type {
 import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import {
   INACTIVITY_PAUSE_MS,
+  idleSince,
   imageIdsWith,
   imageIdsWithout,
   isEmptyPlan,
   isInactive,
   isRecording,
+  lastRecordedAt,
   remainingSpots,
+  staleSince,
   withCheckin,
   withDepartures,
   withMilestoneAt,
@@ -355,5 +358,62 @@ describe('checkin image ids', () => {
 
   it('keeps every image when the removed id is absent', () => {
     assert.deepEqual(imageIdsWithout(images, 9), [5, 6, 7]);
+  });
+});
+
+describe('lastRecordedAt', () => {
+  it('takes the latest of the start, the trail and the check-ins', () => {
+    const journey = {
+      ...buildJourney([buildCheckin(1, '2026-08-01T03:00:00Z')]),
+      updated_at: '2026-08-01T02:00:00Z'
+    };
+
+    assert.equal(lastRecordedAt(journey), '2026-08-01T03:00:00Z');
+    assert.equal(
+      lastRecordedAt({ ...journey, updated_at: '2026-08-01T04:00:00Z' }),
+      '2026-08-01T04:00:00Z'
+    );
+  });
+
+  it('has nothing for a journey that is not under way', () => {
+    const journey = buildJourney([]);
+
+    assert.equal(lastRecordedAt({ ...journey, started_at: null }), null);
+    assert.equal(
+      lastRecordedAt({ ...journey, finished_at: '2026-08-02T00:00:00Z' }),
+      null
+    );
+  });
+});
+
+describe('staleSince', () => {
+  const journey = buildJourney([]);
+  const startedAt = Date.parse('2026-08-01T00:00:00Z');
+
+  it('turns stale once nothing was recorded for the pause threshold', () => {
+    assert.equal(
+      staleSince(journey, startedAt + INACTIVITY_PAUSE_MS - 1),
+      null
+    );
+    assert.equal(
+      staleSince(journey, startedAt + INACTIVITY_PAUSE_MS),
+      '2026-08-01T00:00:00Z'
+    );
+  });
+});
+
+describe('idleSince', () => {
+  const storedAt = '2026-08-01T05:00:00Z';
+
+  it('turns idle once the pause threshold has passed since the time', () => {
+    const later = Date.parse(storedAt) + INACTIVITY_PAUSE_MS;
+
+    assert.equal(idleSince(storedAt, later - 1), false);
+    assert.equal(idleSince(storedAt, later), true);
+  });
+
+  it('holds nothing against a time that is missing or not a date', () => {
+    assert.equal(idleSince(null, 0), true);
+    assert.equal(idleSince('not a date', 0), true);
   });
 });

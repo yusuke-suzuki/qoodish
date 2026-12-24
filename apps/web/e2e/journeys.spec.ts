@@ -1,7 +1,11 @@
 import { expect, test } from './fixtures.ts';
 import { createPrivateMap } from './forms.ts';
+import { returnToMapLater } from './quietJourney.ts';
 
+const NINE_HOURS_MS = 9 * 60 * 60 * 1000;
 const CACHED_FIX_MAX_AGE_MS = 10_000;
+const PAUSED_AFTER_A_BREAK =
+  'Recording was paused after a long break. Resume it when you set off again.';
 
 // A journey records where the device is, from the moment it starts.
 test.use({
@@ -100,5 +104,71 @@ test('keeps the route of a journey in progress on the server', async ({
   // A streamed copy of the page can stay behind, hidden.
   await expect(
     page.getByRole('heading', { name: '0.2', exact: true })
+  ).toBeVisible();
+});
+
+test('opens a journey left open paused', async ({ page, signIn, isMobile }) => {
+  test.skip(!isMobile, 'only a phone records a journey');
+
+  const mapName = `E2E map ${Date.now()}`;
+
+  await signIn('/en');
+  await createPrivateMap(page, mapName);
+
+  await page.getByRole('button', { name: 'Start your journey' }).click();
+  await page
+    .getByRole('dialog', { name: 'Start your journey' })
+    .getByRole('button', { name: 'Start your journey' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'On a journey' })
+  ).toBeVisible();
+
+  await returnToMapLater(page, mapName, NINE_HOURS_MS);
+
+  await expect(page.getByText(PAUSED_AFTER_A_BREAK)).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Recording paused' })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'On a journey' })).toBeHidden();
+});
+
+test('ignores a device clock set hours ahead', async ({
+  page,
+  signIn,
+  isMobile
+}) => {
+  test.skip(!isMobile, 'only a phone records a journey');
+
+  const mapName = `E2E map ${Date.now()}`;
+
+  await signIn('/en');
+  await createPrivateMap(page, mapName);
+
+  await page.getByRole('button', { name: 'Start your journey' }).click();
+  await page
+    .getByRole('dialog', { name: 'Start your journey' })
+    .getByRole('button', { name: 'Start your journey' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'On a journey' })
+  ).toBeVisible();
+
+  const mapPath = new URL(page.url()).pathname;
+
+  await page.goto('/en');
+  await page.clock.install({ time: Date.now() + NINE_HOURS_MS });
+  await page.goto(mapPath);
+
+  await page.waitForTimeout(5_000);
+  await expect(
+    page.getByRole('button', { name: 'On a journey' })
+  ).toBeVisible();
+  await expect(page.getByText(PAUSED_AFTER_A_BREAK)).toBeHidden();
+
+  await returnToMapLater(page, mapName, NINE_HOURS_MS);
+
+  await expect(
+    page.getByRole('button', { name: 'Recording paused' })
   ).toBeVisible();
 });

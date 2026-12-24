@@ -96,6 +96,32 @@ export function isInactive(
   return now - lastPositionAt >= INACTIVITY_PAUSE_MS;
 }
 
+export function lastRecordedAt(journey: Journey): string | null {
+  if (!journey.started_at || journey.finished_at) {
+    return null;
+  }
+
+  return [
+    journey.started_at,
+    journey.updated_at,
+    ...journey.checkins.map((checkin) => checkin.checked_in_at)
+  ].reduce((latest, time) =>
+    Date.parse(time) > Date.parse(latest) ? time : latest
+  );
+}
+
+export function staleSince(journey: Journey, now: number): string | null {
+  const last = lastRecordedAt(journey);
+
+  return last && idleSince(last, now) ? last : null;
+}
+
+export function idleSince(time: string | null, now: number): boolean {
+  const at = time ? Date.parse(time) : Number.NaN;
+
+  return !Number.isFinite(at) || now - at >= INACTIVITY_PAUSE_MS;
+}
+
 export function isEmptyPlan(journey: Journey): boolean {
   return (
     !journey.started_at &&

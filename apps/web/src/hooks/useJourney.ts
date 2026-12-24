@@ -52,6 +52,7 @@ import {
   savePaused
 } from '../utils/journeyPauseStorage.ts';
 import {
+  idleSince,
   imageIdsWith,
   imageIdsWithout,
   isEmptyPlan,
@@ -79,8 +80,10 @@ import {
 import {
   aheadOfSaved,
   deleteTrail,
+  loadTrailSavedAt,
   restoreTrail,
-  saveTrail
+  saveTrail,
+  undatedTrail
 } from '../utils/journeyTrailStorage.ts';
 import { sendablePath } from '../utils/polyline.ts';
 import { retryUnconfirmed } from '../utils/unconfirmedRetry.ts';
@@ -165,6 +168,7 @@ type Args = {
   map: AppMap;
   pins: Pin[];
   initialJourney: Journey | null;
+  quietSince: string | null;
   canRecord: boolean;
   onCheckin: (pin: Pin) => void;
   onCheckinFailed: (pin: Pin) => void;
@@ -183,6 +187,7 @@ export default function useJourney({
   map,
   pins,
   initialJourney,
+  quietSince,
   canRecord,
   onCheckin,
   onCheckinFailed,
@@ -230,7 +235,7 @@ export default function useJourney({
   const dismissedRef = useRef<ReadonlySet<number>>(new Set());
 
   const trailSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trailDirtyRef = useRef(false);
+  const trailGainedAtRef = useRef<string | null>(null);
   const pathSyncRef = useRef<PathSync>(freshPathSync());
 
   const commitJourney = (next: Journey | null) => {
@@ -249,7 +254,7 @@ export default function useJourney({
       trailSaveRef.current = null;
     }
 
-    trailDirtyRef.current = false;
+    trailGainedAtRef.current = null;
   }, []);
 
   const syncPath = useCallback((immediate: boolean) => {
@@ -332,14 +337,14 @@ export default function useJourney({
   }, []);
 
   const flushTrail = useCallback(() => {
-    const dirty = trailDirtyRef.current;
+    const gainedAt = trailGainedAtRef.current;
 
     discardTrailSave();
 
     const current = journeyRef.current;
 
-    if (dirty && uid && current) {
-      saveTrail(uid, current.id, trailRef.current);
+    if (gainedAt && uid && current) {
+      saveTrail(uid, current.id, trailRef.current, gainedAt);
       syncPath(false);
     }
   }, [uid, discardTrailSave, syncPath]);
@@ -348,7 +353,7 @@ export default function useJourney({
     trailRef.current = points;
     setTrail(points);
 
-    trailDirtyRef.current = true;
+    trailGainedAtRef.current = new Date().toISOString();
     pathSyncRef.current.unsynced = true;
 
     if (trailSaveRef.current === null) {
@@ -408,6 +413,9 @@ export default function useJourney({
     [uid]
   );
 
+  const notifyPaused = useEffectEvent(onPaused);
+  const quietOnServer = useEffectEvent(() => quietSince !== null);
+
   // Must run before the watch effect below registers: a position delivered
   // while the stored trail is not yet hydrated would make commitTrail
   // overwrite it with a single fresh point.
@@ -423,16 +431,28 @@ export default function useJourney({
       trailRef.current = stored;
       setTrail(stored);
 
+      const savedAt = loadTrailSavedAt(uid, current.id);
+      const undated = undatedTrail(uid, current.id);
+
+      const quiet =
+        !undated && quietOnServer() && idleSince(savedAt, Date.now());
+
       if (aheadOfSaved(stored, current.encoded_path)) {
         pathSyncRef.current.unsynced = true;
         syncPath(true);
       }
 
       const storedPaused = loadPaused(uid, current.id);
-      pausedRef.current = storedPaused;
-      setPaused(storedPaused);
+
+      if (quiet && !storedPaused) {
+        commitPaused(true);
+        notifyPaused('inactivity');
+      } else {
+        pausedRef.current = storedPaused;
+        setPaused(storedPaused);
+      }
     }
-  }, [uid, syncPath]);
+  }, [uid, syncPath, commitPaused]);
 
   const commitCheckin = (journeyId: number, next: JourneyCheckin) => {
     const latest = journeyRef.current;
@@ -719,8 +739,6 @@ export default function useJourney({
 
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
-
-  const notifyPaused = useEffectEvent(onPaused);
 
   // A journey left running overnight would keep the device fixing positions
   // for nothing, so a long gap without a fix stops it until the traveller
