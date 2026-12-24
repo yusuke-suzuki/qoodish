@@ -1541,8 +1541,6 @@ describe('journey writes', () => {
       )
     ).toBe(path);
 
-    // An older, shorter copy from another device does not replace it, nor
-    // count as something recorded.
     const before = (await journeyRow(journeyId))?.updatedAt;
 
     expect((await save({ encoded_path: 'a~l~F' })).status).toBe(204);
@@ -1554,7 +1552,6 @@ describe('journey writes', () => {
     ).toBe(path);
     expect((await journeyRow(journeyId))?.updatedAt).toBe(before);
 
-    // Nor does a longer copy recorded apart from it, as on a second device.
     expect((await save({ encoded_path: '_p~iF~ps|U_ulLnnqC' })).status).toBe(
       204
     );
@@ -1573,8 +1570,6 @@ describe('journey writes', () => {
     });
     expect(recorded.body.updated_at >= recorded.body.started_at).toBe(true);
 
-    // Finishing with an older copy, as from a browser that fell behind,
-    // keeps the longer path too.
     const finished = await send(
       'POST',
       `/me/journeys/${journeyId}/finish`,
@@ -1613,7 +1608,6 @@ describe('journey writes', () => {
       )
     ).toBe(Date.parse(recordedAt));
 
-    // A device clock set ahead dates the copy no later than now.
     expect(
       (
         await save({
@@ -1628,7 +1622,6 @@ describe('journey writes', () => {
       )
     ).toBeLessThanOrEqual(Date.now());
 
-    // Later tests start journeys on the same map.
     await send('POST', `/me/journeys/${journeyId}/finish`, 'alice', {});
   });
 

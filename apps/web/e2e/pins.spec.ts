@@ -22,8 +22,7 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
   const addToMap = page.getByRole('button', { name: 'Add to this map' });
   const map = page.locator('.gm-style').first();
 
-  // The map ignores a click until its first idle, which nothing on the page
-  // announces.
+  // The map ignores clicks until its first idle, which nothing announces.
   await expect(async () => {
     await map.click({ button: 'right' });
     await expect(addToMap).toBeVisible({ timeout: 1000 });
@@ -69,8 +68,6 @@ test('adds a place clicked on the map', async ({ page, signIn }) => {
     throw new Error('The map takes no room on the page.');
   }
 
-  // The map opens on Tokyo Station, so some point of a grid inside the
-  // controls along its edges lands on a place.
   const points = [1, 2, 3, 4].flatMap((row) =>
     [1, 2, 3, 4].map((column) => ({
       x: (box.width * column) / 5,
@@ -78,12 +75,9 @@ test('adds a place clicked on the map', async ({ page, signIn }) => {
     }))
   );
 
-  // The map ignores a click until its first idle, which nothing on the page
-  // announces.
+  // The map ignores clicks until its first idle, which nothing announces.
   await expect(async () => {
     for (const position of points) {
-      // A point under the page's own controls refuses the click, which
-      // would otherwise wait for the whole test.
       const clicked = await map
         .click({ position, timeout: 2000 })
         .then(() => true)
@@ -113,7 +107,7 @@ test('adds a place clicked on the map', async ({ page, signIn }) => {
     const name = dialog.getByLabel('Name');
 
     await expect(name).not.toHaveValue('');
-    // A place's own name can run past the 30 characters a pin's name allows.
+    // Google's name for a place can run past the 30 characters a pin allows.
     await name.fill(`E2E place ${Date.now()}`);
     await dialog
       .getByRole('textbox', { name: 'Leave what makes this place special' })

@@ -1150,13 +1150,9 @@ export default function useJourney({
     }
 
     const points = trailRef.current;
-    // A request that never reaches the server rejects instead of answering,
-    // and the dialog would otherwise sit there with nothing said.
     const result = await finishJourney(current.id, sendablePath(points)).catch(
       () => unanswered
     );
-    // Sent again after a lost answer, the finish finds nothing left to end,
-    // and the journey's own page shows what became of it.
     const finished = result.gone ? current : result.data;
 
     if (!finished) {
@@ -1167,8 +1163,6 @@ export default function useJourney({
     // A pending write would put the finished trail straight back.
     discardTrailSave();
 
-    // A journey gone without this finish, as when it was removed elsewhere,
-    // keeps this browser's copy for the journey to come back to.
     if (!result.gone) {
       deleteTrail(uid, current.id);
       deletePaused(uid, current.id);

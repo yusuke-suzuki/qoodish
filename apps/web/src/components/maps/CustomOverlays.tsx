@@ -222,9 +222,7 @@ function CustomOverlays({
     setPinnedPosition(null);
   };
 
-  // `replace` triggers an RSC refetch that hands down a freshly fetched `map`
-  // object, so keying this effect on `map` alone would re-run it forever.
-  // Track the place the URL was last synced to and skip repeats.
+  // An RSC refetch hands down a new `map` object on every `replace`.
   const lastSyncedPlaceRef = useRef<PlaceSelection | null>(null);
   const placeLookupRef = useRef(0);
   const lastLookupRef = useRef<{
@@ -282,7 +280,7 @@ function CustomOverlays({
     }
   });
 
-  // A visitor who cannot add the place has no use for its billed lookup.
+  // Google bills each place lookup.
   useEffect(() => {
     if (!googleMap) {
       return;

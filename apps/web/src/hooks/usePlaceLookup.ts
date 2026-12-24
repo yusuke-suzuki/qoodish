@@ -2,8 +2,7 @@ import { importLibrary } from '@googlemaps/js-api-loader';
 import { useParams } from 'next/navigation';
 import { toLocale } from '../utils/locales.ts';
 
-// displayName bills the lookup as Place Details Pro, but a clicked place has
-// no prediction to take the name from, as a searched one does.
+// Requesting displayName bills the lookup as Place Details Pro.
 const PLACE_FIELDS = ['displayName', 'location', 'formattedAddress'];
 
 export function usePlaceLookup() {
