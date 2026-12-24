@@ -86,8 +86,6 @@ export async function finishJourney(
     }
   );
 
-  // A finish sent again after its answer was lost finds the journey ended
-  // already, or removed, and either way nothing is left to finish.
   if (error) {
     return status === 404
       ? { success: false, error, gone: true }

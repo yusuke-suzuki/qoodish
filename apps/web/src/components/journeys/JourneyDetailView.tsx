@@ -440,8 +440,6 @@ export default function JourneyDetailView({
         : ''
     ).catch(() => ({ success: false, error: undefined, gone: false }));
 
-    // Sent again after a lost answer, the finish finds nothing left to end,
-    // and the refreshed page shows what became of the journey.
     if (!success && !gone) {
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
         variant: 'error'
@@ -449,8 +447,6 @@ export default function JourneyDetailView({
       return false;
     }
 
-    // A journey gone without this finish, as when it was removed elsewhere,
-    // keeps this browser's copy for the journey to come back to.
     if (uid && !gone) {
       deleteTrail(uid, journey.id);
       deletePaused(uid, journey.id);

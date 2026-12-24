@@ -8,7 +8,6 @@ const CACHED_FIX_MAX_AGE_MS = 10_000;
 const PAUSED_AFTER_A_BREAK =
   'Recording was paused after a long break. Resume it when you set off again.';
 
-// A journey records where the device is, from the moment it starts.
 test.use({
   geolocation: { latitude: 35.6812, longitude: 139.7671 },
   permissions: ['geolocation']
@@ -41,8 +40,6 @@ test('ends a journey after a failed attempt', async ({
   const dialog = page.getByRole('dialog', { name: 'End the journey' });
   const end = dialog.getByRole('button', { name: 'End the journey' });
 
-  // A request that never reaches the server must still say so, and leave the
-  // traveller a way to try again.
   await context.setOffline(true);
   await end.click();
 
