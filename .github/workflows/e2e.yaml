@@ -11,9 +11,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - build: before
-            ref: master
-            tests: .
           - build: pr1525
             ref: fix/checkin-note-offline
             tests: note
