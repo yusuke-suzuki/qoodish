@@ -110,6 +110,23 @@ test('edit', async ({ page, signIn }) => {
   console.log('after x', JSON.stringify(await pin.inputValue()));
   await pin.fill('ない');
   await shoot('8-no-match');
+  await pin.press('Enter');
+  await page.waitForTimeout(500);
+  console.log('after enter', await dialog.isVisible());
+  await pin.press('Escape');
+  console.log('escape 1', JSON.stringify(await pin.inputValue()));
+  await pin.press('Escape');
+  console.log('escape 2', JSON.stringify(await pin.inputValue()));
+  await pin.fill('ない');
+  await dialog.getByLabel('日時').click();
+  console.log('blur empty', JSON.stringify(await pin.inputValue()));
+  await pin.fill('川沿い');
+  await pin.press('ArrowDown');
+  await pin.press('Enter');
+  console.log('chosen', JSON.stringify(await pin.inputValue()));
+  await pin.fill('ない');
+  await dialog.getByLabel('日時').click();
+  console.log('blur chosen', JSON.stringify(await pin.inputValue()));
 
   await page.goto('/ja/journeys');
   await settle(page);
@@ -139,4 +156,17 @@ test('edit', async ({ page, signIn }) => {
   await settle(page);
   await page.getByRole('combobox', { name: 'ピンを選択' }).click();
   await shoot('11-desktop');
+});
+
+test('past without waiting', async ({ page, signIn }) => {
+  test.setTimeout(30_000);
+  await signIn('/en');
+  await recordJourney(page);
+  await page.goto('/en/journeys');
+  await page.getByRole('button', { name: 'Record a past journey' }).click();
+  await page.waitForTimeout(3000);
+  console.log(
+    'opened without waiting',
+    await page.getByRole('dialog', { name: 'Record a past journey' }).count()
+  );
 });

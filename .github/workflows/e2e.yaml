@@ -13,7 +13,7 @@ jobs:
         include:
           - build: pr1526
             ref: feat/checkin-time-edit
-            tests: edit
+            tests: edit|past
     permissions:
       contents: read
     defaults:
@@ -69,11 +69,12 @@ jobs:
         env:
           SHOTS_BUILD: ${{ matrix.build }}
         run: |
-          pnpm e2e shots --project=mobile -g '${{ matrix.tests }}' --retries=0 --reporter=list
+          pnpm e2e shots pastJourney --project=mobile -g '${{ matrix.tests }}' --retries=0 --reporter=list
 
       - name: Print the screenshots
         if: always()
         run: |
+          find test-results -name error-context.md -exec cat {} +
           for file in shots/*.png; do
             echo "@@BEGIN $(basename "$file")"
             base64 -w 4000 "$file"
