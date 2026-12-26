@@ -31,6 +31,16 @@ function fitIntoView(map: google.maps.Map, popup: HTMLElement) {
   );
 }
 
+// panBy adds to a pan still under way, while the popup is measured where it
+// has got to so far.
+function stopPan(map: google.maps.Map) {
+  const center = map.getCenter();
+
+  if (center) {
+    map.setCenter(center);
+  }
+}
+
 type Props = {
   children: (closeButton: ReactNode) => ReactNode;
   label: string;
@@ -154,9 +164,10 @@ function BrowserMapPopup({
     fitIntoView(map, content);
   });
 
-  const refit = useEffectEvent((map: google.maps.Map) =>
-    fitIntoView(map, content)
-  );
+  const refit = useEffectEvent((map: google.maps.Map) => {
+    stopPan(map);
+    fitIntoView(map, content);
+  });
 
   // The Maps API lays out its controls once the map has loaded, which can
   // be long after the popup opened over the space they take.
@@ -340,13 +351,7 @@ function BrowserMapPopup({
         style={{
           transformOrigin: `50% calc(100% + ${ARROW_SIZE / Math.SQRT2}px)`
         }}
-        onEntering={() => {
-          (((window as any).__diag ??= []) as any[]).push(['entering', performance.now()]);
-          dialogRef.current?.focus({ preventScroll: true });
-        }}
-        onEntered={() => {
-          (((window as any).__diag ??= []) as any[]).push(['entered', performance.now()]);
-        }}
+        onEntering={() => { (((window as any).__diag ??= []) as any[]).push(['entering', performance.now()]); dialogRef.current?.focus({ preventScroll: true }); }}
         onExited={() => {
           setShownPosition(null);
           setLaidOutKey(null);

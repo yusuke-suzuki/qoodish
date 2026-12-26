@@ -87,7 +87,6 @@ function CustomOverlays({
     name: string | null;
   } | null>(null);
   const [currentPlace, setCurrentPlace] = useState<OpenedPlace | null>(null);
-  const currentPlaceRef = useRef(currentPlace);
   const [pinnedPosition, setPinnedPosition] =
     useState<google.maps.LatLng | null>(null);
 
@@ -149,6 +148,8 @@ function CustomOverlays({
 
     if (opened.pinId !== null) {
       changeSpread(opened.groupId);
+      setCurrentPlace(null);
+      setPinnedPosition(null);
     }
   }
 
@@ -220,17 +221,13 @@ function CustomOverlays({
     setCreatePinDialogOpen(false);
   };
 
-  const showPlace = (place: OpenedPlace | null) => {
-    currentPlaceRef.current = place;
-    setCurrentPlace(place);
-  };
+  // Replaces the given place only while it is still the one open, as a click
+  // on another place opens that one before the popup hears of the click.
+  const replacePlace = (from: OpenedPlace | null, to: OpenedPlace | null) =>
+    setCurrentPlace((current) => (current === from ? to : current));
 
   const handlePlaceClose = () => {
-    const replaced = currentPlaceRef.current !== currentPlace;
-
-    if (!replaced) {
-      showPlace(null);
-    }
+    replacePlace(currentPlace, null);
   };
 
   const handlePinnedPositionClose = () => {
@@ -249,7 +246,7 @@ function CustomOverlays({
       return;
     }
 
-    showPlace({ position, selection });
+    setCurrentPlace({ position, selection });
     setPinnedPosition(null);
 
     if (map) {
@@ -274,25 +271,21 @@ function CustomOverlays({
       const opened = { position, selection: null };
 
       lastLookupRef.current = lookup;
-      showPlace(opened);
+      setCurrentPlace(opened);
 
       try {
         const place = await lookup.place;
         (((window as any).__diag ??= []) as any[]).push(['fetched', performance.now(), { id: placeId }]);
 
-        if (currentPlaceRef.current === opened) {
-          showPlace({
-            position,
-            selection: { place, name: place.displayName ?? null }
-          });
-        }
+        replacePlace(opened, {
+          position,
+          selection: { place, name: place.displayName ?? null }
+        });
       } catch {
+        replacePlace(opened, null);
+
         if (lastLookupRef.current === lookup) {
           lastLookupRef.current = null;
-        }
-
-        if (currentPlaceRef.current === opened) {
-          showPlace(null);
           enqueueSnackbar(dictionary['an error occurred'], {
             variant: 'error'
           });
@@ -303,7 +296,7 @@ function CustomOverlays({
 
   const handleMapRightClick = useEffectEvent(
     (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) => {
-      showPlace(null);
+      setCurrentPlace(null);
       setPinnedPosition(event.latLng);
 
       if (pinDetailsOpen) {
@@ -311,19 +304,6 @@ function CustomOverlays({
       }
     }
   );
-
-  const closeOtherPopups = useEffectEvent(() => {
-    showPlace(null);
-    setPinnedPosition(null);
-  });
-
-  const openedPinId = opened.pinId;
-
-  useEffect(() => {
-    if (openedPinId !== null) {
-      closeOtherPopups();
-    }
-  }, [openedPinId]);
 
   // Google bills each place lookup.
   useEffect(() => {
@@ -353,11 +333,7 @@ function CustomOverlays({
     const handleMapClick = (
       event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
     ) => {
-      (((window as any).__diag ??= []) as any[]).push([
-        'mapclick',
-        performance.now(),
-        { id: 'placeId' in event ? event.placeId : null, loc: event.latLng?.toJSON() }
-      ]);
+      (((window as any).__diag ??= []) as any[]).push(['mapclick', performance.now(), { id: 'placeId' in event ? event.placeId : null, loc: event.latLng?.toJSON() }]);
       if ('placeId' in event) {
         // Google's own info window would open over ours.
         event.stop();
