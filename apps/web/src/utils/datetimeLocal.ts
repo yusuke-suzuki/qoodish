@@ -14,3 +14,12 @@ export function fromDatetimeLocal(value: string, earliest?: string): string {
 
   return new Date(value).toISOString();
 }
+
+export type DatetimeLocalRange = { min: string | undefined; max: string };
+
+export function isWithinRange(
+  value: string,
+  { min, max }: DatetimeLocalRange
+): boolean {
+  return Boolean(value) && (!min || value >= min) && value <= max;
+}
