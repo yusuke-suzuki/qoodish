@@ -340,7 +340,7 @@ function BrowserMapPopup({
         style={{
           transformOrigin: `50% calc(100% + ${ARROW_SIZE / Math.SQRT2}px)`
         }}
-        onEntering={() => { (((window as any).__diag ??= []) as any[]).push(['entering', performance.now()]); dialogRef.current?.focus({ preventScroll: true }); }}
+        onEntering={() => dialogRef.current?.focus({ preventScroll: true })}
         onExited={() => {
           setShownPosition(null);
           setLaidOutKey(null);

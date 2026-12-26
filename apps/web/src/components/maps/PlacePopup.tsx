@@ -39,8 +39,10 @@ function PlacePopup({
   const name = shown.selection?.name ?? null;
 
   const handleCreatePinClick = () => {
-    if (place?.location) {
-      onCreatePinClick(place.location.toJSON(), name);
+    const pinPosition = place?.location?.toJSON() ?? shown.position;
+
+    if (pinPosition) {
+      onCreatePinClick(pinPosition, name);
     }
 
     onClose();
