@@ -39,7 +39,6 @@ import {
   Menu,
   Paper,
   Stack,
-  TextField,
   Typography
 } from '@mui/material';
 import type {
@@ -72,6 +71,7 @@ import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import type { Chapter } from '../../lib/chapters.ts';
 import {
   fromDatetimeLocal,
+  isWithinRange,
   toDatetimeLocal
 } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
@@ -101,6 +101,7 @@ import NoContents from '../common/NoContents.tsx';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
+import CheckinTimeField from './CheckinTimeField.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
 import JourneyMap from './JourneyMap.tsx';
 import PinPickerDialog from './PinPickerDialog.tsx';
@@ -321,11 +322,6 @@ export default function JourneyDetailView({
       ? toDatetimeLocal(journey.finished_at)
       : toDatetimeLocal(new Date().toISOString())
   };
-
-  const pendingTimeValid =
-    Boolean(pendingTime) &&
-    (!timeRange.min || pendingTime >= timeRange.min) &&
-    pendingTime <= timeRange.max;
 
   const handleConfirmCheckin = async () => {
     if (!pendingPin) {
@@ -943,17 +939,10 @@ export default function JourneyDetailView({
           <Typography variant="subtitle1" sx={{ mb: 2 }}>
             {pendingPin?.name}
           </Typography>
-          <TextField
-            fullWidth
-            type="datetime-local"
-            label={dictionary['checkin time']}
+          <CheckinTimeField
             value={pendingTime}
-            error={Boolean(pendingTime) && !pendingTimeValid}
-            onChange={(event) => setPendingTime(event.target.value)}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { min: timeRange.min, max: timeRange.max }
-            }}
+            range={timeRange}
+            onChange={setPendingTime}
           />
         </DialogContent>
         <DialogActions>
@@ -963,7 +952,7 @@ export default function JourneyDetailView({
           <Button
             variant="contained"
             loading={addingCheckin}
-            disabled={!pendingTimeValid}
+            disabled={!isWithinRange(pendingTime, timeRange)}
             onClick={handleConfirmCheckin}
           >
             {dictionary.add}
