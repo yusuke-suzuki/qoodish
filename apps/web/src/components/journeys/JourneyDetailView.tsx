@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Delete,
   DirectionsWalk,
-  EditLocationAlt,
+  Edit,
   HistoryEdu,
   MoreVert,
   Place,
@@ -102,6 +102,7 @@ import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
 import CheckinTimeField from './CheckinTimeField.tsx';
+import EditCheckinDialog from './EditCheckinDialog.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
 import JourneyMap from './JourneyMap.tsx';
 import PinPickerDialog from './PinPickerDialog.tsx';
@@ -155,7 +156,8 @@ export default function JourneyDetailView({
   const [ended, setEnded] = useState(false);
   const { writingId, write } = useWriteJourneyChapter();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [repinning, setRepinning] = useState<JourneyCheckin | null>(null);
+  const [editing, setEditing] = useState<JourneyCheckin | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [savingCheckinIds, setSavingCheckinIds] = useState<ReadonlySet<number>>(
     () => new Set()
   );
@@ -301,20 +303,17 @@ export default function JourneyDetailView({
       return false;
     });
 
-  const handleClosePicker = () => {
-    setPickerOpen(false);
-    setRepinning(null);
+  const handleEdit = (checkin: JourneyCheckin) => {
+    if (removingCheckinIdsRef.current.has(checkin.id)) {
+      return;
+    }
+
+    setEditing(checkin);
+    setEditOpen(true);
   };
 
   const handleSelectPin = (pin: Pin) => {
     setPickerOpen(false);
-
-    if (repinning) {
-      setRepinning(null);
-      saveCheckin(repinning, () => ({ pin_id: pin.id }));
-      return;
-    }
-
     setPendingPin(pin);
     setLatestTime(journey.finished_at ?? new Date().toISOString());
 
@@ -542,6 +541,15 @@ export default function JourneyDetailView({
 
   const formatDateTime = (value: string) =>
     formatLocal(value, DATE_TIME_OPTIONS);
+
+  const lastDay =
+    journey.finished_at ?? sortedCheckins.at(-1)?.checked_in_at ?? null;
+  const formatCheckinTime =
+    journey.started_at &&
+    lastDay &&
+    formatDay(journey.started_at) !== formatDay(lastDay)
+      ? formatDateTime
+      : formatTime;
 
   const startFormatted = journey.started_at
     ? formatDateTime(journey.started_at)
@@ -772,21 +780,19 @@ export default function JourneyDetailView({
                             display: 'block'
                           }}
                         >
-                          {formatTime(checkin.checked_in_at)}
+                          {formatCheckinTime(checkin.checked_in_at)}
                         </Typography>
                       </Box>
 
-                      {checkin.origin === 'manual' &&
-                        map &&
-                        pins.length > 0 && (
-                          <IconButton
-                            size="small"
-                            aria-label={dictionary['change pin']}
-                            onClick={() => setRepinning(checkin)}
-                          >
-                            <EditLocationAlt fontSize="small" />
-                          </IconButton>
-                        )}
+                      {checkin.origin === 'manual' && (
+                        <IconButton
+                          size="small"
+                          aria-label={dictionary.edit}
+                          onClick={() => handleEdit(checkin)}
+                        >
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      )}
 
                       <IconButton
                         size="small"
@@ -956,12 +962,33 @@ export default function JourneyDetailView({
       />
 
       <PinPickerDialog
-        open={pickerOpen || repinning !== null}
-        onClose={handleClosePicker}
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
         onSelect={handleSelectPin}
         pins={pins}
         usedPinIds={usedPinIds}
       />
+
+      {editing && (
+        <EditCheckinDialog
+          key={editing.id}
+          open={editOpen}
+          checkin={editing}
+          startedAt={journey.started_at}
+          finishedAt={journey.finished_at}
+          pins={pins}
+          usedPinIds={
+            new Set(
+              checkins
+                .filter(({ id }) => id !== editing.id)
+                .map((checkin) => checkin.pin_id)
+            )
+          }
+          onSave={(changes) => saveChanges(editing, changes)}
+          onClose={() => setEditOpen(false)}
+          onExited={() => setEditing(null)}
+        />
+      )}
 
       <Dialog
         open={Boolean(pendingPin)}
