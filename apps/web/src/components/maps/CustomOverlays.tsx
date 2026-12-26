@@ -222,22 +222,24 @@ function CustomOverlays({
     setPinnedPosition(null);
   };
 
-  // An RSC refetch hands down a new `map` object on every `replace`.
-  const lastSyncedPlaceRef = useRef<PlaceSelection | null>(null);
   const placeLookupRef = useRef(0);
   const lastLookupRef = useRef<{
     placeId: string;
     place: Promise<google.maps.places.Place>;
   } | null>(null);
 
-  const showPlaceInView = (selection: PlaceSelection) => {
-    lastSyncedPlaceRef.current = selection;
-    setCurrentPlace(selection);
-  };
-
   const handlePlaceSearched = (selection: PlaceSelection) => {
     placeLookupRef.current += 1;
     setCurrentPlace(selection);
+
+    const { location } = selection.place;
+
+    if (map && location) {
+      replace(
+        `${pathname}?lat=${location.lat()}&lng=${location.lng()}&zoom=17`,
+        { scroll: false }
+      );
+    }
   };
 
   const editable = map?.editable ?? false;
@@ -266,7 +268,7 @@ function CustomOverlays({
         return;
       }
 
-      showPlaceInView({ place, name: place.displayName ?? null });
+      setCurrentPlace({ place, name: place.displayName ?? null });
     } catch {
       if (lastLookupRef.current === lookup) {
         lastLookupRef.current = null;
@@ -350,18 +352,6 @@ function CustomOverlays({
       rightCickListener.remove();
     };
   }, [googleMap]);
-
-  useEffect(() => {
-    const location = currentPlace?.place.location;
-
-    if (!googleMap || !map || !location) return;
-    if (lastSyncedPlaceRef.current === currentPlace) return;
-
-    lastSyncedPlaceRef.current = currentPlace;
-    replace(`${pathname}?lat=${location.lat()}&lng=${location.lng()}&zoom=17`, {
-      scroll: false
-    });
-  }, [googleMap, map, currentPlace, pathname, replace]);
 
   return (
     <>
