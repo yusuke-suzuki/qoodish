@@ -26,6 +26,8 @@ async function post(page: Page, path: string, data: object) {
   return (await response.json()) as { id: number };
 }
 
+let bakery = '';
+
 async function recordJourney(page: Page): Promise<string> {
   await createPrivateMap(page, '京都さんぽ');
 
@@ -52,6 +54,7 @@ async function recordJourney(page: Page): Promise<string> {
     longitude: 135.7716
   });
 
+  bakery = `${mapPath}/pins/${walk.id}`;
   await post(page, `/me/journeys/${journey.id}/checkins`, {
     pin_id: walk.id,
     checked_in_at: '2026-05-03T03:30:00.000Z'
@@ -99,4 +102,21 @@ test('edit', async ({ page, signIn }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: '編集', exact: true }).last().click();
   await shoot('6-desktop');
+
+  const cookies = await page.context().cookies();
+  const token = cookies.find(({ name }) => name === '__session')?.value;
+
+  for (const path of [bakery, bakery.replace(/^.*(?=\/pins)/, '')]) {
+    const response = await page.request.delete(`${LOCAL_API_URL}${path}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    console.log('delete', path, response.status());
+  }
+
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.reload();
+  await settle(page);
+  await page.getByRole('button', { name: '編集', exact: true }).last().click();
+  await shoot('7-pin-deleted');
 });
