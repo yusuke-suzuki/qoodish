@@ -45,12 +45,14 @@ import { CHAPTER_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
+import SaveStatusIcon, { type SaveStatus } from '../common/SaveStatusIcon.tsx';
 import PinPickerDialog from '../journeys/PinPickerDialog.tsx';
 import ChapterAuthorCard from './ChapterAuthorCard.tsx';
 import ChapterAuthorHeader from './ChapterAuthorHeader.tsx';
 import ChapterContentEditor from './ChapterContentEditor.tsx';
 import ChapterCover from './ChapterCover.tsx';
 import ChapterMapCard from './ChapterMapCard.tsx';
+import KeptEditsNotice from './KeptEditsNotice.tsx';
 import MapLinkChip from './MapLinkChip.tsx';
 import { $replaceChapterContent } from './replaceChapterContent.ts';
 
@@ -86,9 +88,15 @@ export default function ChapterEditor({
 
   const readPath = `/${lang}/chapters/${initialChapter.id}`;
 
+  const editorRef = useRef<LexicalEditor | null>(null);
+
   const {
     chapter,
     unsaved,
+    saveFailed,
+    editsKept,
+    restoreKeptDraft,
+    discardKeptDraft,
     discarding,
     updateTitle,
     updateContent,
@@ -97,7 +105,13 @@ export default function ChapterEditor({
     discardChapter,
     publishChapter,
     unpublishChapter
-  } = useChapter(initialChapter);
+  } = useChapter(initialChapter, (content) => {
+    const editor = editorRef.current;
+
+    editor?.setEditorState(editor.parseEditorState(JSON.stringify(content)));
+  });
+
+  const locked = discarding || editsKept;
 
   const markerSpots = featureSpots(chapter.map_features);
 
@@ -106,6 +120,15 @@ export default function ChapterEditor({
     : undefined;
 
   const [coverSaving, setCoverSaving] = useState(false);
+
+  let saveStatus: SaveStatus = 'saved';
+
+  if (saveFailed || editsKept) {
+    saveStatus = 'failed';
+  } else if (unsaved || coverSaving) {
+    saveStatus = 'saving';
+  }
+
   const [markerPickerOpen, setMarkerPickerOpen] = useState(false);
 
   const usedPinIds = new Set(
@@ -158,8 +181,6 @@ export default function ChapterEditor({
   const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [unpublishDialogOpen, setUnpublishDialogOpen] = useState(false);
-
-  const editorRef = useRef<LexicalEditor | null>(null);
 
   const handlePublishConfirm = async () => {
     const { success } = await publishChapter();
@@ -242,7 +263,7 @@ export default function ChapterEditor({
       <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
         <ChapterCover
           image={chapter.image}
-          editable={!discarding}
+          editable={!locked}
           onChange={updateCover}
           onSavingChange={setCoverSaving}
         />
@@ -257,12 +278,14 @@ export default function ChapterEditor({
               />
             </Box>
 
+            <SaveStatusIcon status={saveStatus} />
+
             {chapter.status === 'draft' && !isContentEmpty(chapter.content) && (
               <Button
                 size="small"
                 variant="contained"
                 color="secondary"
-                disabled={unsaved || coverSaving || discarding}
+                disabled={unsaved || coverSaving || locked}
                 onClick={() => setPublishDialogOpen(true)}
               >
                 {dictionary.publish}
@@ -275,7 +298,7 @@ export default function ChapterEditor({
                 variant="outlined"
                 color="secondary"
                 startIcon={<CheckCircle />}
-                disabled={discarding}
+                disabled={locked}
                 onClick={() => setUnpublishDialogOpen(true)}
               >
                 {dictionary.published}
@@ -285,18 +308,25 @@ export default function ChapterEditor({
             <IconButton
               size="small"
               aria-label={dictionary.more}
-              disabled={discarding}
+              disabled={locked}
               onClick={(event) => setPageMenuAnchor(event.currentTarget)}
             >
               <MoreVert fontSize="small" />
             </IconButton>
           </Box>
 
+          {editsKept && (
+            <KeptEditsNotice
+              onRestore={restoreKeptDraft}
+              onDiscard={discardKeptDraft}
+            />
+          )}
+
           <TextField
             fullWidth
             variant="standard"
             value={chapter.title}
-            disabled={discarding}
+            disabled={locked}
             placeholder={dictionary['chapter title placeholder']}
             onChange={(event) => updateTitle(event.target.value)}
             slotProps={{
@@ -334,7 +364,7 @@ export default function ChapterEditor({
             placeholder={dictionary['chapter block placeholder']}
             onChange={updateContent}
             editorRef={editorRef}
-            readOnly={discarding}
+            readOnly={locked}
           />
 
           <ChapterMapCard
@@ -358,7 +388,7 @@ export default function ChapterEditor({
                   key={`${spot.name}-${spot.latitude}-${spot.longitude}-${index}`}
                   icon={<Place />}
                   label={spot.name}
-                  disabled={discarding}
+                  disabled={locked}
                   onDelete={() => handleRemoveMarker(index)}
                 />
               ))}
@@ -368,7 +398,7 @@ export default function ChapterEditor({
                   label={dictionary['select pin']}
                   variant="outlined"
                   clickable
-                  disabled={discarding}
+                  disabled={locked}
                   onClick={() => setMarkerPickerOpen(true)}
                 />
               )}
