@@ -1,11 +1,10 @@
-import { ArrowBack, Close, Search, SearchOff } from '@mui/icons-material';
+import { ArrowBack, Search, SearchOff } from '@mui/icons-material';
 import {
   AppBar,
   Box,
   Dialog,
   DialogContent,
   IconButton,
-  InputAdornment,
   List,
   TextField,
   Toolbar,
@@ -18,6 +17,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import { useSiteSearch } from '../../hooks/useSiteSearch.ts';
 import { SEARCH_RESULT_GROUPS } from '../../utils/search.ts';
 import AutocompleteListItem from '../common/AutocompleteListItem.tsx';
+import ClearInputAdornment from '../common/ClearInputAdornment.tsx';
 import NoContents from '../common/NoContents.tsx';
 import SlideUpTransition from '../common/SlideUpTransition.tsx';
 import SearchResultAvatar from './SearchResultAvatar.tsx';
@@ -103,15 +103,7 @@ const SearchDialog = ({ open, onClose }: Props) => {
                 margin: 'none',
                 disableUnderline: true,
                 endAdornment: inputValue && (
-                  <InputAdornment position="end">
-                    <IconButton
-                      edge="end"
-                      onClick={handleClear}
-                      aria-label={dictionary['clear search']}
-                    >
-                      <Close />
-                    </IconButton>
-                  </InputAdornment>
+                  <ClearInputAdornment edge="end" onClear={handleClear} />
                 )
               },
               htmlInput: {
