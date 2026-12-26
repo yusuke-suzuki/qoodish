@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fromDatetimeLocal, toDatetimeLocal } from './datetimeLocal.ts';
+import {
+  fromDatetimeLocal,
+  isWithinRange,
+  toDatetimeLocal
+} from './datetimeLocal.ts';
 
 describe('toDatetimeLocal', () => {
   it('formats the local date and time to the minute', () => {
@@ -68,5 +72,20 @@ describe('fromDatetimeLocal', () => {
       fromDatetimeLocal('2026-05-01T12:34', undefined, start, last, finish),
       last
     );
+  });
+});
+
+describe('isWithinRange', () => {
+  const range = { min: '2026-05-01T09:05', max: '2026-05-01T12:34' };
+
+  it('takes both ends', () => {
+    assert.equal(isWithinRange(range.min, range), true);
+    assert.equal(isWithinRange(range.max, range), true);
+  });
+
+  it('refuses a time outside and an empty field', () => {
+    assert.equal(isWithinRange('2026-05-01T09:04', range), false);
+    assert.equal(isWithinRange('2026-05-01T12:35', range), false);
+    assert.equal(isWithinRange('', range), false);
   });
 });

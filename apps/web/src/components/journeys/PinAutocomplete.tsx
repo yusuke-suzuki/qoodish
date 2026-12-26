@@ -19,6 +19,7 @@ type Props = {
   /** Pins other check-ins already use, marked in the options. */
   usedPinIds: Set<number | null>;
   disabled: boolean;
+  variant?: 'standard' | 'outlined';
   onSelect: (pin: Pin) => void;
 };
 
@@ -27,6 +28,7 @@ export default function PinAutocomplete({
   value,
   usedPinIds,
   disabled,
+  variant = 'standard',
   onSelect
 }: Props) {
   const dictionary = useDictionary();
@@ -35,7 +37,8 @@ export default function PinAutocomplete({
   return (
     <Autocomplete
       fullWidth
-      size="small"
+      autoHighlight
+      size={variant === 'standard' ? 'small' : 'medium'}
       disableClearable={value !== null}
       disabled={disabled}
       options={pins}
@@ -78,7 +81,7 @@ export default function PinAutocomplete({
       renderInput={(params) => (
         <TextField
           {...params}
-          variant="standard"
+          variant={variant}
           label={dictionary['select pin']}
         />
       )}
