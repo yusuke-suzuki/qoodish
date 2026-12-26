@@ -354,7 +354,7 @@ function GoogleMaps({
   };
 
   return (
-    <Box>
+    <Box sx={{ WebkitTapHighlightColor: 'transparent' }}>
       <Box key={generation} ref={mapRef} sx={sx}>
         {failure && (
           <Stack
