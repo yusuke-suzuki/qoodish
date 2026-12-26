@@ -278,6 +278,7 @@ function CustomOverlays({
 
       try {
         const place = await lookup.place;
+        (((window as any).__diag ??= []) as any[]).push(['fetched', performance.now(), { id: placeId }]);
 
         if (currentPlaceRef.current === opened) {
           showPlace({
@@ -331,6 +332,7 @@ function CustomOverlays({
     }
 
     googleMap.setClickableIcons(editable);
+    (window as any).__map = googleMap;
 
     return () => googleMap.setClickableIcons(true);
   }, [googleMap, editable]);
@@ -351,6 +353,11 @@ function CustomOverlays({
     const handleMapClick = (
       event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
     ) => {
+      (((window as any).__diag ??= []) as any[]).push([
+        'mapclick',
+        performance.now(),
+        { id: 'placeId' in event ? event.placeId : null, loc: event.latLng?.toJSON() }
+      ]);
       if ('placeId' in event) {
         // Google's own info window would open over ours.
         event.stop();

@@ -1,14 +1,9 @@
 name: E2E
 on:
-  pull_request:
-    types:
-      - opened
-      - reopened
-      - synchronize
-
-concurrency:
-  group: e2e-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  push:
+    branches:
+      - diag/poi-popup
+      - diag/poi-popup-after
 
 jobs:
   smoke:
@@ -32,6 +27,19 @@ jobs:
         run: |
           pnpm install
 
+      - name: Check the fix without the diagnostics
+        working-directory: .
+        run: |
+          git stash list
+          git fetch --depth=1 origin fix/poi-popup
+          git checkout FETCH_HEAD -- apps/web/src apps/web/e2e/pins.spec.ts
+          mv apps/web/e2e/poiDiag.spec.ts /tmp/
+          set +e
+          pnpm lint; echo "LINT $?"
+          pnpm typecheck; echo "TYPECHECK $?"
+          mv /tmp/poiDiag.spec.ts apps/web/e2e/
+          git checkout HEAD -- apps/web
+
       - name: Install Chromium
         run: |
           pnpm exec playwright install --with-deps chromium
@@ -54,4 +62,4 @@ jobs:
 
       - name: Test the built worker
         run: |
-          pnpm e2e
+          pnpm e2e poiDiag pins --retries=0 --reporter=list

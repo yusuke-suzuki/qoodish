@@ -11,6 +11,7 @@ export function usePlaceLookup() {
 
   return async (placeId: string) => {
     const { Place } = await importLibrary('places');
+    (((window as any).__diag ??= []) as any[]).push(['library', performance.now()]);
 
     const place = new Place({ id: placeId, requestedLanguage: language });
 
