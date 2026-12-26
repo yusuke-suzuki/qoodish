@@ -252,6 +252,10 @@ function CustomOverlays({
     }
 
     const lookupId = ++placeLookupRef.current;
+    const diag = (name: string, data?: unknown) => {
+      // biome-ignore lint: diagnostics
+      ((window as any).__diag ??= []).push([name, performance.now(), data]);
+    };
     const lookup =
       lastLookupRef.current?.placeId === placeId
         ? lastLookupRef.current
@@ -261,6 +265,7 @@ function CustomOverlays({
 
     try {
       const place = await lookup.place;
+      diag('fetched', { id: placeId, loc: place.location?.toJSON() });
 
       if (lookupId !== placeLookupRef.current || !canShowPlace()) {
         return;
@@ -307,6 +312,15 @@ function CustomOverlays({
     const handleMapClick = (
       event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
     ) => {
+      // biome-ignore lint: diagnostics
+      ((window as any).__diag ??= []).push([
+        'mapclick',
+        performance.now(),
+        {
+          id: 'placeId' in event ? event.placeId : null,
+          loc: event.latLng?.toJSON()
+        }
+      ]);
       if ('placeId' in event) {
         // Google's own info window would open over ours.
         event.stop();

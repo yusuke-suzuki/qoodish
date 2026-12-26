@@ -1,14 +1,8 @@
 name: E2E
 on:
-  pull_request:
-    types:
-      - opened
-      - reopened
-      - synchronize
-
-concurrency:
-  group: e2e-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  push:
+    branches:
+      - diag/poi-popup
 
 jobs:
   smoke:
@@ -54,4 +48,4 @@ jobs:
 
       - name: Test the built worker
         run: |
-          pnpm e2e
+          pnpm e2e poiDiag --retries=0 --reporter=list

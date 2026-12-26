@@ -11,6 +11,8 @@ export function usePlaceLookup() {
 
   return async (placeId: string) => {
     const { Place } = await importLibrary('places');
+    // biome-ignore lint: diagnostics
+    ((window as any).__diag ??= []).push(['library', performance.now()]);
 
     const place = new Place({ id: placeId, requestedLanguage: language });
 
