@@ -62,4 +62,4 @@ jobs:
 
       - name: Test the built worker
         run: |
-          pnpm e2e poiDiag pins --retries=0 --reporter=list
+          pnpm e2e poiDiagFlow --retries=0 --reporter=list
