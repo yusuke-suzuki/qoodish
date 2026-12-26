@@ -171,8 +171,8 @@ export default function JourneyDetailView({
 
   const trail = decodePath(journey.encoded_path);
 
-  const sortedCheckins = checkins.toSorted((a, b) =>
-    a.checked_in_at.localeCompare(b.checked_in_at)
+  const sortedCheckins = checkins.toSorted(
+    (a, b) => a.checked_in_at.localeCompare(b.checked_in_at) || a.id - b.id
   );
 
   const checkinSpots = visitedSpots(checkins);
@@ -316,7 +316,7 @@ export default function JourneyDetailView({
 
     setPendingPin(pin);
 
-    const last = checkinsRef.current.at(-1);
+    const last = sortedCheckins.at(-1);
     const seed =
       last?.checked_in_at ??
       journey.finished_at ??
@@ -346,7 +346,9 @@ export default function JourneyDetailView({
 
     const checkedInAt = fromDatetimeLocal(
       pendingTime,
-      journey.started_at ?? undefined
+      sortedCheckins.at(-1)?.checked_in_at,
+      journey.started_at,
+      journey.finished_at
     );
 
     const requestKey =

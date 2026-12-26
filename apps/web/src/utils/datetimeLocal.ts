@@ -7,12 +7,16 @@ export function toDatetimeLocal(value: string | Date): string {
   )}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function fromDatetimeLocal(value: string, earliest?: string): string {
-  if (earliest && toDatetimeLocal(value) === toDatetimeLocal(earliest)) {
-    return earliest;
-  }
+export function fromDatetimeLocal(
+  value: string,
+  ...exactTimes: (string | null | undefined)[]
+): string {
+  const minute = toDatetimeLocal(value);
 
-  return new Date(value).toISOString();
+  return (
+    exactTimes.find((time) => time && toDatetimeLocal(time) === minute) ??
+    new Date(value).toISOString()
+  );
 }
 
 export type DatetimeLocalRange = { min: string | undefined; max: string };

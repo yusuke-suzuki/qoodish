@@ -58,4 +58,15 @@ describe('fromDatetimeLocal', () => {
 
     assert.equal(fromDatetimeLocal('2026-05-01T09:06', start), later);
   });
+
+  it('takes the first of the exact times in that minute', () => {
+    const start = new Date(2026, 4, 1, 9, 5, 42).toISOString();
+    const last = new Date(2026, 4, 1, 12, 34, 50).toISOString();
+    const finish = new Date(2026, 4, 1, 12, 34, 56).toISOString();
+
+    assert.equal(
+      fromDatetimeLocal('2026-05-01T12:34', undefined, start, last, finish),
+      last
+    );
+  });
 });
