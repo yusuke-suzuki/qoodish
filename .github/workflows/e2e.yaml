@@ -77,9 +77,11 @@ jobs:
         run: |
           pnpm e2e shots --project=mobile -g '${{ matrix.tests }}' --retries=0 --reporter=list
 
-      - uses: actions/upload-artifact@v4
+      - name: Print the screenshots
         if: always()
-        with:
-          name: shots-${{ matrix.build }}
-          path: apps/web/shots/*.png
-          retention-days: 1
+        run: |
+          for file in shots/*.png; do
+            echo "@@BEGIN $(basename "$file")"
+            base64 -w 4000 "$file"
+            echo "@@END"
+          done

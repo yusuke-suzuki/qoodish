@@ -45,15 +45,41 @@ async function recordJourney(page: Page): Promise<string> {
     checked_in_at: '2026-05-03T02:00:00.000Z'
   });
 
+  const walk = await post(page, `${mapPath}/pins`, {
+    name: '橋のたもとのパン屋',
+    comment: '朝八時から開いている。',
+    latitude: 35.0052,
+    longitude: 135.7716
+  });
+
+  await post(page, `/me/journeys/${journey.id}/checkins`, {
+    pin_id: walk.id,
+    checked_in_at: '2026-05-03T03:30:00.000Z'
+  });
+
   return `/ja/journeys/${journey.id}`;
 }
 
-async function blockSaves(page: Page, path: string) {
+async function holdSaves(page: Page, path: string) {
+  let refuse = () => {};
+  const refused = new Promise<void>((resolve) => {
+    refuse = resolve;
+  });
+
   await page.route(
     (url) => url.pathname === path,
-    (route) =>
-      route.request().method() === 'POST' ? route.abort() : route.fallback()
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        return route.fallback();
+      }
+
+      await refused;
+
+      return route.abort();
+    }
   );
+
+  return refuse;
 }
 
 const settle = (page: Page) => page.waitForTimeout(2500);
@@ -62,10 +88,10 @@ test('note', async ({ page, signIn }) => {
   await signIn('/en');
 
   const path = await recordJourney(page);
-  const note = page.getByRole('textbox', {
-    name: 'この場所についてのメモを残しましょう。'
-  });
-  const card = page.locator('.MuiTimelineItem-root');
+  const note = page
+    .getByRole('textbox', { name: 'この場所についてのメモを残しましょう。' })
+    .first();
+  const card = page.locator('.MuiTimelineItem-root').first();
 
   const shoot = async (name: string) => {
     await note.blur();
@@ -102,17 +128,20 @@ test('note', async ({ page, signIn }) => {
   await note.fill('窓際の席で川を眺めながら、ゆっくり朝ごはん。');
   await shoot('2-saved');
 
-  await blockSaves(page, path);
+  const refuseNote = await holdSaves(page, path);
+
   await note.fill(
     '窓際の席で川を眺めながら、ゆっくり朝ごはん。厚切りのトーストがおいしかった。'
   );
+  await shoot('3-saving');
+  refuseNote();
   await page.waitForTimeout(1500);
-  await shoot('3-failed');
+  await shoot('4-failed');
 
   await page.reload();
   await expect(note).toBeVisible();
   await settle(page);
-  await shoot('4-reopened');
+  await shoot('5-reopened');
 });
 
 test('chapter', async ({ page, signIn }) => {
@@ -137,12 +166,15 @@ test('chapter', async ({ page, signIn }) => {
   await title.fill('川沿いの朝');
   await shoot('1-saved');
 
-  await blockSaves(page, path);
+  const refuseTitle = await holdSaves(page, path);
+
   await title.fill('川沿いの朝ごはん');
+  await shoot('2-saving');
+  refuseTitle();
   await page.waitForTimeout(1500);
-  await shoot('2-failed');
+  await shoot('3-failed');
 
   await page.goto(path);
   await expect(title).toBeVisible();
-  await shoot('3-reopened');
+  await shoot('4-reopened');
 });
