@@ -161,6 +161,7 @@ export default function JourneyDetailView({
   );
   const [pendingPin, setPendingPin] = useState<Pin | null>(null);
   const [pendingTime, setPendingTime] = useState('');
+  const [latestTime, setLatestTime] = useState('');
   const [addingCheckin, setAddingCheckin] = useState(false);
 
   const [checkins, setCheckins] = useState(journey.checkins);
@@ -315,6 +316,7 @@ export default function JourneyDetailView({
     }
 
     setPendingPin(pin);
+    setLatestTime(journey.finished_at ?? new Date().toISOString());
 
     const last = sortedCheckins.at(-1);
     const seed =
@@ -328,9 +330,7 @@ export default function JourneyDetailView({
 
   const timeRange = {
     min: journey.started_at ? toDatetimeLocal(journey.started_at) : undefined,
-    max: journey.finished_at
-      ? toDatetimeLocal(journey.finished_at)
-      : toDatetimeLocal(new Date().toISOString())
+    max: latestTime && toDatetimeLocal(latestTime)
   };
 
   const handleClosePending = () => {
