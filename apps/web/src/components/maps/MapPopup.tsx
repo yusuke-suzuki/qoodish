@@ -156,10 +156,12 @@ function BrowserMapPopup({
   );
 
   useEffect(() => {
-    if (googleMap && open && laidOut && !loading) {
-      fit(googleMap);
+    if (!googleMap || !open || !laidOut || loading) {
+      return;
     }
-  }, [googleMap, open, laidOut, loading]);
+
+    return whenLaidOut(content, () => fit(googleMap));
+  }, [googleMap, content, open, laidOut, loading]);
 
   // The Maps API lays out its controls once the map has loaded, which can
   // be long after the popup opened over the space they take.

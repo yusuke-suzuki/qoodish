@@ -257,6 +257,10 @@ function CustomOverlays({
 
   const editable = map?.editable ?? false;
 
+  const isOpenPlace = useEffectEvent(
+    (place: OpenedPlace) => place === currentPlace
+  );
+
   const handlePlaceIconClick = useEffectEvent(
     async (placeId: string, position: google.maps.LatLngLiteral) => {
       if (!editable) {
@@ -281,14 +285,17 @@ function CustomOverlays({
           selection: { place, name: place.displayName ?? null }
         });
       } catch {
-        replacePlace(opened, null);
-
         if (lastLookupRef.current === lookup) {
           lastLookupRef.current = null;
+        }
+
+        if (isOpenPlace(opened)) {
           enqueueSnackbar(dictionary['an error occurred'], {
             variant: 'error'
           });
         }
+
+        replacePlace(opened, null);
       }
     }
   );
