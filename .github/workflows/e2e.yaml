@@ -11,12 +11,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - build: pr1525
-            ref: fix/checkin-note-offline
-            tests: note
-          - build: pr1527
-            ref: fix/chapter-draft-offline
-            tests: chapter
+          - build: pr1526
+            ref: feat/checkin-time-edit
+            tests: edit
     permissions:
       contents: read
     defaults:

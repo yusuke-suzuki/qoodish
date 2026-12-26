@@ -60,121 +60,43 @@ async function recordJourney(page: Page): Promise<string> {
   return `/ja/journeys/${journey.id}`;
 }
 
-async function holdSaves(page: Page, path: string) {
-  let refuse = () => {};
-  const refused = new Promise<void>((resolve) => {
-    refuse = resolve;
-  });
-
-  await page.route(
-    (url) => url.pathname === path,
-    async (route) => {
-      if (route.request().method() !== 'POST') {
-        return route.fallback();
-      }
-
-      await refused;
-
-      return route.abort();
-    }
-  );
-
-  return refuse;
-}
-
 const settle = (page: Page) => page.waitForTimeout(2500);
 
-test('note', async ({ page, signIn }) => {
+test('edit', async ({ page, signIn }) => {
   await signIn('/en');
-
-  const path = await recordJourney(page);
-  const note = page
-    .getByRole('textbox', { name: 'この場所についてのメモを残しましょう。' })
-    .first();
-  const card = page.locator('.MuiTimelineItem-root').first();
-
-  const shoot = async (name: string) => {
-    await note.blur();
-    await card.evaluate((element) =>
-      element.scrollIntoView({ block: 'center' })
-    );
-    await settle(page);
-    await page.screenshot({ path: `${DIR}/${BUILD}-note-${name}-full.png` });
-
-    const box = await card.boundingBox();
-
-    if (box) {
-      const top = Math.max(0, box.y - 16);
-
-      await page.screenshot({
-        path: `${DIR}/${BUILD}-note-${name}.png`,
-        clip: {
-          x: 0,
-          y: top,
-          width: page.viewportSize()?.width ?? 412,
-          height: box.height + 32
-        }
-      });
-    }
-
-    console.log(BUILD, name, 'field', JSON.stringify(await note.boundingBox()));
-  };
-
-  await page.goto(path);
-  await expect(note).toBeVisible();
-  await settle(page);
-  await shoot('1-empty');
-
-  await note.fill('窓際の席で川を眺めながら、ゆっくり朝ごはん。');
-  await shoot('2-saved');
-
-  const refuseNote = await holdSaves(page, path);
-
-  await note.fill(
-    '窓際の席で川を眺めながら、ゆっくり朝ごはん。厚切りのトーストがおいしかった。'
-  );
-  await shoot('3-saving');
-  refuseNote();
-  await page.waitForTimeout(1500);
-  await shoot('4-failed');
-
-  await page.reload();
-  await expect(note).toBeVisible();
-  await settle(page);
-  await shoot('5-reopened');
-});
-
-test('chapter', async ({ page, signIn }) => {
-  await signIn('/en');
-
   await page.goto(await recordJourney(page));
-  await page.getByRole('button', { name: 'チャプターを執筆' }).first().click();
-  await expect(page).toHaveURL(/\/ja\/chapters\/\d+\/edit$/);
 
-  const path = new URL(page.url()).pathname;
-  const title = page.getByRole('textbox', { name: '旅のタイトル' });
-
+  const cards = page.locator('.MuiTimelineItem-root');
   const shoot = async (name: string) => {
-    await title.evaluate((element) =>
-      element.scrollIntoView({ block: 'center' })
-    );
     await settle(page);
-    await page.screenshot({ path: `${DIR}/${BUILD}-chapter-${name}.png` });
+    await page.screenshot({ path: `${DIR}/${name}.png` });
   };
+  const center = () =>
+    cards
+      .first()
+      .evaluate((element) => element.scrollIntoView({ block: 'start' }));
 
-  await expect(title).toBeVisible();
-  await title.fill('川沿いの朝');
-  await shoot('1-saved');
+  await expect(cards.first()).toBeVisible();
+  await settle(page);
+  await center();
+  await shoot('1-list');
 
-  const refuseTitle = await holdSaves(page, path);
+  await page.getByRole('button', { name: '編集', exact: true }).first().click();
 
-  await title.fill('川沿いの朝ごはん');
-  await shoot('2-saving');
-  refuseTitle();
-  await page.waitForTimeout(1500);
-  await shoot('3-failed');
+  const dialog = page.getByRole('dialog', { name: 'チェックインを編集' });
 
-  await page.goto(path);
-  await expect(title).toBeVisible();
-  await shoot('4-reopened');
+  await shoot('2-dialog');
+  await dialog.getByRole('combobox', { name: 'ピンを選択' }).click();
+  await shoot('3-pins');
+  await page.getByRole('option', { name: '橋のたもとのパン屋' }).click();
+  await dialog.getByLabel('日時').fill('2026-05-03T13:15');
+  await shoot('4-changed');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+  await center();
+  await shoot('5-saved');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: '編集', exact: true }).last().click();
+  await shoot('6-desktop');
 });
