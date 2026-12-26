@@ -54,6 +54,89 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
   ).toBeVisible();
 });
 
+test('shows one popup at a time', async ({ page, signIn, isMobile }) => {
+  test.skip(isMobile, 'a phone shows a pin in a sheet that covers the map');
+
+  const pinName = `E2E pin ${Date.now()}`;
+
+  await signIn('/en');
+  await createPrivateMap(page, `E2E map ${Date.now()}`);
+
+  const mapPath = new URL(page.url()).pathname;
+  const map = page.locator('.gm-style').first();
+  const popups = page.locator('.gm-style [role="dialog"]');
+  const addToMap = popups.getByRole('button', { name: 'Add to this map' });
+  const pinPopup = popups.and(
+    page.getByRole('dialog', { name: pinName, exact: true })
+  );
+
+  // The map ignores clicks until its first idle, which nothing announces, and
+  // a right-click may land on a place's icon, so one point is not enough.
+  const rightClickOneOf = async (points: { x: number; y: number }[]) => {
+    let attempt = 0;
+
+    await expect(async () => {
+      const position = points[attempt % points.length];
+
+      attempt += 1;
+      await map.click({ button: 'right', position });
+      await expect(addToMap).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  };
+  const grid = (columns: number[]) =>
+    [480, 300, 400].flatMap((y) => columns.map((x) => ({ x, y })));
+
+  await rightClickOneOf(grid([640, 700, 580]));
+  await addToMap.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Add Pin' });
+
+  await dialog.getByLabel('Name').fill(pinName);
+  await dialog
+    .getByRole('textbox', { name: 'Leave what makes this place special' })
+    .fill('Noted by the end-to-end tests.');
+  await submit(dialog);
+
+  await expect(pinPopup).toBeVisible();
+  await expect(page).toHaveURL(/\/pins\/\d+$/);
+
+  await test.step('right-click with a pin open', async () => {
+    await rightClickOneOf(grid([230, 180, 120]));
+
+    await expect(popups).toHaveCount(1);
+    await expect(page).toHaveURL(new RegExp(`${mapPath}$`));
+  });
+
+  await test.step('open the current position with a popup open', async () => {
+    await map.getByRole('img', { name: 'You are here' }).click();
+
+    await expect(page.locator('#current-position')).toBeVisible();
+    await expect(popups).toHaveCount(0);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#current-position')).toBeHidden();
+  });
+
+  await test.step('open a pin with a popup open', async () => {
+    await rightClickOneOf(grid([230, 180, 120]));
+    await map.getByRole('img', { name: pinName }).first().click();
+
+    await expect(pinPopup).toBeVisible();
+    await expect(popups).toHaveCount(1);
+  });
+
+  await test.step('search for a place with a pin open', async () => {
+    await page
+      .getByRole('combobox', { name: 'Search places to add' })
+      .fill('Tokyo Tower');
+    await page.getByRole('option').first().click();
+
+    await expect(addToMap).toBeVisible();
+    await expect(popups).toHaveCount(1);
+    await expect(page).toHaveURL(new RegExp(`${mapPath}\\?lat=`));
+  });
+});
+
 test('adds a place clicked on the map', async ({ page, signIn }) => {
   const mapName = `E2E map ${Date.now()}`;
   const lookupHeld = Promise.withResolvers<void>();
