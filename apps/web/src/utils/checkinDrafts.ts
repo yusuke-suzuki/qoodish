@@ -71,7 +71,7 @@ function sameVisit<T extends KeyedPhoto>(
 export function withPin<T extends KeyedPhoto>(
   drafts: CheckinDraft<T>[],
   index: number,
-  pinId: number
+  pinId: number | null
 ): CheckinDraft<T>[] {
   let updated = drafts.map((draft, i) =>
     i === index ? { ...draft, pinId } : draft

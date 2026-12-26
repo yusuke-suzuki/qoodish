@@ -130,7 +130,13 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
     }
   };
 
-  const handleSelectMap = async (selected: CountedMap) => {
+  const handleSelectMap = async (selected: CountedMap | null) => {
+    setMap(selected);
+
+    if (!selected) {
+      return;
+    }
+
     const stillRequested = () =>
       mountedRef.current && requestedMapIdRef.current === selected.id;
 
@@ -139,7 +145,6 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
     }
 
     requestedMapIdRef.current = selected.id;
-    setMap(selected);
     setPins(null);
     setPhotos([]);
     setDrafts([]);
@@ -263,8 +268,8 @@ export default function RecordPastJourneyDialog({ open, onClose }: Props) {
     setDrafts((current) => current.toSpliced(index, 1));
   };
 
-  const handleSelectPin = (index: number, pin: Pin) => {
-    setDrafts((current) => withPin(current, index, pin.id));
+  const handleSelectPin = (index: number, pin: Pin | null) => {
+    setDrafts((current) => withPin(current, index, pin?.id ?? null));
   };
 
   const handleOpenJourney = () => {

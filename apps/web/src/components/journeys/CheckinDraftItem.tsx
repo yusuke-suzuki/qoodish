@@ -42,7 +42,7 @@ type Props = {
   isLast: boolean;
   onRemovePhoto: (photoKey: string) => void;
   onRemove: () => void;
-  onSelectPin: (pin: Pin) => void;
+  onSelectPin: (pin: Pin | null) => void;
 };
 
 export default function CheckinDraftItem({
