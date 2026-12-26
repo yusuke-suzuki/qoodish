@@ -23,25 +23,20 @@ function PlacePopup({
 }: Props) {
   const dictionary = useDictionary();
 
-  const [dismissed, setDismissed] = useState<PlaceSelection | null>(null);
-  const popupOpen = selection !== null && selection !== dismissed;
-  const place = selection?.place ?? null;
-  const name = selection?.name ?? null;
+  const [shown, setShown] = useState(selection);
 
-  if (!selection && dismissed) {
-    setDismissed(null);
+  if (selection && selection !== shown) {
+    setShown(selection);
   }
 
-  const handleCreatePinClick = () => {
-    setDismissed(selection);
+  const place = shown?.place ?? null;
+  const name = shown?.name ?? null;
 
+  const handleCreatePinClick = () => {
     if (place?.location) {
       onCreatePinClick(place.location.toJSON(), name);
     }
-  };
 
-  const handleClose = () => {
-    setDismissed(selection);
     onClose();
   };
 
@@ -49,8 +44,8 @@ function PlacePopup({
     <MapPopup
       label={name ?? place?.formattedAddress ?? ''}
       position={place?.location?.toJSON() ?? null}
-      open={popupOpen}
-      onClose={handleClose}
+      open={selection !== null}
+      onClose={onClose}
     >
       {(closeButton) => (
         <Box
