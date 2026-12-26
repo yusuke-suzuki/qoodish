@@ -246,6 +246,7 @@ export async function addCheckin(
 }
 
 export type CheckinParams = {
+  checked_in_at?: string;
   pin_id?: number;
   image_ids?: number[];
   note?: string | null;

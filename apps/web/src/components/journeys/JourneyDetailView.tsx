@@ -167,6 +167,7 @@ export default function JourneyDetailView({
   const checkinsRef = useRef(journey.checkins);
   const saveQueuesRef = useRef(new Map<number, Promise<boolean>>());
   const removingCheckinIdsRef = useRef(new Set<number>());
+  const requestKeysRef = useRef(new Map<number, string>());
 
   const trail = decodePath(journey.encoded_path);
 
@@ -290,6 +291,15 @@ export default function JourneyDetailView({
     return saveCheckin(checkin, () => ({ note }), { notify: false });
   };
 
+  const saveChanges = (
+    checkin: JourneyCheckin,
+    changes: CheckinParams
+  ): Promise<boolean> =>
+    saveCheckin(checkin, () => changes).catch(() => {
+      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+      return false;
+    });
+
   const handleClosePicker = () => {
     setPickerOpen(false);
     setRepinning(null);
@@ -323,25 +333,44 @@ export default function JourneyDetailView({
       : toDatetimeLocal(new Date().toISOString())
   };
 
+  const handleClosePending = () => {
+    if (!addingCheckin) {
+      setPendingPin(null);
+    }
+  };
+
   const handleConfirmCheckin = async () => {
     if (!pendingPin) {
       return;
     }
 
-    setAddingCheckin(true);
-
-    const { success, data, error } = await addCheckin(
-      journey.id,
-      pendingPin.id,
-      {
-        checkedInAt: fromDatetimeLocal(
-          pendingTime,
-          journey.started_at ?? undefined
-        )
-      }
+    const checkedInAt = fromDatetimeLocal(
+      pendingTime,
+      journey.started_at ?? undefined
     );
 
+    const requestKey =
+      requestKeysRef.current.get(pendingPin.id) ?? crypto.randomUUID();
+
+    requestKeysRef.current.set(pendingPin.id, requestKey);
+    setAddingCheckin(true);
+
+    const { success, data, error, unconfirmed } = await addCheckin(
+      journey.id,
+      pendingPin.id,
+      { checkedInAt, requestKey }
+    ).catch(() => ({
+      success: false,
+      data: null,
+      error: undefined,
+      unconfirmed: true
+    }));
+
     setAddingCheckin(false);
+
+    if (!unconfirmed) {
+      requestKeysRef.current.delete(pendingPin.id);
+    }
 
     if (!success || !data) {
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
@@ -353,6 +382,10 @@ export default function JourneyDetailView({
     checkinsRef.current = [...checkinsRef.current, data];
     setCheckins(checkinsRef.current);
     setPendingPin(null);
+
+    if (Date.parse(data.checked_in_at) !== Date.parse(checkedInAt)) {
+      saveChanges(data, { checked_in_at: checkedInAt });
+    }
   };
 
   const handleRemoveCheckin = async (removed: JourneyCheckin) => {
@@ -930,7 +963,7 @@ export default function JourneyDetailView({
 
       <Dialog
         open={Boolean(pendingPin)}
-        onClose={() => setPendingPin(null)}
+        onClose={handleClosePending}
         fullWidth
         maxWidth="xs"
       >
@@ -942,11 +975,16 @@ export default function JourneyDetailView({
           <CheckinTimeField
             value={pendingTime}
             range={timeRange}
+            disabled={addingCheckin}
             onChange={setPendingTime}
           />
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setPendingPin(null)}>
+          <Button
+            color="inherit"
+            disabled={addingCheckin}
+            onClick={handleClosePending}
+          >
             {dictionary.cancel}
           </Button>
           <Button

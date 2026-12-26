@@ -8,12 +8,14 @@ import {
 type Props = {
   value: string;
   range: DatetimeLocalRange;
+  disabled: boolean;
   onChange: (value: string) => void;
 };
 
 export default function CheckinTimeField({
   value,
   range,
+  disabled,
   onChange
 }: Props) {
   const dictionary = useDictionary();
@@ -24,6 +26,7 @@ export default function CheckinTimeField({
       type="datetime-local"
       label={dictionary['checkin time']}
       value={value}
+      disabled={disabled}
       error={Boolean(value) && !isWithinRange(value, range)}
       onChange={(event) => onChange(event.target.value)}
       slotProps={{
