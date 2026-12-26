@@ -49,4 +49,4 @@ jobs:
 
       - name: Test the built worker
         run: |
-          pnpm e2e pins --project=chromium -g 'one popup' --retries=0 --reporter=list
+          pnpm e2e pins --project=chromium -g 'one popup' --repeat-each=6 --retries=0 --reporter=list

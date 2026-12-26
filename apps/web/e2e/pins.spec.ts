@@ -70,31 +70,23 @@ test('shows one popup at a time', async ({ page, signIn, isMobile }) => {
     page.getByRole('dialog', { name: pinName, exact: true })
   );
 
-  await page.waitForTimeout(6000);
-  for (const [x, y] of [[250, 420], [250, 435], [250, 450], [250, 465], [428, 328], [640, 480], [640, 495], [640, 510]]) {
-    await map.click({ button: 'right', position: { x, y } });
-    await page.waitForTimeout(900);
-    console.log('DIAG', x, y, await page.evaluate(() => ({
-      gm: [...document.querySelectorAll('.gm-style')].map((e) => [e.querySelectorAll('.gm-style').length, e.querySelectorAll('[role=dialog]').length]),
-      dialogs: [...document.querySelectorAll('[role=dialog]')].map((e) => [e.getAttribute('aria-label'), Boolean(e.closest('.gm-style'))])
-    })).then(JSON.stringify));
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
-  }
+  // The map ignores clicks until its first idle, which nothing announces, and
+  // a right-click may land on a place's icon, so one point is not enough.
+  const rightClickOneOf = async (points: { x: number; y: number }[]) => {
+    let attempt = 0;
 
-  const rightClick = async (x: number, y: number) => {
-    let row = 0;
-
-    // The map ignores clicks until its first idle, which nothing announces,
-    // and a place's icon may lie under any one point.
     await expect(async () => {
-      row = (row + 1) % 4;
-      await map.click({ button: 'right', position: { x, y: y + row * 15 } });
+      const position = points[attempt % points.length];
+
+      attempt += 1;
+      await map.click({ button: 'right', position });
       await expect(addToMap).toBeVisible({ timeout: 1000 });
     }).toPass();
   };
+  const grid = (columns: number[]) =>
+    [480, 300, 400].flatMap((y) => columns.map((x) => ({ x, y })));
 
-  await rightClick(250, 420);
+  await rightClickOneOf(grid([640, 700, 580]));
   await addToMap.click();
 
   const dialog = page.getByRole('dialog', { name: 'Add Pin' });
@@ -109,7 +101,7 @@ test('shows one popup at a time', async ({ page, signIn, isMobile }) => {
   await expect(page).toHaveURL(/\/pins\/\d+$/);
 
   await test.step('right-click with a pin open', async () => {
-    await rightClick(640, 480);
+    await rightClickOneOf(grid([230, 180, 120]));
 
     await expect(popups).toHaveCount(1);
     await expect(page).toHaveURL(new RegExp(`${mapPath}$`));
@@ -126,7 +118,7 @@ test('shows one popup at a time', async ({ page, signIn, isMobile }) => {
   });
 
   await test.step('open a pin with a popup open', async () => {
-    await rightClick(640, 480);
+    await rightClickOneOf(grid([230, 180, 120]));
     await map.getByRole('img', { name: pinName }).first().click();
 
     await expect(pinPopup).toBeVisible();
