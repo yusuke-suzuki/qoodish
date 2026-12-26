@@ -52,6 +52,7 @@ function PlacePopup({
         loading ? dictionary.loading : (name ?? place?.formattedAddress ?? '')
       }
       position={shown.position}
+      loading={loading}
       open={position !== null}
       onClose={onClose}
     >

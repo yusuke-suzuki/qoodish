@@ -31,16 +31,6 @@ function fitIntoView(map: google.maps.Map, popup: HTMLElement) {
   );
 }
 
-// panBy adds to a pan still under way, while the popup is measured where it
-// has got to so far.
-function stopPan(map: google.maps.Map) {
-  const center = map.getCenter();
-
-  if (center) {
-    map.setCenter(center);
-  }
-}
-
 type Props = {
   children: (closeButton: ReactNode) => ReactNode;
   label: string;
@@ -49,6 +39,7 @@ type Props = {
   // stays on a marker drawn there at every zoom.
   offset?: { x: number; y: number };
   align?: PopupAlign;
+  loading?: boolean;
   open: boolean;
   onClose: () => void;
 };
@@ -59,6 +50,7 @@ function BrowserMapPopup({
   position,
   offset,
   align = 'fit',
+  loading = false,
   open,
   onClose
 }: Props) {
@@ -159,15 +151,15 @@ function BrowserMapPopup({
     setShownPosition(null);
   }
 
-  const handleLaidOut = useEffectEvent((map: google.maps.Map, key: string) => {
-    setLaidOutKey(key);
-    fitIntoView(map, content);
-  });
+  const fit = useEffectEvent((map: google.maps.Map) =>
+    fitIntoView(map, content)
+  );
 
-  const refit = useEffectEvent((map: google.maps.Map) => {
-    stopPan(map);
-    fitIntoView(map, content);
-  });
+  useEffect(() => {
+    if (googleMap && open && laidOut && !loading) {
+      fit(googleMap);
+    }
+  }, [googleMap, open, laidOut, loading]);
 
   // The Maps API lays out its controls once the map has loaded, which can
   // be long after the popup opened over the space they take.
@@ -192,7 +184,7 @@ function BrowserMapPopup({
       }
 
       if (resized) {
-        refit(googleMap);
+        fit(googleMap);
       }
     });
 
@@ -200,8 +192,6 @@ function BrowserMapPopup({
       sizes.set(element, sizeOf(element));
       observer.observe(element);
     };
-
-    observe(content);
 
     const listeners = googleMap.controls.flatMap((controls) => {
       controls.forEach(observe);
@@ -220,7 +210,7 @@ function BrowserMapPopup({
         listener.remove();
       }
     };
-  }, [googleMap, content, open, laidOut]);
+  }, [googleMap, open, laidOut]);
 
   const centersOnPosition = useEffectEvent(() => align === 'anchor');
 
@@ -288,10 +278,7 @@ function BrowserMapPopup({
       const fitWhenLaidOut = () => {
         idleListener?.remove();
         cancelPan = whenLaidOut(content, () =>
-          handleLaidOut(
-            googleMap,
-            `${shownLat},${shownLng},${shownX},${shownY}`
-          )
+          setLaidOutKey(`${shownLat},${shownLng},${shownX},${shownY}`)
         );
       };
 
@@ -362,6 +349,7 @@ function BrowserMapPopup({
           role="dialog"
           tabIndex={-1}
           aria-label={label}
+          aria-busy={loading}
           elevation={3}
           onKeyDown={handleKeyDown}
           sx={{

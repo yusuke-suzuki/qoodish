@@ -221,8 +221,7 @@ function CustomOverlays({
     setCreatePinDialogOpen(false);
   };
 
-  // Replaces the given place only while it is still the one open, as a click
-  // on another place opens that one before the popup hears of the click.
+  // The map reports a click here before it reports it to the open popup.
   const replacePlace = (from: OpenedPlace | null, to: OpenedPlace | null) =>
     setCurrentPlace((current) => (current === from ? to : current));
 
