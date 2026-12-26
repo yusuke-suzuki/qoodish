@@ -43,7 +43,7 @@ jobs:
 
       - name: Install Chromium
         run: |
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install --with-deps chromium firefox
 
       - name: Prepare the local API database
         working-directory: apps/api

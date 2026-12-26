@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { firefox, type Locator, type Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { createPrivateMap } from './forms.ts';
 import { LOCAL_API_URL } from './localApi.ts';
@@ -49,7 +49,7 @@ async function recordJourney(page: Page): Promise<string> {
   });
 
   const walk = await post(page, `${mapPath}/pins`, {
-    name: '橋のたもとのパン屋',
+    name: '橋のたもとの小さなパン屋とコーヒー豆の量り売り',
     comment: '朝八時から開いている。',
     latitude: 35.0052,
     longitude: 135.7716
@@ -66,67 +66,107 @@ async function recordJourney(page: Page): Promise<string> {
 
 const settle = (page: Page) => page.waitForTimeout(2500);
 
-test('edit', async ({ page, signIn }) => {
+
+function datedPhoto(jpeg: Buffer, dateTime: string) {
+  const tiff = Buffer.alloc(64);
+
+  tiff.write('II', 0);
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  tiff.writeUInt16LE(1, 8);
+  tiff.writeUInt16LE(0x8769, 10);
+  tiff.writeUInt16LE(4, 12);
+  tiff.writeUInt32LE(1, 14);
+  tiff.writeUInt32LE(26, 18);
+  tiff.writeUInt16LE(1, 26);
+  tiff.writeUInt16LE(0x9003, 28);
+  tiff.writeUInt16LE(2, 30);
+  tiff.writeUInt32LE(20, 32);
+  tiff.writeUInt32LE(44, 36);
+  tiff.write(`${dateTime}\0`, 44);
+
+  const body = Buffer.concat([Buffer.from('Exif\0\0'), tiff]);
+  const head = Buffer.alloc(4);
+
+  head.writeUInt16BE(0xffe1, 0);
+  head.writeUInt16BE(body.length + 2, 2);
+
+  return Buffer.concat([jpeg.subarray(0, 2), head, body, jpeg.subarray(2)]);
+}
+
+async function measure(label: string, button: Locator) {
+  console.log(
+    'measure',
+    label,
+    'button',
+    JSON.stringify(await button.boundingBox()),
+    'icon',
+    JSON.stringify(await button.locator('svg').boundingBox())
+  );
+}
+
+test('edit', async ({ page, context, signIn }) => {
   await signIn('/en');
 
   const path = await recordJourney(page);
-
-  await page.goto(path);
-
   const shoot = async (name: string) => {
     await settle(page);
     await page.screenshot({ path: `${DIR}/${name}.png` });
   };
 
+  await page.goto(path);
+  await settle(page);
+  await page.getByRole('button', { name: '検索', exact: true }).first().click();
+
+  const search = page.getByRole('dialog').getByRole('textbox');
+
+  await search.fill('川沿い');
+  await shoot('1-search');
+
+  const clearName = '検索キーワードをクリア';
+
+  await measure('search', page.getByRole('button', { name: clearName }));
+  await page.goto(path);
   await settle(page);
   await page.getByRole('button', { name: '編集', exact: true }).first().click();
 
   const dialog = page.getByRole('dialog', { name: 'チェックインを編集' });
   const pin = dialog.getByRole('combobox', { name: 'ピンを選択' });
+  const clear = dialog.getByRole('button', { name: clearName });
 
-  const pressClear = async (field: typeof pin) => {
-    const box = await field.boundingBox();
-
-    if (box) {
-      await page.touchscreen.tap(box.x + box.width - 8, box.y + box.height / 2);
-    }
-
-    await page.waitForTimeout(500);
-  };
-
-  await settle(page);
+  await shoot('2-pin');
+  await measure('pin', clear);
+  await measure('arrow', dialog.locator('.MuiAutocomplete-popupIndicator'));
+  console.log('measure field', JSON.stringify(await pin.boundingBox()));
   await pin.click();
-  await shoot('5-focused');
-  await pressClear(pin);
-  console.log('after x', JSON.stringify(await pin.inputValue()));
-  await shoot('6-empty');
+  await shoot('3-pin-focused');
+  await clear.tap();
   console.log(
-    'save disabled',
+    'after x',
+    JSON.stringify(await pin.inputValue()),
+    await pin.evaluate((element) => element === document.activeElement),
     await dialog.getByRole('button', { name: '保存' }).isDisabled()
   );
+  await shoot('4-pin-empty');
   await pin.pressSequentially('橋の');
-  await shoot('7-typing');
-  await pressClear(pin);
+  await shoot('5-pin-typing');
+  await clear.tap();
   console.log('after x', JSON.stringify(await pin.inputValue()));
   await pin.fill('ない');
-  await shoot('8-no-match');
-  await pin.press('Enter');
-  await page.waitForTimeout(500);
-  console.log('after enter', await dialog.isVisible());
   await pin.press('Escape');
   console.log('escape 1', JSON.stringify(await pin.inputValue()));
   await pin.press('Escape');
   console.log('escape 2', JSON.stringify(await pin.inputValue()));
   await pin.fill('ない');
-  await dialog.getByRole('heading').click();
-  console.log('blur empty', JSON.stringify(await pin.inputValue()));
-  await pin.fill('川沿い');
-  await pin.press('ArrowDown');
-  await pin.press('Enter');
-  console.log('chosen', JSON.stringify(await pin.inputValue()));
-  await pin.fill('ない');
-  await dialog.getByRole('heading').click();
-  console.log('blur chosen', JSON.stringify(await pin.inputValue()));
+  await pin.press('Tab');
+  console.log(
+    'after tab',
+    JSON.stringify(await pin.inputValue()),
+    await page.evaluate(() => document.activeElement?.tagName)
+  );
+
+  const state = await context.storageState({ indexedDB: true });
+  const jpeg = await page.screenshot({ type: 'jpeg' });
 
   await page.goto('/ja/journeys');
   await settle(page);
@@ -137,23 +177,60 @@ test('edit', async ({ page, signIn }) => {
 
   await map.fill('京都');
   await page.getByRole('option').first().click();
-  await map.click();
-  await shoot('9-map');
-  await pressClear(map);
-  console.log('after x', JSON.stringify(await map.inputValue()));
+  await shoot('6-map');
+  await measure('map', past.getByRole('button', { name: clearName }));
+  await past.getByRole('button', { name: '次へ' }).click();
+  await past.locator('input[type=file]').setInputFiles([
+    {
+      name: 'a.jpg',
+      mimeType: 'image/jpeg',
+      buffer: datedPhoto(jpeg, '2026:05:03 10:00:00')
+    },
+    {
+      name: 'b.jpg',
+      mimeType: 'image/jpeg',
+      buffer: datedPhoto(jpeg, '2026:05:03 14:00:00')
+    }
+  ]);
 
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(path);
-  await settle(page);
+  const drafts = past.getByRole('combobox');
 
-  const search = page.getByRole('combobox').first();
+  await drafts.first().fill('橋の');
+  await page.getByRole('option').first().click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await drafts.first().scrollIntoViewIfNeeded();
+  await shoot('7-drafts-360');
+  await measure(
+    'draft',
+    past.getByRole('button', { name: clearName }).first()
+  );
+  console.log('measure draft field', JSON.stringify(await drafts.first().boundingBox()));
 
-  await search.fill('京都');
-  await shoot('10-top-bar');
-  await search.fill('');
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '編集', exact: true }).first().click();
-  await settle(page);
-  await page.getByRole('combobox', { name: 'ピンを選択' }).click();
-  await shoot('11-desktop');
+  const other = await firefox.launch();
+  const otherPage = await (
+    await other.newContext({
+      storageState: state,
+      viewport: { width: 412, height: 839 },
+      timezoneId: 'Asia/Tokyo',
+      baseURL: new URL(page.url()).origin
+    })
+  ).newPage();
+
+  await otherPage.goto(path);
+  await otherPage.waitForTimeout(4000);
+  await otherPage
+    .getByRole('button', { name: '編集', exact: true })
+    .first()
+    .click();
+  await otherPage.waitForTimeout(1500);
+  await measure('firefox', otherPage.getByRole('button', { name: clearName }));
+  await otherPage.screenshot({ path: `${DIR}/8-firefox.png` });
+  await otherPage.getByRole('button', { name: clearName }).click();
+  console.log(
+    'after x firefox',
+    JSON.stringify(
+      await otherPage.getByRole('combobox', { name: 'ピンを選択' }).inputValue()
+    )
+  );
+  await other.close();
 });
