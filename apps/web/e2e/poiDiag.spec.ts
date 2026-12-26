@@ -335,160 +335,24 @@ test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
     });
   await cdp.send('Network.enable');
 
-  for (const isSlow of [true, false]) {
-    for (let i = 0; i < 2; i++) {
-      await page.reload();
-      await map.waitFor();
-      await sleep(6000);
-      await reset();
-      await slow(isSlow);
-      await tapAt(pois[i]);
-      await sleep(3500);
-      log(isSlow ? 'cold slow' : 'cold fast', trim(await drain(page)));
-      await slow(false);
-    }
-  }
-  await slow(true);
-  for (const q of pois.slice(0, 4)) {
-    await reset();
-    await tapAt(q);
-    await sleep(500);
-    const early = await fit();
-    await sleep(2500);
-    log('warm slow', trim(await drain(page)), 'early', early, 'late', await fit());
-  }
-  await slow(false);
-
-  if (isMobile) {
-    await reset();
-    await tapAt(pois[0]);
-    await sleep(1500);
-    const x = await page
-      .locator('.gm-style [role=dialog] button')
-      .first()
-      .boundingBox();
-    if (x)
-      await record(cdp, page, viewer, 'close-by-button', () =>
-        press(cdp, page, { x: x.x + x.width / 2, y: x.y + x.height / 2 })
-      );
-    log('open', await dialogs(page));
-  }
-
-  const RPC = '**/*.places.v1.Places/GetPlace';
-  const hold = async (ms: number, fail = false) => {
+  for (const ms of [0, 60, 120, 200, 300]) {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
-    if (ms || fail)
-      await page.route(RPC, async (route) => {
+    if (ms)
+      await page.route('**/*.places.v1.Places/GetPlace', async (route) => {
         await sleep(ms);
-        await (fail ? route.abort() : route.continue()).catch(() => {});
+        await route.continue();
       });
-  };
-  const snack = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('.notistack-SnackbarContainer')].map(
-        (e) => e.textContent
-      )
-    );
-
-  await page.reload();
-  await map.waitFor();
-  await sleep(6000);
-
-  await reset();
-  await hold(1500);
-  await tapAt(pois[0]);
-  await sleep(700);
-  log('loading', await fit());
-  await tapAt(pois[1]);
-  await sleep(700);
-  log('second tapped while first loads', await dialogs(page));
-  await sleep(2500);
-  log('after both answered', await dialogs(page));
-
-  await reset();
-  await tapAt(pois[2]);
-  await sleep(700);
-  await tapAt(empty);
-  await sleep(500);
-  log('closed while loading by map tap', await dialogs(page));
-  await sleep(2000);
-  log('after answer', await dialogs(page), await snack());
-
-  await reset();
-  await hold(800, true);
-  await tapAt(pois[3] ?? pois[1]);
-  await sleep(700);
-  log('failing: loading', await dialogs(page));
-  await sleep(1500);
-  log('failing: after', await dialogs(page), await snack());
-  await hold(0);
-  await tapAt(pois[3] ?? pois[1]);
-  await sleep(1500);
-  log('retry after failure', await dialogs(page));
-
-  await reset();
-  await tapAt(pois[0]);
-  await sleep(1500);
-  await tapAt(pois[0]);
-  await sleep(1500);
-  log('same POI tapped again while open', await dialogs(page));
-  await tapAt(pois[1]);
-  await sleep(1500);
-  log('other POI tapped while open', await dialogs(page));
-
-  await reset();
-  const z = await page.evaluate(() => (window as any).__map.getZoom());
-  const dp = await toPixel(page, pois[0]);
-  if (isMobile) {
-    await press(cdp, page, dp, 30);
-    await sleep(60);
-    await press(cdp, page, dp, 30);
-  } else await page.mouse.dblclick(dp.x, dp.y);
-  await sleep(2500);
-  log('double tap on POI', trim(await drain(page)), 'zoom', z, await page.evaluate(() => (window as any).__map.getZoom()), await dialogs(page));
-
-  if (!isMobile) {
-    await reset();
-    await tapAt(pois[0]);
-    await sleep(1500);
-    const p = await toPixel(page, empty);
-    await page.mouse.click(p.x, p.y, { button: 'right' });
-    await sleep(1500);
-    log('POI then right-click', await dialogs(page));
-    await reset();
-    await tapAt(pois[0]);
-    await sleep(2000);
-    await page
-      .getByRole('button', { name: 'Add to this map' })
-      .first()
-      .click({ timeout: 5000 });
-    const dialog = page.getByRole('dialog', { name: 'Add Pin' });
-    log('pin name filled', await dialog.getByLabel('Name').inputValue());
-    await dialog.getByLabel('Name').fill('Diag pin');
-    await dialog
-      .getByRole('textbox', { name: 'Leave what makes this place special' })
-      .fill('x');
-    await submit(dialog);
-    await sleep(4000);
-    log('pin created', await dialogs(page), new URL(page.url()).pathname);
-    const p2 = await toPixel(page, empty);
-    await page.mouse.click(p2.x, p2.y, { button: 'right' });
-    await sleep(2000);
-    log('pin then right-click', await dialogs(page), new URL(page.url()).pathname);
-    await reset();
-    await tapAt(pois[1]);
-    await sleep(2000);
-    log('POI open before pin', await dialogs(page));
-    await page
-      .getByRole('img', { name: 'Diag pin' })
-      .first()
-      .click({ timeout: 5000, force: true });
-    await sleep(2000);
-    log('pin opened over POI', await dialogs(page), new URL(page.url()).pathname);
-    await reset();
-    await tapAt(pois[1]);
-    await sleep(2000);
-    log('POI over open pin', await dialogs(page), new URL(page.url()).pathname);
+    await page.reload();
+    await map.waitFor();
+    await sleep(6000);
+    for (const q of pois.slice(0, 4)) {
+      await reset();
+      await tapAt(q);
+      await sleep(2500);
+      const ev = trim(await drain(page));
+      const at = (n: string) => ev.find((v) => v[0] === n)?.[1];
+      log('fit', ms, { entering: at('entering'), fetched: at('fetched') }, await fit());
+    }
   }
 });
 
