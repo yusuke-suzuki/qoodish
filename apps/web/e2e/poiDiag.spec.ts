@@ -174,26 +174,71 @@ async function record(
     { base: before.data, list: after.map((f) => f.data) }
   );
   log(label, 'frames [ms since tap, %changed, %bluer, dR, dG, dB]');
-  after.forEach((f, i) =>
-    log(label, [Math.round(f.t - start), ...res.stats[i]])
-  );
+  let last = '';
+  after.forEach((f, i) => {
+    const line = JSON.stringify(res.stats[i]);
+    if (line !== last) log(label, Math.round(f.t - start), line);
+    last = line;
+  });
   log(label, 'IMGBASE', res.base);
   if (res.peak) log(label, 'IMGPEAK', res.peak);
 }
 
-test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
-  const seen = new Set<string>();
-  page.on('response', (r) => {
-    const u = new URL(r.url());
-    if (/places/i.test(u.pathname + u.host)) {
-      const k = `${r.request().method()} ${u.host}${u.pathname} ${r.status()}`;
-      if (!seen.has(k)) {
-        seen.add(k);
-        log('request', k);
+type LL = { lat: number; lng: number };
+
+const toPixel = (page: Page, ll: LL): Promise<Pt> =>
+  page.evaluate(({ lat, lng }) => {
+    const m = (window as any).__map;
+    const g = (window as any).google.maps;
+    const pr = m.getProjection();
+    const s = 2 ** m.getZoom();
+    const c = pr.fromLatLngToPoint(m.getCenter());
+    const q = pr.fromLatLngToPoint(new g.LatLng(lat, lng));
+    const r = m.getDiv().getBoundingClientRect();
+    return {
+      x: r.left + r.width / 2 + (q.x - c.x) * s,
+      y: r.top + r.height / 2 + (q.y - c.y) * s
+    };
+  }, ll);
+
+const setCentre = (page: Page, ll: LL) =>
+  page.evaluate((c) => {
+    (window as any).__map.setZoom(18);
+    (window as any).__map.setCenter(c);
+  }, ll);
+
+const watchCursor = (page: Page) =>
+  page.evaluate(() => {
+    if ((window as any).__cw) return;
+    (window as any).__cw = true;
+    const seen = new WeakMap<Element, string>();
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        const e = m.target as HTMLElement;
+        const c = e.style?.cursor ?? '';
+        if ((seen.get(e) ?? null) !== c) {
+          seen.set(e, c);
+          const r = e.getBoundingClientRect();
+          (window as any).__diag.push([
+            'cursor',
+            performance.now(),
+            `${c.slice(0, 40)} ${Math.round(r.width)}x${Math.round(r.height)}`
+          ]);
+        }
       }
-    }
+    }).observe(document.querySelector('.gm-style') as Element, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style']
+    });
   });
 
+const relative = (ev: Ev[]) => {
+  const down = ev.find(([n]) => n === 'pointerdown')?.[1] ?? 0;
+  return ev.map(([n, t, d]) => [n, Math.round(t - down), d?.id ?? d]);
+};
+
+test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
   await signIn('/en');
   await createPrivateMap(page, `Diag ${Date.now()}`);
   const cdp = await context.newCDPSession(page);
@@ -201,126 +246,132 @@ test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
   const viewer = await context.newPage();
   await viewer.goto('about:blank');
   await page.bringToFront();
-
   const map = page.locator('.gm-style').first();
   await map.waitFor();
-  await sleep(5000);
+  await sleep(6000);
   const box = await map.boundingBox();
   if (!box) throw new Error('no box');
-  log('map box', box, 'project', isMobile ? 'mobile' : 'desktop');
 
-  const empties: Pt[] = [];
-  const pois: { p: Pt; id: string }[] = [];
   const usable = (p: Pt) =>
     page.evaluate(({ x, y }) => {
       const e = document.elementFromPoint(x, y);
       return Boolean(
         e?.closest('.gm-style') &&
-          !e.closest('button,input,[role=dialog],.MuiPaper-root')
+          !e.closest('button,input,[role=dialog],.MuiPaper-root,gmp-advanced-marker')
       );
     }, p);
 
-  const centre = { x: box.x + box.width / 2, y: box.y + box.height * 0.8 };
-  log('before any click', await pointers(page, centre));
+  const pois: LL[] = [];
+  const ids: string[] = [];
+  let empty: LL | null = null;
+  const home = await page.evaluate(() =>
+    (window as any).__map.getCenter().toJSON()
+  );
+  await setCentre(page, home);
+  await sleep(2500);
 
-  outer: for (let r = 1; r < 12; r++) {
-    for (let c = 1; c < 9; c++) {
-      if (pois.length >= 6 && empties.length >= 3) break outer;
+  outer: for (let r = 3; r < 14; r++) {
+    for (let c = 1; c < 12; c++) {
+      if (pois.length >= 4 && empty) break outer;
       const p = {
-        x: Math.round(box.x + (box.width * c) / 9),
-        y: Math.round(box.y + (box.height * r) / 12)
+        x: Math.round(box.x + (box.width * c) / 12),
+        y: Math.round(box.y + (box.height * r) / 16)
       };
       if (!(await usable(p))) continue;
       await drain(page);
       await press(touch, page, p, 40);
-      await sleep(900);
+      await sleep(1100);
       const click = (await drain(page)).find(([n]) => n === 'mapclick');
       if (!click) continue;
-      const id = click[2].id;
-      if (id) {
-        if (pois.some((q) => q.id === id)) continue;
-        pois.push({ p, id });
-        await sleep(800);
-        const open = await dialogs(page);
-        if (open.length) {
-          await page.keyboard.press('Escape');
-          await sleep(500);
-        }
-      } else empties.push(p);
+      const { id, loc } = click[2];
+      if (!id) empty ??= loc;
+      else if (!ids.includes(id)) {
+        ids.push(id);
+        pois.push(loc);
+      }
+      await page.keyboard.press('Escape');
+      await sleep(400);
+      await setCentre(page, home);
+      await sleep(600);
     }
   }
-  log('found', { pois: pois.length, empties: empties.length });
-  if (!pois.length || !empties.length) return;
+  log('found', { pois, empty });
+  if (pois.length < 2 || !empty) return;
 
-  await page.reload();
-  await map.waitFor();
-  await sleep(5000);
-
-  const pickEmpty = async () => {
-    for (const p of empties) if (await usable(p)) return p;
-    return empties[0];
-  };
-
-  const timeline = async (label: string, q: { p: Pt }) => {
+  // Centre so that a POI sits low and its popup fits without moving the map.
+  const tapAt = async (ll: LL, hold = 90) =>
+    press(touch, page, await toPixel(page, ll), hold);
+  const reset = async () => {
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    await setCentre(page, home);
+    await sleep(1500);
+    await watchCursor(page);
     await drain(page);
-    await press(touch, page, q.p);
-    await sleep(2500);
-    const ev = await drain(page);
-    const up = ev.find(([n]) => n === 'pointerup')?.[1] ?? 0;
-    const pick = (n: string) => {
-      const e = ev.find((v) => v[0] === n);
-      return e ? Math.round(e[1] - up) : null;
-    };
-    const click = ev.find(([n]) => n === 'mapclick');
-    const got = ev.find(([n]) => n === 'fetched');
-    log(label, {
-      click: pick('mapclick'),
-      library: pick('library'),
-      fetched: pick('fetched'),
-      entering: pick('entering'),
-      entered: pick('entered'),
-      isPoi: Boolean(click?.[2].id),
-      eventLatLng: click?.[2].loc,
-      placeLatLng: got?.[2].loc
-    });
   };
 
   if (isMobile) {
-    const e = await pickEmpty();
-    log('cursor before POI', await pointers(page, e));
-    await record(cdp, page, viewer, 'tap-empty-without-POI', () =>
-      press(cdp, page, e)
-    );
-    await timeline('timeline first POI', pois[0]);
-    const e2 = await pickEmpty();
-    log('open', await dialogs(page));
-    log('cursor after POI', await pointers(page, e2));
-    await record(cdp, page, viewer, 'close-after-POI', () =>
-      press(cdp, page, e2)
-    );
-    log('open after close', await dialogs(page), 'active', await active(page));
-    log('cursor after close', await pointers(page, e2));
+    for (const transparent of [false, true]) {
+      const tag = transparent ? 'transparent' : 'default';
+      if (transparent)
+        await page.addStyleTag({
+          content: '.gm-style{-webkit-tap-highlight-color:transparent}'
+        });
+      await reset();
+      await record(cdp, page, viewer, `${tag}-poi-tap`, () => tapAt(pois[0]));
+      await sleep(800);
+      log(tag, 'events', relative(await drain(page)));
+      log(tag, 'open', await dialogs(page));
+      log(tag, 'cursor', await pointers(page, await toPixel(page, empty)));
+      await record(cdp, page, viewer, `${tag}-close-by-map-tap`, () =>
+        tapAt(empty as LL)
+      );
+      log(tag, 'events', relative(await drain(page)));
+      log(tag, 'open', await dialogs(page), 'active', await active(page));
 
-    await timeline('timeline same POI', pois[0]);
-    await page.addStyleTag({
-      content: '.gm-style{-webkit-tap-highlight-color:transparent}'
-    });
-    const e3 = await pickEmpty();
-    log('cursor with transparent', await pointers(page, e3));
-    await record(cdp, page, viewer, 'close-with-transparent', () =>
-      press(cdp, page, e3)
-    );
+      await reset();
+      await tapAt(pois[0]);
+      await sleep(1500);
+      log(tag, 'open', await dialogs(page));
+      await record(cdp, page, viewer, `${tag}-poi-to-poi`, () =>
+        tapAt(pois[1])
+      );
+      log(tag, 'events', relative(await drain(page)));
+
+      await reset();
+      await tapAt(pois[0]);
+      await sleep(1500);
+      const x = await page
+        .locator('.gm-style [role=dialog] button')
+        .first()
+        .boundingBox();
+      if (x)
+        await record(cdp, page, viewer, `${tag}-close-by-button`, () =>
+          press(cdp, page, { x: x.x + x.width / 2, y: x.y + x.height / 2 })
+        );
+      log(tag, 'events', relative(await drain(page)));
+      log(tag, 'open', await dialogs(page), 'active', await active(page));
+    }
   }
 
-  for (const [i, q] of pois.slice(1).entries()) {
-    await timeline(`timeline POI ${i + 2}`, q);
-    await page.keyboard.press('Escape');
-    await sleep(500);
+  await page.evaluate(() =>
+    (window as any).__map.setOptions({ disableDoubleClickZoom: true })
+  );
+  for (const q of pois.slice(0, 2)) {
+    await reset();
+    await tapAt(q);
+    await sleep(2000);
+    log('noDoubleClickZoom', relative(await drain(page)));
   }
-
-  await page.reload();
-  await map.waitFor();
-  await sleep(5000);
+  await page.evaluate(() =>
+    (window as any).__map.setOptions({ disableDoubleClickZoom: false })
+  );
+  for (const q of pois) {
+    await reset();
+    await tapAt(q);
+    await sleep(2000);
+    log('normal', relative(await drain(page)));
+  }
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', {
     offline: false,
@@ -328,10 +379,11 @@ test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
     downloadThroughput: (1.6 * 1024 * 1024) / 8,
     uploadThroughput: (750 * 1024) / 8
   });
-  for (const [i, q] of pois.slice(0, 3).entries()) {
-    await timeline(`timeline slow4G POI ${i + 1}`, q);
-    await page.keyboard.press('Escape');
-    await sleep(500);
+  for (const q of pois.slice(0, 2)) {
+    await reset();
+    await tapAt(q);
+    await sleep(2500);
+    log('slow4G', relative(await drain(page)));
   }
   await cdp.send('Network.emulateNetworkConditions', {
     offline: false,
@@ -340,39 +392,18 @@ test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
     uploadThroughput: -1
   });
 
-  await page.reload();
-  await map.waitFor();
-  await sleep(5000);
-
-  if (pois[1]) {
-    await press(touch, page, pois[0].p, 40);
-    await sleep(60);
-    await press(touch, page, pois[1].p, 40);
-    await sleep(2500);
-    log('rapid A then B: dialogs', await dialogs(page));
-    await drain(page);
-    await page.keyboard.press('Escape');
-    await sleep(500);
-  }
-
-  await press(touch, page, pois[0].p);
-  await sleep(2000);
-  log('POI open', await dialogs(page));
-  const e4 = await pickEmpty();
-  if (isMobile) {
-    await press(touch, page, e4, 900);
-  } else {
-    await page.mouse.click(e4.x, e4.y, { button: 'right' });
-  }
+  await reset();
+  await tapAt(pois[0]);
   await sleep(1500);
-  log('then right-click/long-press: dialogs', await dialogs(page));
-  log('events', (await drain(page)).map((v) => v[0]));
-  const e5 = await pickEmpty();
-  await press(touch, page, e5);
-  await sleep(1000);
-  log('then empty tap: dialogs', await dialogs(page));
+  const p = await toPixel(page, empty);
+  if (isMobile) await press(touch, page, p, 1200);
+  else await page.mouse.click(p.x, p.y, { button: 'right' });
+  await sleep(1500);
+  log('POI then right-click/long-press', await dialogs(page));
+  log('events', relative(await drain(page)));
 
-  await press(touch, page, pois[0].p);
+  await reset();
+  await tapAt(pois[0]);
   await sleep(2000);
   await page
     .getByRole('button', { name: 'Add to this map' })
@@ -387,24 +418,18 @@ test('poi diagnostics', async ({ page, signIn, isMobile, context }) => {
   await sleep(4000);
   await page.goto(page.url().replace(/\/pins\/.*/, ''));
   await map.waitFor();
-  await sleep(5000);
-  if (pois[1]) {
-    await press(touch, page, pois[1].p);
-    await sleep(2000);
-    log('POI open before pin', await dialogs(page));
-    await page
-      .getByRole('img', { name: 'Diag pin' })
-      .first()
-      .click({ timeout: 5000, force: true })
-      .catch((e) => log('marker click failed', String(e).slice(0, 200)));
-    await sleep(2000);
-    log(
-      'pin opened over POI: dialogs',
-      await dialogs(page),
-      'url',
-      new URL(page.url()).pathname
-    );
-  }
+  await sleep(6000);
+  await reset();
+  await tapAt(pois[1]);
+  await sleep(2000);
+  log('POI open before pin', await dialogs(page));
+  await page
+    .getByRole('img', { name: 'Diag pin' })
+    .first()
+    .click({ timeout: 5000, force: true })
+    .catch((e) => log('marker click failed', String(e).slice(0, 200)));
+  await sleep(2000);
+  log('pin opened over POI', await dialogs(page), new URL(page.url()).pathname);
 });
 
 const active = (page: Page) =>

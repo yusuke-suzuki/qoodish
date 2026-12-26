@@ -292,6 +292,8 @@ function CustomOverlays({
     }
 
     googleMap.setClickableIcons(editable);
+    // biome-ignore lint: diagnostics
+    (window as any).__map = googleMap;
 
     return () => googleMap.setClickableIcons(true);
   }, [googleMap, editable]);
