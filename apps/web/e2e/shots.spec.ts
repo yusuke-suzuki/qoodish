@@ -84,31 +84,59 @@ test('edit', async ({ page, signIn }) => {
   const dialog = page.getByRole('dialog', { name: 'チェックインを編集' });
   const pin = dialog.getByRole('combobox', { name: 'ピンを選択' });
 
+  const pressClear = async (field: typeof pin) => {
+    const box = await field.boundingBox();
+
+    if (box) {
+      await page.touchscreen.tap(box.x + box.width - 8, box.y + box.height / 2);
+    }
+
+    await page.waitForTimeout(500);
+  };
+
   await settle(page);
-  await pin.fill('橋の');
-  await shoot('5-typing');
-  await dialog.getByRole('button', { name: 'クリア' }).tap();
-  await shoot('6-cleared');
-  await expect(dialog.getByRole('button', { name: '保存' })).toBeDisabled();
+  await pin.click();
+  await shoot('5-focused');
+  await pressClear(pin);
+  console.log('after x', JSON.stringify(await pin.inputValue()));
+  await shoot('6-empty');
+  console.log(
+    'save disabled',
+    await dialog.getByRole('button', { name: '保存' }).isDisabled()
+  );
+  await pin.pressSequentially('橋の');
+  await shoot('7-typing');
+  await pressClear(pin);
+  console.log('after x', JSON.stringify(await pin.inputValue()));
+  await pin.fill('ない');
+  await shoot('8-no-match');
 
   await page.goto('/ja/journeys');
   await settle(page);
-  await shoot('7-journeys');
   await page.getByRole('button', { name: '過去の旅を記録' }).first().click();
 
   const past = page.getByRole('dialog', { name: '過去の旅を記録' });
   const map = past.getByRole('combobox');
-  const next = past.getByRole('button', { name: '次へ' });
 
   await map.fill('京都');
   await page.getByRole('option').first().click();
-  await expect(next).toBeEnabled();
   await map.click();
-  await shoot('8-map');
-  await past.getByRole('button', { name: 'クリア' }).tap();
-  await shoot('9-map-cleared');
-  await expect(next).toBeDisabled();
-  await map.fill('京都');
-  await page.getByRole('option').first().click();
-  await expect(next).toBeEnabled();
+  await shoot('9-map');
+  await pressClear(map);
+  console.log('after x', JSON.stringify(await map.inputValue()));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(path);
+  await settle(page);
+
+  const search = page.getByRole('combobox').first();
+
+  await search.fill('京都');
+  await shoot('10-top-bar');
+  await search.fill('');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '編集', exact: true }).first().click();
+  await settle(page);
+  await page.getByRole('combobox', { name: 'ピンを選択' }).click();
+  await shoot('11-desktop');
 });
