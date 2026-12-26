@@ -3,11 +3,23 @@ on:
   push:
     branches:
       - diag/poi-popup
-      - diag/poi-popup-after
 
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: before
+            ref: master
+            tests: .
+          - build: pr1525
+            ref: fix/checkin-note-offline
+            tests: note
+          - build: pr1527
+            ref: fix/chapter-draft-offline
+            tests: chapter
     permissions:
       contents: read
     defaults:
@@ -15,6 +27,14 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Add the screenshot tests
+        run: |
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git show FETCH_HEAD:apps/web/e2e/shots.spec.ts > e2e/shots.spec.ts
+
       - uses: pnpm/action-setup@v6
         with:
           run_install: false
@@ -47,6 +67,19 @@ jobs:
           NEXT_PUBLIC_GOOGLE_MAP_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_MAP_ID }}
           NEXT_PUBLIC_VAPID_KEY: ${{ vars.NEXT_PUBLIC_VAPID_KEY }}
 
-      - name: Test the built worker
+      - name: Install Japanese fonts
         run: |
-          pnpm e2e poiDiag --retries=0 --reporter=list
+          sudo apt-get install -y fonts-noto-cjk
+
+      - name: Take the screenshots
+        env:
+          SHOTS_BUILD: ${{ matrix.build }}
+        run: |
+          pnpm e2e shots --project=mobile -g '${{ matrix.tests }}' --retries=0 --reporter=list
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.build }}
+          path: apps/web/shots/*.png
+          retention-days: 1
