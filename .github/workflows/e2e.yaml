@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - diag/poi-popup
+      - diag/poi-popup-after
 
 jobs:
   smoke:
