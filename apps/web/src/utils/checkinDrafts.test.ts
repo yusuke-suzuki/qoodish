@@ -109,6 +109,13 @@ describe('withPin', () => {
     ]);
   });
 
+  it('clears the pin of a check-in without joining its neighbors', () => {
+    assert.deepEqual(withPin([second, { ...third, pinId: 1 }], 1, null), [
+      second,
+      third
+    ]);
+  });
+
   it('joins a check-in to the one before it at the same pin as one visit', () => {
     assert.deepEqual(withPin([first, second, third], 1, 1), [
       {

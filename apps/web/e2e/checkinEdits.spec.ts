@@ -43,6 +43,9 @@ test('edits the pin and the time of a check-in added by hand', async ({
 
   const pin = dialog.getByRole('combobox', { name: 'Select a pin' });
 
+  await pin.fill('');
+  await expect(save).toBeDisabled();
+
   await pin.fill(second);
   await pin.press('Enter');
   await expect(dialog).toBeVisible();

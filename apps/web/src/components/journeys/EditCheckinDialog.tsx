@@ -58,6 +58,7 @@ export default function EditCheckinDialog({
     max: toDatetimeLocal(latest)
   };
 
+  const pinCleared = currentPin !== null && pin === null;
   const pinChanged = pin !== null && pin.id !== checkin.pin_id;
   const timeChanged = time !== currentTime;
 
@@ -98,7 +99,7 @@ export default function EditCheckinDialog({
       confirmAction={{
         label: dictionary.save,
         type: 'submit',
-        disabled: !isWithinRange(time, range),
+        disabled: pinCleared || !isWithinRange(time, range),
         loading: isPending
       }}
     >
