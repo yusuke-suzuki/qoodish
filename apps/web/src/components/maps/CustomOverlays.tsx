@@ -250,6 +250,7 @@ function CustomOverlays({
     }
 
     showPlace({ position, selection });
+    setPinnedPosition(null);
 
     if (map) {
       replace(`${pathname}?lat=${position.lat}&lng=${position.lng}&zoom=17`, {
@@ -299,6 +300,30 @@ function CustomOverlays({
     }
   );
 
+  const handleMapRightClick = useEffectEvent(
+    (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) => {
+      showPlace(null);
+      setPinnedPosition(event.latLng);
+
+      if (pinDetailsOpen) {
+        onPinDetailsClose();
+      }
+    }
+  );
+
+  const closeOtherPopups = useEffectEvent(() => {
+    showPlace(null);
+    setPinnedPosition(null);
+  });
+
+  const openedPinId = opened.pinId;
+
+  useEffect(() => {
+    if (openedPinId !== null) {
+      closeOtherPopups();
+    }
+  }, [openedPinId]);
+
   // Google bills each place lookup.
   useEffect(() => {
     if (!googleMap) {
@@ -338,17 +363,12 @@ function CustomOverlays({
       setSpread((current) => current && { ...current, collapsing: true });
     };
 
-    const handleMapRightClick = (
-      event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
-    ) => {
-      setPinnedPosition(event.latLng);
-    };
-
     const idleListener = googleMap.addListener('idle', handleIdle);
     const clickListener = googleMap.addListener('click', handleMapClick);
     const rightCickListener = googleMap.addListener(
       'rightclick',
-      handleMapRightClick
+      (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) =>
+        handleMapRightClick(event)
     );
 
     return () => {
