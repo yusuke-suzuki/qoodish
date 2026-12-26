@@ -1,6 +1,5 @@
 import { useMediaQuery, useTheme } from '@mui/material';
 import type { AppMap, Pin, PinProperty } from '@qoodish/api-contract';
-import { usePathname, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
 import {
   Fragment,
@@ -50,6 +49,7 @@ type Props = {
   onPinCreated: (pin: Pin | null) => void;
   onPinClick: (pin: Pin) => void;
   onPinDetailsClose: () => void;
+  onPlaceSearched: (position: google.maps.LatLngLiteral) => void;
 };
 
 function CustomOverlays({
@@ -66,14 +66,12 @@ function CustomOverlays({
   pinDetails,
   onPinCreated,
   onPinClick,
-  onPinDetailsClose
+  onPinDetailsClose,
+  onPlaceSearched
 }: Props) {
   const { googleMap } = useGoogleMap();
   const dictionary = useDictionary();
   const lookUpPlace = usePlaceLookup();
-
-  const { replace } = useRouter();
-  const pathname = usePathname();
 
   const theme = useTheme();
   const mdUp = useMediaQuery(theme.breakpoints.up('md'));
@@ -148,6 +146,8 @@ function CustomOverlays({
 
     if (opened.pinId !== null) {
       changeSpread(opened.groupId);
+      setCurrentPlace(null);
+      setPinnedPosition(null);
     }
   }
 
@@ -246,12 +246,8 @@ function CustomOverlays({
     }
 
     setCurrentPlace({ position, selection });
-
-    if (map) {
-      replace(`${pathname}?lat=${position.lat}&lng=${position.lng}&zoom=17`, {
-        scroll: false
-      });
-    }
+    setPinnedPosition(null);
+    onPlaceSearched(position);
   };
 
   const editable = map?.editable ?? false;
@@ -298,6 +294,22 @@ function CustomOverlays({
     }
   );
 
+  const closePopups = () => {
+    setCurrentPlace(null);
+    setPinnedPosition(null);
+
+    if (pinDetailsOpen) {
+      onPinDetailsClose();
+    }
+  };
+
+  const handleMapRightClick = useEffectEvent(
+    (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) => {
+      closePopups();
+      setPinnedPosition(event.latLng);
+    }
+  );
+
   // Google bills each place lookup.
   useEffect(() => {
     if (!googleMap) {
@@ -337,17 +349,12 @@ function CustomOverlays({
       setSpread((current) => current && { ...current, collapsing: true });
     };
 
-    const handleMapRightClick = (
-      event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
-    ) => {
-      setPinnedPosition(event.latLng);
-    };
-
     const idleListener = googleMap.addListener('idle', handleIdle);
     const clickListener = googleMap.addListener('click', handleMapClick);
     const rightCickListener = googleMap.addListener(
       'rightclick',
-      handleMapRightClick
+      (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) =>
+        handleMapRightClick(event)
     );
 
     return () => {
@@ -365,6 +372,7 @@ function CustomOverlays({
             profile={profile}
             disableCreatePin={!map?.editable}
             onCreatePinClick={openCreatePin}
+            onOpen={closePopups}
           />
         )}
       </ProfileBoundary>

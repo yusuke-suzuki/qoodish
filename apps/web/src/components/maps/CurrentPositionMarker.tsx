@@ -39,12 +39,14 @@ type Props = {
   profile: Profile | null;
   onCreatePinClick: (position: google.maps.LatLngLiteral) => void;
   disableCreatePin: boolean;
+  onOpen: () => void;
 };
 
 function CurrentPositionMarker({
   profile,
   onCreatePinClick,
-  disableCreatePin
+  disableCreatePin,
+  onOpen
 }: Props) {
   const { loadLibrary, currentPosition } = useGoogleMap();
 
@@ -61,6 +63,7 @@ function CurrentPositionMarker({
 
   const handlePopoverOpen = () => {
     setPopoverAnchorEl(ref.current);
+    onOpen();
   };
 
   const handlePopoverClose = () => {

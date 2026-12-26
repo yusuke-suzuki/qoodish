@@ -369,16 +369,26 @@ export default function MapDetailView({
     );
   };
 
+  const deselectPin = () =>
+    setRequestedPin(routedPinId === null ? null : { id: null });
+
   const closePin = ({ replace = false } = {}) => {
     const path = withoutFocus(mapPath);
 
-    setRequestedPin(routedPinId === null ? null : { id: null });
+    deselectPin();
 
     if (replace) {
       router.replace(path, { scroll: false });
     } else {
       router.push(path, { scroll: false });
     }
+  };
+
+  const showPlace = ({ lat, lng }: google.maps.LatLngLiteral) => {
+    deselectPin();
+    router.replace(`${mapPath}?lat=${lat}&lng=${lng}&zoom=17`, {
+      scroll: false
+    });
   };
 
   // The route change renders the whole map again, so on a phone it waits until
@@ -686,6 +696,7 @@ export default function MapDetailView({
             onPinCreated={handlePinCreated}
             onPinClick={handleMarkerClick}
             onPinDetailsClose={() => closePin()}
+            onPlaceSearched={showPlace}
           />
           <JourneyOverlay
             position={journeyPosition}
