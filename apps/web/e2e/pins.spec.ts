@@ -56,6 +56,12 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
 
 test('adds a place clicked on the map', async ({ page, signIn }) => {
   const mapName = `E2E map ${Date.now()}`;
+  const lookupHeld = Promise.withResolvers<void>();
+
+  await page.route('**/*.places.v1.Places/GetPlace', async (route) => {
+    await lookupHeld.promise;
+    await route.continue();
+  });
 
   await signIn('/en');
   await createPrivateMap(page, mapName);
@@ -99,6 +105,12 @@ test('adds a place clicked on the map', async ({ page, signIn }) => {
 
     throw new Error('No point of the grid landed on a place.');
   }).toPass({ timeout: 45_000 });
+
+  await test.step('open before the lookup answers', async () => {
+    await expect(addToMap).toBeDisabled();
+    lookupHeld.resolve();
+    await expect(addToMap).toBeEnabled();
+  });
 
   await test.step('add the place', async () => {
     await addToMap.click({ timeout: 15_000 });

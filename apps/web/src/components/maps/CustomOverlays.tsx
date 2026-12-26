@@ -27,6 +27,11 @@ import PinPopup from './PinPopup.tsx';
 import PlacePopup from './PlacePopup.tsx';
 import PositionPopup from './PositionPopup.tsx';
 
+type OpenedPlace = {
+  position: google.maps.LatLngLiteral;
+  selection: PlaceSelection | null;
+};
+
 // The room between spread markers.
 const SPREAD_GAP = 8;
 // Spread markers stand above the markers around them.
@@ -81,7 +86,8 @@ function CustomOverlays({
     position: google.maps.LatLngLiteral;
     name: string | null;
   } | null>(null);
-  const [currentPlace, setCurrentPlace] = useState<PlaceSelection | null>(null);
+  const [currentPlace, setCurrentPlace] = useState<OpenedPlace | null>(null);
+  const currentPlaceRef = useRef(currentPlace);
   const [pinnedPosition, setPinnedPosition] =
     useState<google.maps.LatLng | null>(null);
 
@@ -214,73 +220,84 @@ function CustomOverlays({
     setCreatePinDialogOpen(false);
   };
 
+  const showPlace = (place: OpenedPlace | null) => {
+    currentPlaceRef.current = place;
+    setCurrentPlace(place);
+  };
+
   const handlePlaceClose = () => {
-    setCurrentPlace(null);
+    const replaced = currentPlaceRef.current !== currentPlace;
+
+    if (!replaced) {
+      showPlace(null);
+    }
   };
 
   const handlePinnedPositionClose = () => {
     setPinnedPosition(null);
   };
 
-  const placeLookupRef = useRef(0);
   const lastLookupRef = useRef<{
     placeId: string;
     place: Promise<google.maps.places.Place>;
   } | null>(null);
 
   const handlePlaceSearched = (selection: PlaceSelection) => {
-    placeLookupRef.current += 1;
-    setCurrentPlace(selection);
+    const position = selection.place.location?.toJSON();
 
-    const { location } = selection.place;
+    if (!position) {
+      return;
+    }
 
-    if (map && location) {
-      replace(
-        `${pathname}?lat=${location.lat()}&lng=${location.lng()}&zoom=17`,
-        { scroll: false }
-      );
+    showPlace({ position, selection });
+
+    if (map) {
+      replace(`${pathname}?lat=${position.lat}&lng=${position.lng}&zoom=17`, {
+        scroll: false
+      });
     }
   };
 
   const editable = map?.editable ?? false;
 
-  const canShowPlace = useEffectEvent(
-    () => editable && !pinDetailsOpen && !createPinDialogOpen
+  const handlePlaceIconClick = useEffectEvent(
+    async (placeId: string, position: google.maps.LatLngLiteral) => {
+      if (!editable) {
+        return;
+      }
+
+      const lookup =
+        lastLookupRef.current?.placeId === placeId
+          ? lastLookupRef.current
+          : { placeId, place: lookUpPlace(placeId) };
+      const opened = { position, selection: null };
+
+      lastLookupRef.current = lookup;
+      showPlace(opened);
+
+      try {
+        const place = await lookup.place;
+
+        if (currentPlaceRef.current === opened) {
+          showPlace({
+            position,
+            selection: { place, name: place.displayName ?? null }
+          });
+        }
+      } catch {
+        if (lastLookupRef.current === lookup) {
+          lastLookupRef.current = null;
+        }
+
+        if (currentPlaceRef.current === opened) {
+          showPlace(null);
+          enqueueSnackbar(dictionary['an error occurred'], {
+            variant: 'error'
+          });
+        }
+      }
+    }
   );
-
-  const handlePlaceIconClick = useEffectEvent(async (placeId: string) => {
-    if (!editable) {
-      return;
-    }
-
-    const lookupId = ++placeLookupRef.current;
-    const lookup =
-      lastLookupRef.current?.placeId === placeId
-        ? lastLookupRef.current
-        : { placeId, place: lookUpPlace(placeId) };
-
-    lastLookupRef.current = lookup;
-
-    try {
-      const place = await lookup.place;
-
-      if (lookupId !== placeLookupRef.current || !canShowPlace()) {
-        return;
-      }
-
-      setCurrentPlace({ place, name: place.displayName ?? null });
-    } catch {
-      if (lastLookupRef.current === lookup) {
-        lastLookupRef.current = null;
-      }
-
-      if (lookupId !== placeLookupRef.current) {
-        return;
-      }
-
-      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
-    }
-  });
 
   // Google bills each place lookup.
   useEffect(() => {
@@ -313,11 +330,9 @@ function CustomOverlays({
         // Google's own info window would open over ours.
         event.stop();
 
-        if (event.placeId) {
-          handlePlaceIconClick(event.placeId);
+        if (event.placeId && event.latLng) {
+          handlePlaceIconClick(event.placeId, event.latLng.toJSON());
         }
-      } else {
-        placeLookupRef.current += 1;
       }
 
       setSpread((current) => current && { ...current, collapsing: true });
@@ -326,20 +341,11 @@ function CustomOverlays({
     const handleMapRightClick = (
       event: google.maps.MapMouseEvent | google.maps.IconMouseEvent
     ) => {
-      placeLookupRef.current += 1;
       setPinnedPosition(event.latLng);
-    };
-
-    const handleMapDoubleClick = () => {
-      placeLookupRef.current += 1;
     };
 
     const idleListener = googleMap.addListener('idle', handleIdle);
     const clickListener = googleMap.addListener('click', handleMapClick);
-    const doubleClickListener = googleMap.addListener(
-      'dblclick',
-      handleMapDoubleClick
-    );
     const rightCickListener = googleMap.addListener(
       'rightclick',
       handleMapRightClick
@@ -348,7 +354,6 @@ function CustomOverlays({
     return () => {
       idleListener.remove();
       clickListener.remove();
-      doubleClickListener.remove();
       rightCickListener.remove();
     };
   }, [googleMap]);
@@ -417,7 +422,8 @@ function CustomOverlays({
       )}
 
       <PlacePopup
-        selection={currentPlace}
+        position={currentPlace?.position ?? null}
+        selection={currentPlace?.selection ?? null}
         disableCreatePin={!map?.editable}
         onCreatePinClick={openCreatePin}
         onClose={handlePlaceClose}

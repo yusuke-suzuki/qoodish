@@ -190,6 +190,8 @@ function BrowserMapPopup({
       observer.observe(element);
     };
 
+    observe(content);
+
     const listeners = googleMap.controls.flatMap((controls) => {
       controls.forEach(observe);
 
@@ -207,7 +209,7 @@ function BrowserMapPopup({
         listener.remove();
       }
     };
-  }, [googleMap, open, laidOut]);
+  }, [googleMap, content, open, laidOut]);
 
   const centersOnPosition = useEffectEvent(() => align === 'anchor');
 

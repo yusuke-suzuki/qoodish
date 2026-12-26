@@ -1,5 +1,5 @@
 import { Add } from '@mui/icons-material';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { useState } from 'react';
 import useDictionary from '../../hooks/useDictionary.ts';
 import type { PlaceSelection } from '../../lib/places.ts';
@@ -7,6 +7,7 @@ import MapPopup from './MapPopup.tsx';
 
 type Props = {
   disableCreatePin: boolean;
+  position: google.maps.LatLngLiteral | null;
   selection: PlaceSelection | null;
   onCreatePinClick: (
     position: google.maps.LatLngLiteral,
@@ -17,20 +18,25 @@ type Props = {
 
 function PlacePopup({
   disableCreatePin,
+  position,
   selection,
   onCreatePinClick,
   onClose
 }: Props) {
   const dictionary = useDictionary();
 
-  const [shown, setShown] = useState(selection);
+  const [shown, setShown] = useState({ position, selection });
 
-  if (selection && selection !== shown) {
-    setShown(selection);
+  if (
+    position &&
+    (position !== shown.position || selection !== shown.selection)
+  ) {
+    setShown({ position, selection });
   }
 
-  const place = shown?.place ?? null;
-  const name = shown?.name ?? null;
+  const loading = shown.selection === null;
+  const place = shown.selection?.place ?? null;
+  const name = shown.selection?.name ?? null;
 
   const handleCreatePinClick = () => {
     if (place?.location) {
@@ -42,9 +48,11 @@ function PlacePopup({
 
   return (
     <MapPopup
-      label={name ?? place?.formattedAddress ?? ''}
-      position={place?.location?.toJSON() ?? null}
-      open={selection !== null}
+      label={
+        loading ? dictionary.loading : (name ?? place?.formattedAddress ?? '')
+      }
+      position={shown.position}
+      open={position !== null}
       onClose={onClose}
     >
       {(closeButton) => (
@@ -61,7 +69,7 @@ function PlacePopup({
         >
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
             <Typography variant="h6" gutterBottom sx={{ flexGrow: 1 }}>
-              {name}
+              {loading ? <Skeleton /> : name}
             </Typography>
             {closeButton}
           </Box>
@@ -72,7 +80,7 @@ function PlacePopup({
               color: 'text.secondary'
             }}
           >
-            {place?.formattedAddress}
+            {loading ? <Skeleton /> : place?.formattedAddress}
           </Typography>
 
           <Button
@@ -80,7 +88,7 @@ function PlacePopup({
             color="secondary"
             fullWidth
             size="small"
-            disabled={disableCreatePin}
+            disabled={disableCreatePin || loading}
             onClick={handleCreatePinClick}
             startIcon={<Add />}
           >
