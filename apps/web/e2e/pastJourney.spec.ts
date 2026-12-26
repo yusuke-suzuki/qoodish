@@ -1,0 +1,38 @@
+import { expect, test } from './fixtures.ts';
+import { recordJourney } from './recordedJourney.ts';
+
+test('chooses the map of a past journey again after clearing it', async ({
+  page,
+  signIn
+}) => {
+  await signIn('/en');
+  await recordJourney(
+    page,
+    {
+      startedAt: '2026-05-03T01:00:00.000Z',
+      finishedAt: '2026-05-03T05:00:00.000Z'
+    },
+    ['2026-05-03T02:00:00.000Z']
+  );
+
+  await page.goto('/en/journeys');
+  await page.getByRole('button', { name: 'Record a past journey' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Record a past journey' });
+  const map = dialog.getByRole('combobox', { name: 'Map' });
+  const next = dialog.getByRole('button', { name: 'Next' });
+
+  const chooseMap = async () => {
+    await map.fill('E2E map');
+    await page.getByRole('option', { name: 'E2E map' }).click();
+  };
+
+  await chooseMap();
+  await expect(next).toBeEnabled();
+
+  await map.fill('');
+  await expect(next).toBeDisabled();
+
+  await chooseMap();
+  await expect(next).toBeEnabled();
+});

@@ -16,7 +16,7 @@ type Props = {
   /** null while the maps are still loading. */
   maps: CountedMap[] | null;
   selected: CountedMap | null;
-  onSelect: (map: CountedMap) => void;
+  onSelect: (map: CountedMap | null) => void;
 };
 
 export default function MapPicker({ maps, selected, onSelect }: Props) {
@@ -43,9 +43,10 @@ export default function MapPicker({ maps, selected, onSelect }: Props) {
       loadingText={dictionary.loading}
       noOptionsText={dictionary['map not found']}
       value={selected}
-      onChange={(_, map) => {
-        if (map) {
-          onSelect(map);
+      onChange={(_, map) => onSelect(map)}
+      onInputChange={(_, text) => {
+        if (text === '') {
+          onSelect(null);
         }
       }}
       getOptionKey={(map) => map.id}
@@ -73,7 +74,9 @@ export default function MapPicker({ maps, selected, onSelect }: Props) {
           />
         </ListItem>
       )}
-      renderInput={(params) => <TextField {...params} label={dictionary.map} />}
+      renderInput={(params) => (
+        <TextField {...params} type="search" label={dictionary.map} />
+      )}
     />
   );
 }

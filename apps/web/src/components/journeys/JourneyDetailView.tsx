@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Delete,
   DirectionsWalk,
-  EditLocationAlt,
+  Edit,
   HistoryEdu,
   MoreVert,
   Place,
@@ -39,7 +39,6 @@ import {
   Menu,
   Paper,
   Stack,
-  TextField,
   Typography
 } from '@mui/material';
 import type {
@@ -72,6 +71,7 @@ import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import type { Chapter } from '../../lib/chapters.ts';
 import {
   fromDatetimeLocal,
+  isWithinRange,
   toDatetimeLocal
 } from '../../utils/datetimeLocal.ts';
 import { trailDistanceMeters } from '../../utils/geo.ts';
@@ -101,6 +101,8 @@ import NoContents from '../common/NoContents.tsx';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField from './CheckinNoteField.tsx';
+import CheckinTimeField from './CheckinTimeField.tsx';
+import EditCheckinDialog from './EditCheckinDialog.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
 import JourneyMap from './JourneyMap.tsx';
 import PinPickerDialog from './PinPickerDialog.tsx';
@@ -154,23 +156,26 @@ export default function JourneyDetailView({
   const [ended, setEnded] = useState(false);
   const { writingId, write } = useWriteJourneyChapter();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [repinning, setRepinning] = useState<JourneyCheckin | null>(null);
+  const [editing, setEditing] = useState<JourneyCheckin | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [savingCheckinIds, setSavingCheckinIds] = useState<ReadonlySet<number>>(
     () => new Set()
   );
   const [pendingPin, setPendingPin] = useState<Pin | null>(null);
   const [pendingTime, setPendingTime] = useState('');
+  const [latestTime, setLatestTime] = useState('');
   const [addingCheckin, setAddingCheckin] = useState(false);
 
   const [checkins, setCheckins] = useState(journey.checkins);
   const checkinsRef = useRef(journey.checkins);
   const saveQueuesRef = useRef(new Map<number, Promise<boolean>>());
   const removingCheckinIdsRef = useRef(new Set<number>());
+  const requestKeysRef = useRef(new Map<number, string>());
 
   const trail = decodePath(journey.encoded_path);
 
-  const sortedCheckins = checkins.toSorted((a, b) =>
-    a.checked_in_at.localeCompare(b.checked_in_at)
+  const sortedCheckins = checkins.toSorted(
+    (a, b) => a.checked_in_at.localeCompare(b.checked_in_at) || a.id - b.id
   );
 
   const checkinSpots = visitedSpots(checkins);
@@ -289,23 +294,30 @@ export default function JourneyDetailView({
     return saveCheckin(checkin, () => ({ note }), { notify: false });
   };
 
-  const handleClosePicker = () => {
-    setPickerOpen(false);
-    setRepinning(null);
+  const saveChanges = (
+    checkin: JourneyCheckin,
+    changes: CheckinParams
+  ): Promise<boolean> =>
+    saveCheckin(checkin, () => changes).catch(() => {
+      enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+      return false;
+    });
+
+  const handleEdit = (checkin: JourneyCheckin) => {
+    if (removingCheckinIdsRef.current.has(checkin.id)) {
+      return;
+    }
+
+    setEditing(checkin);
+    setEditOpen(true);
   };
 
   const handleSelectPin = (pin: Pin) => {
     setPickerOpen(false);
-
-    if (repinning) {
-      setRepinning(null);
-      saveCheckin(repinning, () => ({ pin_id: pin.id }));
-      return;
-    }
-
     setPendingPin(pin);
+    setLatestTime(journey.finished_at ?? new Date().toISOString());
 
-    const last = checkinsRef.current.at(-1);
+    const last = sortedCheckins.at(-1);
     const seed =
       last?.checked_in_at ??
       journey.finished_at ??
@@ -317,35 +329,49 @@ export default function JourneyDetailView({
 
   const timeRange = {
     min: journey.started_at ? toDatetimeLocal(journey.started_at) : undefined,
-    max: journey.finished_at
-      ? toDatetimeLocal(journey.finished_at)
-      : toDatetimeLocal(new Date().toISOString())
+    max: latestTime && toDatetimeLocal(latestTime)
   };
 
-  const pendingTimeValid =
-    Boolean(pendingTime) &&
-    (!timeRange.min || pendingTime >= timeRange.min) &&
-    pendingTime <= timeRange.max;
+  const handleClosePending = () => {
+    if (!addingCheckin) {
+      setPendingPin(null);
+    }
+  };
 
   const handleConfirmCheckin = async () => {
     if (!pendingPin) {
       return;
     }
 
-    setAddingCheckin(true);
-
-    const { success, data, error } = await addCheckin(
-      journey.id,
-      pendingPin.id,
-      {
-        checkedInAt: fromDatetimeLocal(
-          pendingTime,
-          journey.started_at ?? undefined
-        )
-      }
+    const checkedInAt = fromDatetimeLocal(
+      pendingTime,
+      sortedCheckins.at(-1)?.checked_in_at,
+      journey.started_at,
+      journey.finished_at
     );
 
+    const requestKey =
+      requestKeysRef.current.get(pendingPin.id) ?? crypto.randomUUID();
+
+    requestKeysRef.current.set(pendingPin.id, requestKey);
+    setAddingCheckin(true);
+
+    const { success, data, error, unconfirmed } = await addCheckin(
+      journey.id,
+      pendingPin.id,
+      { checkedInAt, requestKey }
+    ).catch(() => ({
+      success: false,
+      data: null,
+      error: undefined,
+      unconfirmed: true
+    }));
+
     setAddingCheckin(false);
+
+    if (!unconfirmed) {
+      requestKeysRef.current.delete(pendingPin.id);
+    }
 
     if (!success || !data) {
       enqueueSnackbar(error ?? dictionary['an error occurred'], {
@@ -357,6 +383,10 @@ export default function JourneyDetailView({
     checkinsRef.current = [...checkinsRef.current, data];
     setCheckins(checkinsRef.current);
     setPendingPin(null);
+
+    if (Date.parse(data.checked_in_at) !== Date.parse(checkedInAt)) {
+      saveChanges(data, { checked_in_at: checkedInAt });
+    }
   };
 
   const handleRemoveCheckin = async (removed: JourneyCheckin) => {
@@ -511,6 +541,15 @@ export default function JourneyDetailView({
 
   const formatDateTime = (value: string) =>
     formatLocal(value, DATE_TIME_OPTIONS);
+
+  const lastDay =
+    journey.finished_at ?? sortedCheckins.at(-1)?.checked_in_at ?? null;
+  const formatCheckinTime =
+    journey.started_at &&
+    lastDay &&
+    formatDay(journey.started_at) !== formatDay(lastDay)
+      ? formatDateTime
+      : formatTime;
 
   const startFormatted = journey.started_at
     ? formatDateTime(journey.started_at)
@@ -741,21 +780,19 @@ export default function JourneyDetailView({
                             display: 'block'
                           }}
                         >
-                          {formatTime(checkin.checked_in_at)}
+                          {formatCheckinTime(checkin.checked_in_at)}
                         </Typography>
                       </Box>
 
-                      {checkin.origin === 'manual' &&
-                        map &&
-                        pins.length > 0 && (
-                          <IconButton
-                            size="small"
-                            aria-label={dictionary['change pin']}
-                            onClick={() => setRepinning(checkin)}
-                          >
-                            <EditLocationAlt fontSize="small" />
-                          </IconButton>
-                        )}
+                      {checkin.origin === 'manual' && (
+                        <IconButton
+                          size="small"
+                          aria-label={dictionary.edit}
+                          onClick={() => handleEdit(checkin)}
+                        >
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      )}
 
                       <IconButton
                         size="small"
@@ -925,16 +962,37 @@ export default function JourneyDetailView({
       />
 
       <PinPickerDialog
-        open={pickerOpen || repinning !== null}
-        onClose={handleClosePicker}
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
         onSelect={handleSelectPin}
         pins={pins}
         usedPinIds={usedPinIds}
       />
 
+      {editing && (
+        <EditCheckinDialog
+          key={editing.id}
+          open={editOpen}
+          checkin={editing}
+          startedAt={journey.started_at}
+          finishedAt={journey.finished_at}
+          pins={pins}
+          usedPinIds={
+            new Set(
+              checkins
+                .filter(({ id }) => id !== editing.id)
+                .map((checkin) => checkin.pin_id)
+            )
+          }
+          onSave={(changes) => saveChanges(editing, changes)}
+          onClose={() => setEditOpen(false)}
+          onExited={() => setEditing(null)}
+        />
+      )}
+
       <Dialog
         open={Boolean(pendingPin)}
-        onClose={() => setPendingPin(null)}
+        onClose={handleClosePending}
         fullWidth
         maxWidth="xs"
       >
@@ -943,27 +1001,25 @@ export default function JourneyDetailView({
           <Typography variant="subtitle1" sx={{ mb: 2 }}>
             {pendingPin?.name}
           </Typography>
-          <TextField
-            fullWidth
-            type="datetime-local"
-            label={dictionary['checkin time']}
+          <CheckinTimeField
             value={pendingTime}
-            error={Boolean(pendingTime) && !pendingTimeValid}
-            onChange={(event) => setPendingTime(event.target.value)}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { min: timeRange.min, max: timeRange.max }
-            }}
+            range={timeRange}
+            disabled={addingCheckin}
+            onChange={setPendingTime}
           />
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setPendingPin(null)}>
+          <Button
+            color="inherit"
+            disabled={addingCheckin}
+            onClick={handleClosePending}
+          >
             {dictionary.cancel}
           </Button>
           <Button
             variant="contained"
             loading={addingCheckin}
-            disabled={!pendingTimeValid}
+            disabled={!isWithinRange(pendingTime, timeRange)}
             onClick={handleConfirmCheckin}
           >
             {dictionary.add}

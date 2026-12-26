@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fromDatetimeLocal, toDatetimeLocal } from './datetimeLocal.ts';
+import {
+  fromDatetimeLocal,
+  isWithinRange,
+  toDatetimeLocal
+} from './datetimeLocal.ts';
 
 describe('toDatetimeLocal', () => {
   it('formats the local date and time to the minute', () => {
@@ -57,5 +61,31 @@ describe('fromDatetimeLocal', () => {
     const later = new Date(2026, 4, 1, 9, 6).toISOString();
 
     assert.equal(fromDatetimeLocal('2026-05-01T09:06', start), later);
+  });
+
+  it('takes the first of the exact times in that minute', () => {
+    const start = new Date(2026, 4, 1, 9, 5, 42).toISOString();
+    const last = new Date(2026, 4, 1, 12, 34, 50).toISOString();
+    const finish = new Date(2026, 4, 1, 12, 34, 56).toISOString();
+
+    assert.equal(
+      fromDatetimeLocal('2026-05-01T12:34', undefined, start, last, finish),
+      last
+    );
+  });
+});
+
+describe('isWithinRange', () => {
+  const range = { min: '2026-05-01T09:05', max: '2026-05-01T12:34' };
+
+  it('takes both ends', () => {
+    assert.equal(isWithinRange(range.min, range), true);
+    assert.equal(isWithinRange(range.max, range), true);
+  });
+
+  it('refuses a time outside and an empty field', () => {
+    assert.equal(isWithinRange('2026-05-01T09:04', range), false);
+    assert.equal(isWithinRange('2026-05-01T12:35', range), false);
+    assert.equal(isWithinRange('', range), false);
   });
 });
