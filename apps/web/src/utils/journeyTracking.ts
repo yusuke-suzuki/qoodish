@@ -9,8 +9,8 @@ const CHECKIN_RADIUS_METERS = 50;
 const PATH_MIN_DISTANCE_METERS = 10;
 
 // A coarse fix can report a spot as reachable from far outside the check-in
-// radius, so anything less certain than this is only used to draw the trail.
-const CHECKIN_MAX_ACCURACY_METERS = 100;
+// radius, so anything less certain than this never checks in.
+export const CHECKIN_MAX_ACCURACY_METERS = 100;
 
 const ACCURACY_UPGRADE_RADIUS_METERS = 300;
 const ACCURACY_DOWNGRADE_RADIUS_METERS = 500;

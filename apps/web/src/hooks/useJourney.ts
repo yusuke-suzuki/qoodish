@@ -70,6 +70,7 @@ import {
 } from '../utils/journeyState.ts';
 import type { JourneyPathPoint } from '../utils/journeyTracking.ts';
 import {
+  CHECKIN_MAX_ACCURACY_METERS,
   departedSpots,
   MOVING_SAMPLE_MIN_INTERVAL_MS,
   nextHighAccuracy,
@@ -100,6 +101,7 @@ const UNCONFIRMED_CHECKIN_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 
 const INACTIVITY_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 const INITIAL_POSITION_TIMEOUT_MS = 15000;
+const LOCATING_LIMIT_MS = 60000;
 
 const HIGH_ACCURACY_OPTIONS: PositionOptions = {
   enableHighAccuracy: true,
@@ -215,6 +217,8 @@ export default function useJourney({
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [visible, setVisible] = useState(true);
+  const [locating, setLocating] = useState(false);
+  const locatingRef = useRef(false);
   const [highAccuracy, setHighAccuracy] = useState(true);
   const [stationary, setStationary] = useState(false);
   const stationaryRef = useRef(false);
@@ -395,21 +399,31 @@ export default function useJourney({
     };
   }, [flushTrail, syncPath]);
 
+  const commitLocating = useCallback((next: boolean) => {
+    locatingRef.current = next;
+    setLocating(next);
+  }, []);
+
+  // A stationary anchor from before the gap would resume already backed off.
+  const locateAgain = useCallback(() => {
+    commitLocating(true);
+    anchorRef.current = null;
+    stationaryRef.current = false;
+    setStationary(false);
+    sampleIntervalRef.current = MOVING_SAMPLE_MIN_INTERVAL_MS;
+  }, [commitLocating]);
+
   const commitPaused = useCallback(
     (next: boolean) => {
       pausedRef.current = next;
       setPaused(next);
 
       // The gap that led to an inactivity pause would still be there on
-      // resume and would pause the journey again right away. A stationary
-      // anchor from before the pause would resume already backed off.
+      // resume and would pause the journey again right away.
       if (!next) {
         lastPositionAtRef.current = null;
         lastFixRef.current = null;
-        anchorRef.current = null;
-        stationaryRef.current = false;
-        setStationary(false);
-        sampleIntervalRef.current = MOVING_SAMPLE_MIN_INTERVAL_MS;
+        locateAgain();
       }
 
       const current = journeyRef.current;
@@ -418,7 +432,7 @@ export default function useJourney({
         savePaused(uid, current.id, next);
       }
     },
-    [uid]
+    [uid, locateAgain]
   );
 
   const notifyPaused = useEffectEvent(onPaused);
@@ -669,6 +683,10 @@ export default function useJourney({
       timestamp: position.timestamp
     };
 
+    if (fix.accuracy <= CHECKIN_MAX_ACCURACY_METERS) {
+      commitLocating(false);
+    }
+
     const remaining = remainingSpots(
       remainingRef.current,
       pinsRef.current,
@@ -711,7 +729,9 @@ export default function useJourney({
     setStationary(decision.stationary);
     sampleIntervalRef.current = decision.sampleIntervalMs;
 
-    if (decision.extendTrail) {
+    const settled = !locatingRef.current || trailRef.current.length === 0;
+
+    if (decision.extendTrail && settled) {
       commitTrail([
         ...trailRef.current,
         { latitude: fix.latitude, longitude: fix.longitude }
@@ -755,13 +775,34 @@ export default function useJourney({
   const watching = recording && visible;
 
   useEffect(() => {
-    const sync = () => setVisible(document.visibilityState === 'visible');
+    const sync = () => {
+      const shown = document.visibilityState === 'visible';
+
+      setVisible(shown);
+
+      if (shown) {
+        locateAgain();
+      }
+    };
 
     sync();
     document.addEventListener('visibilitychange', sync);
 
     return () => document.removeEventListener('visibilitychange', sync);
-  }, []);
+  }, [locateAgain]);
+
+  useEffect(() => {
+    if (!watching || !locating) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      commitLocating(false);
+      sampleIntervalRef.current = MOVING_SAMPLE_MIN_INTERVAL_MS;
+    }, LOCATING_LIMIT_MS);
+
+    return () => clearTimeout(timeoutId);
+  }, [watching, locating, commitLocating]);
 
   // A journey left running overnight would keep the device fixing positions
   // for nothing, so a long gap without a fix stops it until the traveller
@@ -806,6 +847,14 @@ export default function useJourney({
   }, [uid, visible, recording, commitPaused]);
 
   const notifyLocationError = useEffectEvent(onLocationError);
+  const sampleAccuracy = highAccuracy
+    ? HIGH_ACCURACY_OPTIONS
+    : LOW_ACCURACY_OPTIONS;
+  // Once located, only a moving traveller near an unvisited spot needs the
+  // fix rate a continuous watch provides; everywhere else timed samples are
+  // enough.
+  const sampling =
+    locating || (highAccuracy && !stationary) ? null : sampleAccuracy;
 
   useEffect(() => {
     if (!uid || !watching) {
@@ -817,9 +866,7 @@ export default function useJourney({
       return;
     }
 
-    // Only a moving traveller near an unvisited spot needs the fix rate a
-    // continuous watch provides; everywhere else timed samples are enough.
-    if (highAccuracy && !stationary) {
+    if (!sampling) {
       const watchId = navigator.geolocation.watchPosition(
         (position) => handlePosition(position),
         (error) => handleError(error),
@@ -832,10 +879,7 @@ export default function useJourney({
     let cancelled = false;
     let timeoutId: ReturnType<typeof setTimeout>;
 
-    const options: PositionOptions = {
-      ...(highAccuracy ? HIGH_ACCURACY_OPTIONS : LOW_ACCURACY_OPTIONS),
-      timeout: SAMPLE_TIMEOUT_MS
-    };
+    const options = { ...sampling, timeout: SAMPLE_TIMEOUT_MS };
 
     const schedule = () => {
       timeoutId = setTimeout(() => {
@@ -857,15 +901,15 @@ export default function useJourney({
       }, sampleIntervalRef.current);
     };
 
-    // The fix that switched the journey into sampling mode has just been
-    // handled, so the first sample can wait a full interval.
+    // A watch or an earlier sample has only just run, so the first sample can
+    // wait a full interval.
     schedule();
 
     return () => {
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [uid, watching, highAccuracy, stationary]);
+  }, [uid, watching, sampling]);
 
   const requestPosition = (): Promise<GeolocationPosition | null> => {
     if (!('geolocation' in navigator)) {
