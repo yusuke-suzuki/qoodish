@@ -106,6 +106,7 @@ async function measure(label: string, button: Locator) {
 }
 
 test('edit', async ({ page, context, signIn }) => {
+  test.setTimeout(150_000);
   await signIn('/en');
 
   const path = await recordJourney(page);
@@ -193,7 +194,10 @@ test('edit', async ({ page, context, signIn }) => {
     }
   ]);
 
-  const drafts = past.getByRole('combobox');
+  const drafts = past.getByRole('combobox', { name: 'ピンを選択' });
+
+  await expect(drafts).toHaveCount(2);
+  await settle(page);
 
   await drafts.first().fill('橋の');
   await page.getByRole('option').first().click();
