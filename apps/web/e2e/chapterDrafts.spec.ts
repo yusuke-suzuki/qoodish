@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { waitForMap } from './forms.ts';
+import { shown, waitForMap } from './forms.ts';
 import { recordJourney } from './recordedJourney.ts';
 
 const TYPED_TITLE = 'Written without a signal';
@@ -54,6 +54,21 @@ const keptDrafts = (page: Page) =>
         key.startsWith('qoodish.chapterDraft')
       ).length
   );
+
+async function saveTitle(page: Page, title: string) {
+  await titleField(page).fill(title);
+  await expect(saveStatus(page, 'Saving')).toBeVisible();
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+}
+
+async function publish(page: Page) {
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Publish', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/en\/chapters\/\d+$/);
+}
 
 test('saves edits that failed to save once back online', async ({
   page,
@@ -161,23 +176,143 @@ test('keeps a chapter published elsewhere published', async ({
   await titleField(page).fill(TYPED_TITLE);
   await expect(saveStatus(page, "Couldn't save")).toBeVisible();
 
-  await otherPage.getByRole('button', { name: 'Publish', exact: true }).click();
-  await otherPage
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Publish', exact: true })
-    .click();
-  await expect(otherPage).toHaveURL(/\/en\/chapters\/\d+$/);
+  await publish(otherPage);
 
-  const published = page.getByRole('button', { name: 'Published' });
+  const update = page.getByRole('button', { name: 'Update', exact: true });
 
   await acceptSaves();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(saveStatus(page, 'Saved')).toBeVisible();
-  await expect(published).toBeVisible();
+  await expect(update).toBeVisible();
 
   await page.goto(editPath);
   await expect(titleField(page)).toHaveValue(TYPED_TITLE);
-  await expect(published).toBeVisible();
+  await expect(update).toBeVisible();
+});
+
+test('shows an edit of a published chapter once it is updated', async ({
+  page,
+  signIn
+}) => {
+  await signIn('/en');
+
+  const editPath = await writeChapter(page);
+  const readPath = editPath.replace(/\/edit$/, '');
+  const update = page.getByRole('button', { name: 'Update', exact: true });
+  const heading = (name: string) =>
+    page.getByRole('heading', { name, exact: true });
+
+  await waitForMap(page);
+  await saveTitle(page, 'First edition');
+  await publish(page);
+  await expect(heading('First edition')).toBeVisible();
+
+  const saves: string[] = [];
+
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === editPath
+    ) {
+      saves.push(request.url());
+    }
+  });
+
+  await page.goto(editPath);
+  await waitForMap(page);
+  await expect(update).toBeDisabled();
+  await page.goto(readPath);
+  await page.goto(editPath);
+  await waitForMap(page);
+  await expect(update).toBeDisabled();
+  expect(saves).toEqual([]);
+
+  await saveTitle(page, 'Another edition');
+  await expect(update).toBeEnabled();
+  await saveTitle(page, 'First edition');
+  await expect(update).toBeDisabled();
+  await saveTitle(page, 'Second edition');
+  await expect(update).toBeEnabled();
+
+  await page.goto(readPath);
+  await expect(heading('First edition')).toBeVisible();
+
+  await page.goto(editPath);
+  await waitForMap(page);
+  await expect(titleField(page)).toHaveValue('Second edition');
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  await expect(heading('Second edition')).toBeVisible();
+
+  await page.goBack();
+  await saveTitle(page, 'Third edition');
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  await expect(heading('Third edition')).toBeVisible();
+
+  await page.goBack();
+  await update.click();
+  await expect(page).toHaveURL(readPath);
+  await expect(heading('Third edition')).toBeVisible();
+
+  await page.goBack();
+  await expect(titleField(page)).toHaveValue('Third edition');
+  await expect(update).toBeDisabled();
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Revert to draft' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Revert to draft' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Publish', exact: true })
+  ).toBeVisible();
+});
+
+test('stays on the page opened while the chapter is being published', async ({
+  page,
+  signIn
+}) => {
+  await signIn('/en');
+
+  const editPath = await writeChapter(page);
+
+  await waitForMap(page);
+  await saveTitle(page, 'First edition');
+
+  const isPublishRequest = (request: Request) =>
+    request.method() === 'POST' && new URL(request.url()).pathname === editPath;
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+
+  await page.route(
+    (url) => url.pathname === editPath,
+    async (route) => {
+      if (isPublishRequest(route.request())) {
+        await answered;
+      }
+
+      await route.fallback();
+    }
+  );
+
+  const requested = page.waitForRequest(isPublishRequest);
+
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Publish', exact: true })
+    .click();
+  await requested;
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/en\/journeys\/\d+$/);
+
+  answer();
+  await expect(shown(page, 'Chapter published.')).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/journeys\/\d+$/);
 });
 
 test('shows an edit saved elsewhere instead of overwriting it', async ({
@@ -224,7 +359,9 @@ test('goes back from the preview to the edits that were saved', async ({
 
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Preview' }).click();
-  await expect(page).toHaveURL(editPath.replace(/\/edit$/, ''));
+  await expect(page).toHaveURL(
+    `${editPath.replace(/\/edit$/, '')}?preview=true`
+  );
 
   await page.goBack();
   await expect(titleField(page)).toHaveValue('Saved before the preview');

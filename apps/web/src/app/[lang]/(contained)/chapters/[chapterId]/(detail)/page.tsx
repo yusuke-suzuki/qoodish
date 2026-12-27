@@ -10,6 +10,7 @@ import { getServerAuthState } from '../../../../../../lib/auth.ts';
 import {
   getChapter,
   getChapterComments,
+  getMyChapterDraft,
   getUserChapters
 } from '../../../../../../lib/chapters.ts';
 import { getMap } from '../../../../../../lib/maps.ts';
@@ -29,6 +30,7 @@ import { chapterStructuredData } from '../../../../../../utils/structuredData.ts
 
 type Props = {
   params: Promise<{ lang: string; chapterId: string }>;
+  searchParams: Promise<{ preview?: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -73,10 +75,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ChapterPage({ params }: Props) {
+export default async function ChapterPage({ params, searchParams }: Props) {
   const { lang, chapterId } = await params;
+  const { preview } = await searchParams;
   const { token } = await getServerAuthState();
-  const chapter = await getChapter(chapterId, lang, token);
+  const draft =
+    token && preview === 'true'
+      ? await getMyChapterDraft(chapterId, lang)
+      : null;
+  const chapter = draft?.chapter ?? (await getChapter(chapterId, lang, token));
 
   if (!chapter) {
     notFound();

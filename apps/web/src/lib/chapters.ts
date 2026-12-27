@@ -1,5 +1,6 @@
 import type {
   Chapter as ApiChapter,
+  ChapterDraft as ApiChapterDraft,
   GuestChapter as ApiGuestChapter
 } from '@qoodish/api-contract';
 import type { SerializedEditorState } from 'lexical';
@@ -21,6 +22,8 @@ import type { CommentItem } from './contentRefs.ts';
 import { cachePublic } from './publicCache.ts';
 
 export type Chapter = ApiChapter<SerializedEditorState>;
+
+export type ChapterDraft = ApiChapterDraft<SerializedEditorState>;
 
 export type GuestChapter = ApiGuestChapter<SerializedEditorState>;
 
@@ -134,12 +137,12 @@ export function getUserChapters(
     : getPublicUserChapters(userId, lang);
 }
 
-export async function getMyChapter(
+export async function getMyChapterDraft(
   chapterId: string | number,
   lang: string
-): Promise<{ chapter: Chapter; etag?: string } | null> {
-  const path = `/me/chapters/${chapterId}`;
-  const { data, status, etag } = await apiFetch<Chapter>(path, { lang });
+): Promise<{ chapter: ChapterDraft; etag?: string } | null> {
+  const path = `/me/chapters/${chapterId}/draft`;
+  const { data, status, etag } = await apiFetch<ChapterDraft>(path, { lang });
   assertApiAvailable(status, path);
   return data && { chapter: data, etag };
 }

@@ -395,6 +395,7 @@
   "end journey location": "Location monitoring stops.",
   "end journey journal": "You can add a new page to your journal. Write out what you discovered however you like.",
   "publish": "Publish",
+  "update": "Update",
   "published": "Published",
   "revert to draft": "Revert to draft",
   "chapters count one": "{count} chapter",
