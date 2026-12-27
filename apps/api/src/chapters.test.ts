@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  chapterEtag,
   createChapter,
   discardChapter,
   restoreChapter,
@@ -90,10 +91,15 @@ describe('reviseChapter', () => {
     const chapterId = await draft(ids.bob, ids.ramen);
     const sendBatch = vi.spyOn(env.WEB_PUSH_QUEUE, 'sendBatch');
 
-    await revise(chapterId, ids.bob, { status: 'published' });
+    const etag = await revise(chapterId, ids.bob, { status: 'published' });
 
+    const [chapter] = await db()
+      .select()
+      .from(chapters)
+      .where(eq(chapters.id, chapterId));
     const notificationIds = await publishedNotificationIds(chapterId);
 
+    expect(etag).toBe(chapterEtag(chapter));
     expect(await publishedNotifications(chapterId)).toEqual([
       { notifierId: ids.bob, recipientId: ids.alice },
       { notifierId: ids.bob, recipientId: ids.carol }

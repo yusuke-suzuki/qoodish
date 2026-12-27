@@ -42,7 +42,7 @@ import {
   votes
 } from '../db/schema.ts';
 import { decryptAttribute, encryptionSecrets } from '../encryption.ts';
-import { get, idsOf, send } from '../test/client.ts';
+import { get, idsOf, send, sendIfMatch } from '../test/client.ts';
 import { checkinImage, seedMe } from '../test/me.ts';
 import {
   accountOf,
@@ -1214,6 +1214,66 @@ describe('PUT /me/chapters/:id', () => {
     ).toBe(404);
   });
 
+  it('accepts a change to the version it is based on and refuses it on another', async () => {
+    const read = await sendIfMatch('GET', path, 'alice');
+    const changed = await sendIfMatch('PATCH', path, 'alice', {
+      body: { title: 'From the laptop' },
+      ifMatch: read.etag
+    });
+
+    expect(changed.status).toBe(200);
+    expect(changed.etag).not.toBe(read.etag);
+    expect(await sendIfMatch('GET', path, 'alice')).toMatchObject({
+      etag: changed.etag
+    });
+
+    const before = await chapterRevisionsOf(ids.noodleStory);
+
+    expect(
+      await sendIfMatch('PATCH', path, 'alice', {
+        body: { title: 'From the phone' },
+        ifMatch: read.etag
+      })
+    ).toMatchObject({
+      status: 412,
+      body: {
+        title: 'Precondition Failed',
+        status: 412,
+        detail: 'The resource has changed since it was last read.'
+      }
+    });
+    expect(await chapterRevisionsOf(ids.noodleStory)).toHaveLength(
+      before.length
+    );
+  });
+
+  it('accepts one of two concurrent changes based on the same version', async () => {
+    const { etag } = await sendIfMatch('GET', path, 'alice');
+    const responses = await Promise.all(
+      ['Laptop', 'Phone'].map((title) =>
+        sendIfMatch('PATCH', path, 'alice', { body: { title }, ifMatch: etag })
+      )
+    );
+    const accepted = responses.find(({ status }) => status === 200);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 412]);
+    expect((await get(path, 'alice')).body.title).toBe(accepted?.body.title);
+  });
+
+  it('accepts a change that names any version or the current one in a list', async () => {
+    const { etag } = await sendIfMatch('PATCH', path, 'alice', {
+      body: { title: 'Any version' },
+      ifMatch: '*'
+    });
+
+    expect(
+      await sendIfMatch('PATCH', path, 'alice', {
+        body: { title: 'One of two' },
+        ifMatch: `"0", ${etag}`
+      })
+    ).toMatchObject({ status: 200, body: { title: 'One of two' } });
+  });
+
   it('answers 404 on a chapter of someone else', async () => {
     expect(
       (
@@ -1229,8 +1289,13 @@ describe('DELETE /me/chapters/:id', () => {
   it('discards the chapter as a revision, once, and releases its journey', async () => {
     const path = `/me/chapters/${ids.noodleStory}`;
 
+    const { etag } = await sendIfMatch('GET', path, 'alice');
+    const deletedIfMatch = async (ifMatch: string) =>
+      (await sendIfMatch('DELETE', path, 'alice', { ifMatch })).status;
+
     expect((await send('DELETE', path, 'carol')).status).toBe(404);
-    expect((await send('DELETE', path, 'alice')).status).toBe(204);
+    expect(await deletedIfMatch('"0"')).toBe(412);
+    expect(await deletedIfMatch(etag)).toBe(204);
     expect((await send('DELETE', path, 'alice')).status).toBe(404);
     expect((await get(path, 'alice')).status).toBe(404);
 

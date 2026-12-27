@@ -36,8 +36,10 @@ import {
 } from '../accounts.ts';
 import {
   CHAPTER_RETENTION_MS,
+  chapterEtag,
   chapterInput,
   discardChapter,
+  matchesIfMatch,
   restoreChapter,
   reviseChapter,
   viewerChapterDetails,
@@ -59,6 +61,7 @@ import {
 } from '../db/schema.ts';
 import { encryptionSecrets } from '../encryption.ts';
 import type { Env } from '../env.ts';
+import { ApiError } from '../errors.ts';
 import { journalInput, reviseJournal, viewerJournals } from '../journals.ts';
 import {
   addMilestone,
@@ -257,26 +260,41 @@ app.get('/chapters', async (c) => {
 });
 
 app.get('/chapters/:id', idParams, async (c) => {
+  const db = c.get('db');
   const viewer = c.get('viewer');
+  const chapterId = c.req.valid('param').id;
+
+  c.header('ETag', chapterEtag(await ownChapter(db, viewer, chapterId)));
 
   return c.json<ChapterDetail>(
     first(
       await viewerChapterDetails(
-        c.get('db'),
+        db,
         viewer,
-        and(ownChapters(viewer.id), eq(chapters.id, c.req.valid('param').id))
+        and(ownChapters(viewer.id), eq(chapters.id, chapterId))
       )
     )
   );
 });
 
-async function ownChapter(db: Database, viewer: Viewer, chapterId: number) {
-  return first(
+async function ownChapter(
+  db: Database,
+  viewer: Viewer,
+  chapterId: number,
+  ifMatch?: string
+) {
+  const chapter = first(
     await db
       .select()
       .from(chapters)
       .where(and(ownChapters(viewer.id), eq(chapters.id, chapterId)))
   );
+
+  if (!matchesIfMatch(chapter, ifMatch)) {
+    throw new ApiError('PreconditionFailed');
+  }
+
+  return chapter;
 }
 
 app.on(
@@ -289,12 +307,14 @@ app.on(
     const viewer = c.get('viewer');
     const chapterId = c.req.valid('param').id;
 
-    await reviseChapter(
+    const etag = await reviseChapter(
       db,
       c.env.WEB_PUSH_QUEUE,
-      () => ownChapter(db, viewer, chapterId),
+      () => ownChapter(db, viewer, chapterId, c.req.header('If-Match')),
       { editor: viewer, changes: c.req.valid('json') }
     );
+
+    c.header('ETag', etag);
 
     return c.json<ChapterDetail>(
       first(
@@ -313,7 +333,11 @@ app.delete('/chapters/:id', idParams, async (c) => {
   const viewer = c.get('viewer');
   const chapterId = c.req.valid('param').id;
 
-  await discardChapter(db, () => ownChapter(db, viewer, chapterId), viewer.id);
+  await discardChapter(
+    db,
+    () => ownChapter(db, viewer, chapterId, c.req.header('If-Match')),
+    viewer.id
+  );
 
   return c.body(null, 204);
 });

@@ -532,13 +532,16 @@ function chapterRevisionStatements(
   );
 
   return [
-    db.insert(chapterRevisions).values({
-      ...content,
-      chapterId,
-      userId: editorId,
-      createdAt: now,
-      updatedAt: now
-    }),
+    db
+      .insert(chapterRevisions)
+      .values({
+        ...content,
+        chapterId,
+        userId: editorId,
+        createdAt: now,
+        updatedAt: now
+      })
+      .returning({ id: chapterRevisions.id }),
     ...(imageIds.length === 0
       ? []
       : [
@@ -627,6 +630,24 @@ export async function createChapter(
   }
 }
 
+export function chapterEtag({
+  currentRevisionId
+}: Pick<ChapterRow, 'currentRevisionId'>): string {
+  return `"${currentRevisionId}"`;
+}
+
+export function matchesIfMatch(
+  chapter: ChapterRow,
+  ifMatch: string | undefined
+): boolean {
+  return (
+    ifMatch === undefined ||
+    ifMatch
+      .split(',')
+      .some((tag) => ['*', chapterEtag(chapter)].includes(tag.trim()))
+  );
+}
+
 async function writeChapterRevision(
   db: Database,
   chapter: ChapterRow,
@@ -641,7 +662,7 @@ async function writeChapterRevision(
     submittedImageIds?: number[];
     condition?: SQL;
   }
-): Promise<{ id: number }[]> {
+): Promise<{ etag: string; notified: { id: number }[] }> {
   const current = revisionContentOf(chapter);
   const publishing =
     current.status === 'draft' && revised.status === 'published';
@@ -695,7 +716,7 @@ async function writeChapterRevision(
   const changes = changedColumns(current, revised);
 
   if (Object.keys(changes).length === 0 && sameIds(imageIds, carried)) {
-    return [];
+    return { etag: chapterEtag(chapter), notified: [] };
   }
 
   if (submittedImageIds !== undefined) {
@@ -748,16 +769,24 @@ async function writeChapterRevision(
   );
 
   if (head === undefined) {
-    await db.batch(statements);
-    return [];
+    const [, inserted] = await db.batch(statements);
+
+    return {
+      etag: chapterEtag({ currentRevisionId: first(inserted).id }),
+      notified: []
+    };
   }
 
   const results = await db.batch([head, ...rest, ...statements]);
   const notified = results.slice(0, recipientIds.length) as Awaited<
     typeof head
   >[];
+  const inserted = results[recipientIds.length + 1] as { id: number }[];
 
-  return notified.flat();
+  return {
+    etag: chapterEtag({ currentRevisionId: first(inserted).id }),
+    notified: notified.flat()
+  };
 }
 
 function readableMapQuery(
@@ -799,8 +828,8 @@ export async function reviseChapter(
     editor,
     changes
   }: { editor: Viewer; changes: z.output<typeof chapterInput> }
-): Promise<void> {
-  const notified = await reviseUntilCurrent(
+): Promise<string> {
+  const { etag, notified } = await reviseUntilCurrent(
     chapterRevisions.chapterId,
     async () => {
       const chapter = await read();
@@ -830,6 +859,8 @@ export async function reviseChapter(
   );
 
   await enqueueWebPush(webPush, notified);
+
+  return etag;
 }
 
 export async function discardChapter(
