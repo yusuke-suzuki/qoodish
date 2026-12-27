@@ -4,6 +4,7 @@ import AuthProvider from '../../components/auth/AuthProvider.tsx';
 import PushSubscriptionSync from '../../components/auth/PushSubscriptionSync.tsx';
 import QuietJourneyNotice from '../../components/journeys/QuietJourneyNotice.tsx';
 import TermsRevisionNotice from '../../components/legal/TermsRevisionNotice.tsx';
+import VisitedPages from '../../components/offline/VisitedPages.tsx';
 import type { CursorPage } from '../../lib/api.ts';
 import { getServerAuthState } from '../../lib/auth.ts';
 import { getMyAccount, getNotifications } from '../../lib/users.ts';
@@ -44,6 +45,7 @@ export default async function SessionProviders({ children, lang }: Props) {
         unreadNotificationsPromise={unreadNotificationsPromise}
       >
         <PushSubscriptionSync />
+        <VisitedPages />
         <TermsRevisionNotice effectiveOn={pendingTermsRevision()} />
         <QuietJourneyNotice />
         {children}

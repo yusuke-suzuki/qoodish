@@ -1,10 +1,60 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { offlinePath, offlinePathFor } from './offline.ts';
+import {
+  isKeptFor,
+  isKeptOffline,
+  offlinePath,
+  offlinePathFor
+} from './offline.ts';
 
 describe('offlinePath', () => {
   it('places the locale after the offline segment', () => {
     assert.equal(offlinePath('ja'), '/offline/ja');
+  });
+});
+
+describe('isKeptOffline', () => {
+  it('keeps the home page, the journeys and the chapters', () => {
+    assert.equal(isKeptOffline('/ja'), true);
+    assert.equal(isKeptOffline('/en/journeys'), true);
+    assert.equal(isKeptOffline('/en/journeys/12'), true);
+    assert.equal(isKeptOffline('/ja/chapters/3'), true);
+  });
+
+  it('leaves every other page out', () => {
+    assert.equal(isKeptOffline('/en/chapters/3/edit'), false);
+    assert.equal(isKeptOffline('/en/maps/1'), false);
+    assert.equal(isKeptOffline('/api/v1/me/journeys/open'), false);
+    assert.equal(isKeptOffline('/journeys/12'), false);
+    assert.equal(isKeptOffline('/'), false);
+  });
+});
+
+describe('isKeptFor', () => {
+  it('keeps a page that was completed for the viewer', () => {
+    assert.equal(
+      isKeptFor('<meta name="offline-viewer" content="alice"/>', 'alice'),
+      true
+    );
+    assert.equal(
+      isKeptFor('<meta name="offline-viewer" content=""/>', null),
+      true
+    );
+  });
+
+  it('leaves out a page of someone else', () => {
+    assert.equal(
+      isKeptFor('<meta name="offline-viewer" content="alice"/>', null),
+      false
+    );
+    assert.equal(
+      isKeptFor('<meta name="offline-viewer" content="alice"/>', 'bob'),
+      false
+    );
+  });
+
+  it('leaves out a page that never got its content', () => {
+    assert.equal(isKeptFor('<title>Journeys | Qoodish</title>', null), false);
   });
 });
 

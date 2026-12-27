@@ -5,6 +5,7 @@ import { enqueueSnackbar } from 'notistack';
 import { useContext, useState } from 'react';
 import { blockUser, unblockUser } from '../actions/blocks.ts';
 import LeaveOnBlockContext from '../context/LeaveOnBlockContext.ts';
+import { forgetVisitedPages } from '../utils/visitedPages.ts';
 import useDictionary from './useDictionary.ts';
 import useLocalePath from './useLocalePath.ts';
 
@@ -31,6 +32,7 @@ export default function useBlock() {
       }
 
       enqueueSnackbar(dictionary['account blocked'], { variant: 'success' });
+      forgetVisitedPages();
 
       if (leaveOnBlock.includes(userId)) {
         router.replace(localePath(`/users/${userId}`));

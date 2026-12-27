@@ -4,6 +4,7 @@ import { enqueueSnackbar } from 'notistack';
 import { deleteChapter, restoreChapter } from '../actions/chapters.ts';
 import type { Chapter } from '../lib/chapters.ts';
 import { CHAPTER_RESTORABLE_FOR_MS } from '../utils/restorablePeriods.ts';
+import { forgetVisitedPage } from '../utils/visitedPages.ts';
 import useDictionary from './useDictionary.ts';
 import useUndoSnackbar from './useUndoSnackbar.tsx';
 
@@ -26,6 +27,7 @@ export default function useDeleteChapter() {
       return;
     }
 
+    forgetVisitedPage(`/chapters/${chapter.id}`);
     onDeleted();
     showUndo(
       dictionary['delete chapter success'],

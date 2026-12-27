@@ -95,6 +95,7 @@ import {
 import reviseCheckin from '../../utils/reviseCheckin.ts';
 import sendArrivals from '../../utils/sendArrivals.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
+import { forgetVisitedPage } from '../../utils/visitedPages.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
@@ -534,6 +535,7 @@ export default function JourneyDetailView({
       return;
     }
 
+    forgetVisitedPage(`/journeys/${journey.id}`);
     showUndo(
       dictionary['delete journey success'],
       () => restoreJourney(journey.id),

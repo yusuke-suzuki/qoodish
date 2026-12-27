@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { VISITED_PAGES_CACHE } from './offline.ts';
 import { isForViewer, loadViewer, saveViewerUid } from './pushViewer.ts';
 
 let beforePut: () => Promise<void> = async () => {};
@@ -20,7 +21,9 @@ function installCaches() {
         },
         match: async (key: string) => store.get(key)?.clone()
       };
-    }
+    },
+    has: async (name: string) => stores.has(name),
+    delete: async (name: string) => stores.delete(name)
   } as unknown as CacheStorage;
 }
 
@@ -37,6 +40,40 @@ describe('pushViewer', () => {
 
     await saveViewerUid(null);
     assert.deepEqual(await loadViewer(), { uid: null });
+  });
+
+  it('forgets the visited pages when the viewer changes', async () => {
+    await saveViewerUid('alice');
+    await caches.open(VISITED_PAGES_CACHE);
+
+    await saveViewerUid('alice');
+    assert.equal(await caches.has(VISITED_PAGES_CACHE), true);
+
+    await saveViewerUid(null);
+    assert.equal(await caches.has(VISITED_PAGES_CACHE), false);
+  });
+
+  it('names the new viewer before it forgets the visited pages', async () => {
+    await saveViewerUid('alice');
+
+    const forget = caches.delete;
+    let viewerWhenForgotten: unknown;
+    caches.delete = async (name) => {
+      viewerWhenForgotten = await loadViewer();
+      return forget(name);
+    };
+
+    await saveViewerUid(null);
+    assert.deepEqual(viewerWhenForgotten, { uid: null });
+  });
+
+  it('forgets the visited pages when the viewer cannot be saved', async () => {
+    await saveViewerUid('alice');
+    await caches.open(VISITED_PAGES_CACHE);
+    beforePut = () => Promise.reject(new Error('The storage is full.'));
+
+    await assert.rejects(saveViewerUid(null));
+    assert.equal(await caches.has(VISITED_PAGES_CACHE), false);
   });
 
   it('keeps the last of overlapping saves', async () => {

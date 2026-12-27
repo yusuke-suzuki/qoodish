@@ -17,6 +17,7 @@ import {
   keepChapterDraft,
   loadChapterDraft
 } from '../utils/chapterDraftStorage.ts';
+import { forgetVisitedPage } from '../utils/visitedPages.ts';
 import useDictionary from './useDictionary.ts';
 
 const AUTOSAVE_DELAY = 800;
@@ -334,6 +335,7 @@ export default function useChapter(
       if (result.success) {
         discardedRef.current = true;
         forgetChapterDraft(chapter);
+        forgetVisitedPage(`/chapters/${chapter.id}`);
       } else {
         setDiscardingState(false);
       }
@@ -401,6 +403,8 @@ export default function useChapter(
 
       setChapter((current) => ({ ...current, status: savedStatus }));
       enqueueSnackbar(dictionary['an error occurred'], { variant: 'error' });
+    } else if (status === 'draft') {
+      forgetVisitedPage(`/chapters/${chapter.id}`);
     }
 
     return { success: saved };

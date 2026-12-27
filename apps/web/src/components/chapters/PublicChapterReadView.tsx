@@ -12,6 +12,7 @@ import {
 } from '../../lib/chapters.ts';
 import { getMap } from '../../lib/maps.ts';
 import { cachePublic } from '../../lib/publicCache.ts';
+import OfflineViewer from '../common/OfflineViewer.tsx';
 import ChapterContent from './ChapterContent.tsx';
 import ChapterReadView from './ChapterReadView.tsx';
 
@@ -47,13 +48,16 @@ export default async function PublicChapterReadView({
   ]);
 
   return (
-    <ChapterReadView
-      chapter={chapter}
-      body={<ChapterContent content={chapter.content} />}
-      map={map}
-      authorJournal={null}
-      authorPageCount={authorChapters.length}
-      comments={comments}
-    />
+    <>
+      <OfflineViewer uid={null} />
+      <ChapterReadView
+        chapter={chapter}
+        body={<ChapterContent content={chapter.content} />}
+        map={map}
+        authorJournal={null}
+        authorPageCount={authorChapters.length}
+        comments={comments}
+      />
+    </>
   );
 }

@@ -4,21 +4,34 @@ import { LOCAL_API_URL } from './localApi.ts';
 
 const SESSION_COOKIE = '__session';
 
+async function authorization(page: Page) {
+  const cookies = await page.context().cookies();
+  const token = cookies.find(({ name }) => name === SESSION_COOKIE)?.value;
+
+  return { Authorization: `Bearer ${token}` };
+}
+
 export async function post<T>(
   page: Page,
   path: string,
   data: object
 ): Promise<T> {
-  const cookies = await page.context().cookies();
-  const token = cookies.find(({ name }) => name === SESSION_COOKIE)?.value;
   const response = await page.request.post(`${LOCAL_API_URL}${path}`, {
     data,
-    headers: { Authorization: `Bearer ${token}` }
+    headers: await authorization(page)
   });
 
   expect(response.ok(), `${path} answered ${response.status()}`).toBe(true);
 
   return response.json();
+}
+
+export async function destroy(page: Page, path: string): Promise<void> {
+  const response = await page.request.delete(`${LOCAL_API_URL}${path}`, {
+    headers: await authorization(page)
+  });
+
+  expect(response.ok(), `${path} answered ${response.status()}`).toBe(true);
 }
 
 export async function recordJourney(

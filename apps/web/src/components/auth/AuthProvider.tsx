@@ -71,14 +71,16 @@ async function refusalOf(res: Response): Promise<Problem | null> {
   return res.json().catch(() => null);
 }
 
-function rememberPushViewer(uid: string | null) {
+async function rememberPushViewer(uid: string | null): Promise<void> {
   if (!('caches' in window)) {
     return;
   }
 
-  saveViewerUid(uid).catch((error) => {
+  try {
+    await saveViewerUid(uid);
+  } catch (error) {
     console.error('Failed to save the push viewer:', error);
-  });
+  }
 }
 
 function AuthProvider({
@@ -323,11 +325,13 @@ function AuthProvider({
     );
 
     signingOutRef.current = true;
+    await rememberPushViewer(null);
 
     try {
       await signOutOfFirebase(getAuth());
     } catch (error) {
       signingOutRef.current = false;
+      rememberPushViewer(uid);
       throw error;
     }
 
