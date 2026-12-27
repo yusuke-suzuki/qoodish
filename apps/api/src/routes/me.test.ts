@@ -1285,6 +1285,349 @@ describe('PUT /me/chapters/:id', () => {
   });
 });
 
+describe('/me/chapters/:id/draft', () => {
+  const rewritten = { root: { type: 'root', version: 1, children: [] } };
+  let mapId: number;
+
+  beforeAll(async () => {
+    const { body } = await send('POST', '/maps', 'alice', {
+      name: 'Rewritten walks',
+      description: 'Walks worth a second look',
+      private: false
+    });
+
+    mapId = body.id;
+  });
+
+  async function writtenChapter(): Promise<number> {
+    const { body } = await send('POST', `/maps/${mapId}/chapters`, 'alice', {
+      title: 'First edition',
+      content: CHAPTER_CONTENT
+    });
+
+    return body.id;
+  }
+
+  function write(path: string, body: Record<string, unknown>) {
+    return sendIfMatch('PUT', path, 'alice', { body, ifMatch: '*' });
+  }
+
+  async function publishedChapter(): Promise<number> {
+    const chapterId = await writtenChapter();
+
+    await write(`/me/chapters/${chapterId}`, { status: 'published' });
+
+    return chapterId;
+  }
+
+  it('shows readers the published version until the chapter is updated', async () => {
+    const chapterId = await publishedChapter();
+    const path = `/me/chapters/${chapterId}`;
+    const readings = async () =>
+      (
+        await Promise.all([
+          get(`/guest/chapters/${chapterId}`),
+          get(`/chapters/${chapterId}`, 'carol'),
+          get(`/chapters/${chapterId}`, 'alice')
+        ])
+      ).map(({ body: { title, content, image_url } }) => ({
+        title,
+        content,
+        image_url
+      }));
+    const published = {
+      title: 'First edition',
+      content: CHAPTER_CONTENT,
+      image_url: ''
+    };
+    const updated = {
+      title: 'Second edition',
+      content: rewritten,
+      image_url: `${IMAGE_BASE}/ramen/public`
+    };
+    const { updated_at: publishedAt } = (await get(path, 'alice')).body;
+
+    expect((await get(`${path}/draft`, 'alice')).body).toMatchObject({
+      ...published,
+      unpublished_changes: false
+    });
+
+    const saved = await send('PUT', `${path}/draft`, 'alice', {
+      title: 'Second edition',
+      content: rewritten,
+      image_ids: [ids.ramenImage]
+    });
+
+    expect(saved).toMatchObject({
+      status: 200,
+      body: { ...updated, status: 'published', unpublished_changes: true }
+    });
+    expect((await get(`${path}/draft`, 'alice')).body).toEqual(saved.body);
+    expect(await readings()).toEqual([published, published, published]);
+    expect((await get(path, 'alice')).body.updated_at).toBe(publishedAt);
+
+    await write(path, { status: 'published' });
+
+    expect(await readings()).toEqual([updated, updated, updated]);
+    expect((await get(`${path}/draft`, 'alice')).body).toMatchObject({
+      ...updated,
+      unpublished_changes: false
+    });
+  });
+
+  it('adds a version when it is published or ten minutes after the last one', async () => {
+    const chapterId = await writtenChapter();
+    const path = `/me/chapters/${chapterId}`;
+    const saveDraft = (changes: Record<string, unknown>) =>
+      send('PATCH', `${path}/draft`, 'alice', changes);
+    const versions = async () =>
+      (await chapterRevisionsOf(chapterId)).map(
+        ({ title, status, imageIds }) => [title, status, imageIds]
+      );
+    const tenMinutesLater = () =>
+      db()
+        .update(chapterRevisions)
+        .set({ createdAt: timestampAgo(10 * 60 * 1000) })
+        .where(eq(chapterRevisions.chapterId, chapterId));
+
+    await saveDraft({ title: 'Draft 1', image_ids: [ids.ramenImage] });
+    await saveDraft({ title: 'Draft 2' });
+
+    expect(await versions()).toEqual([['Draft 2', 'draft', [ids.ramenImage]]]);
+
+    await tenMinutesLater();
+    await saveDraft({ title: 'Draft 2' });
+    await saveDraft({ title: 'Draft 3' });
+    await write(path, { status: 'published' });
+    await saveDraft({ title: 'Draft 4' });
+    await tenMinutesLater();
+    await saveDraft({ title: 'Draft 5' });
+
+    expect(await versions()).toEqual([
+      ['Draft 2', 'draft', [ids.ramenImage]],
+      ['Draft 3', 'draft', [ids.ramenImage]],
+      ['Draft 3', 'published', [ids.ramenImage]],
+      ['Draft 4', 'draft', [ids.ramenImage]],
+      ['Draft 5', 'draft', [ids.ramenImage]]
+    ]);
+  });
+
+  it('keeps the version whose photo is taken out', async () => {
+    const chapterId = await writtenChapter();
+    const saveDraft = (changes: Record<string, unknown>) =>
+      send('PATCH', `/me/chapters/${chapterId}/draft`, 'alice', changes);
+    const withPhoto = {
+      root: {
+        type: 'root',
+        version: 1,
+        children: [
+          { type: 'image', version: 1, url: `${IMAGE_BASE}/ramen/public` }
+        ]
+      }
+    };
+
+    await saveDraft({ title: 'Cover', image_ids: [ids.chapterImage] });
+    await saveDraft({ title: 'No cover', image_ids: [] });
+    await saveDraft({ title: 'Photo', content: withPhoto });
+    await saveDraft({ title: 'Photo kept' });
+    await saveDraft({ title: 'No photo', content: rewritten });
+    await saveDraft({ title: 'Still no photo' });
+
+    expect(
+      (await chapterRevisionsOf(chapterId)).map(({ title }) => title)
+    ).toEqual(['Cover', 'Photo kept', 'Still no photo']);
+  });
+
+  it('has no unpublished changes once it reads as the chapter again', async () => {
+    const chapterId = await publishedChapter();
+    const path = `/me/chapters/${chapterId}`;
+    const { updated_at: publishedAt } = (await get(path, 'alice')).body;
+
+    await send('PUT', `${path}/draft`, 'alice', { title: 'First edition!' });
+
+    expect(
+      (await send('PUT', `${path}/draft`, 'alice', { title: 'First edition' }))
+        .body
+    ).toMatchObject({ title: 'First edition', unpublished_changes: false });
+
+    expect((await write(path, { status: 'published' })).body).toMatchObject({
+      updated_at: publishedAt
+    });
+  });
+
+  it('ends when the chapter is published as it was', async () => {
+    const path = `/me/chapters/${await publishedChapter()}`;
+
+    await send('PUT', `${path}/draft`, 'alice', { title: 'Second edition' });
+    await write(path, { title: 'First edition', status: 'published' });
+
+    expect((await get(`${path}/draft`, 'alice')).body).toMatchObject({
+      title: 'First edition',
+      unpublished_changes: false
+    });
+  });
+
+  it('refuses a change to the chapter from a client that does not know of the draft', async () => {
+    const path = `/me/chapters/${await publishedChapter()}`;
+    const changeCover = () =>
+      send('PUT', path, 'alice', { image_ids: [ids.ramenImage] });
+    const autosave = () =>
+      send('PUT', path, 'alice', { title: 'Old tab', status: 'published' });
+
+    expect((await changeCover()).status).toBe(200);
+    expect((await autosave()).status).toBe(200);
+
+    await send('PUT', `${path}/draft`, 'alice', { title: 'Second edition' });
+
+    const { etag } = await sendIfMatch('GET', path, 'alice');
+
+    expect((await changeCover()).status).toBe(409);
+    expect((await autosave()).status).toBe(409);
+    expect((await write(path, { title: 'No status' })).status).toBe(409);
+    expect(
+      await sendIfMatch('PUT', path, 'alice', {
+        body: { title: 'Read without the draft', status: 'published' },
+        ifMatch: etag
+      })
+    ).toMatchObject({ status: 412 });
+
+    await write(path, { status: 'published' });
+
+    expect((await changeCover()).status).toBe(200);
+    expect((await get(path, 'alice')).body.title).toBe('Second edition');
+  });
+
+  it('refuses to save over or publish a draft written since it was read', async () => {
+    const path = `/me/chapters/${await publishedChapter()}`;
+    const read = await sendIfMatch('GET', `${path}/draft`, 'alice');
+    const saved = await sendIfMatch('PUT', `${path}/draft`, 'alice', {
+      body: { title: 'From the laptop' },
+      ifMatch: read.etag
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.etag).not.toBe(read.etag);
+    expect((await sendIfMatch('GET', `${path}/draft`, 'alice')).etag).toBe(
+      saved.etag
+    );
+    expect(
+      await sendIfMatch('PUT', `${path}/draft`, 'alice', {
+        body: { title: 'From the phone' },
+        ifMatch: read.etag
+      })
+    ).toMatchObject({ status: 412 });
+    expect(
+      await sendIfMatch('PUT', path, 'alice', {
+        body: { status: 'published' },
+        ifMatch: read.etag
+      })
+    ).toMatchObject({ status: 412 });
+    expect(
+      await sendIfMatch('PUT', path, 'alice', {
+        body: { status: 'published' },
+        ifMatch: saved.etag
+      })
+    ).toMatchObject({ status: 200, body: { title: 'From the laptop' } });
+  });
+
+  it('becomes the chapter when it is reverted to a draft', async () => {
+    const path = `/me/chapters/${await publishedChapter()}`;
+
+    await send('PUT', `${path}/draft`, 'alice', { title: 'Second edition' });
+
+    expect((await write(path, { status: 'draft' })).body).toMatchObject({
+      title: 'Second edition',
+      status: 'draft'
+    });
+    expect((await get(`${path}/draft`, 'alice')).body).toMatchObject({
+      title: 'Second edition',
+      status: 'draft',
+      unpublished_changes: false
+    });
+  });
+
+  it('keeps the version that reverted it to a draft', async () => {
+    const chapterId = await publishedChapter();
+    const path = `/me/chapters/${chapterId}`;
+    const saveDraft = (title: string) =>
+      send('PUT', `${path}/draft`, 'alice', { title });
+
+    await saveDraft('Second edition');
+    await write(path, { title: 'Third edition', status: 'draft' });
+    await saveDraft('Fourth edition');
+    await saveDraft('Fifth edition');
+
+    expect(
+      (await chapterRevisionsOf(chapterId)).map(({ title, status }) => [
+        title,
+        status
+      ])
+    ).toEqual([
+      ['First edition', 'draft'],
+      ['First edition', 'published'],
+      ['Second edition', 'draft'],
+      ['Third edition', 'draft'],
+      ['Fifth edition', 'draft']
+    ]);
+  });
+
+  it('is published although the map was deleted', async () => {
+    const map = await send('POST', '/maps', 'alice', {
+      name: 'Forgotten walks',
+      description: 'Here for now',
+      private: false
+    });
+    const chapter = await send(
+      'POST',
+      `/maps/${map.body.id}/chapters`,
+      'alice',
+      { title: 'First edition', content: CHAPTER_CONTENT }
+    );
+    const path = `/me/chapters/${chapter.body.id}`;
+
+    await write(path, { status: 'published' });
+    await send('DELETE', `/maps/${map.body.id}`, 'alice');
+    await send('PUT', `${path}/draft`, 'alice', { title: 'Second edition' });
+
+    expect(await write(path, { status: 'published' })).toMatchObject({
+      status: 200,
+      body: { title: 'Second edition' }
+    });
+  });
+
+  it.each([
+    ['DELETE', (path: string) => send('DELETE', path, 'alice')],
+    ['the deleted status', (path: string) => write(path, { status: 'deleted' })]
+  ])(
+    'comes back with a chapter deleted by %s and restored',
+    async (_, discard) => {
+      const path = `/me/chapters/${await publishedChapter()}`;
+
+      await send('PUT', `${path}/draft`, 'alice', { title: 'Second edition' });
+      await discard(path);
+
+      expect(await send('POST', `${path}/restore`, 'alice')).toMatchObject({
+        status: 200,
+        body: { title: 'First edition', status: 'published' }
+      });
+      expect((await get(`${path}/draft`, 'alice')).body).toMatchObject({
+        title: 'Second edition',
+        unpublished_changes: true
+      });
+    }
+  );
+
+  it('is read and saved by the author only, under the rules of a chapter', async () => {
+    const path = `/me/chapters/${await publishedChapter()}/draft`;
+
+    expect((await get(path, 'carol')).status).toBe(404);
+    expect((await send('PUT', path, 'carol', { title: 'Mine' })).status).toBe(
+      404
+    );
+    expect((await send('PUT', path, 'alice', { title: '' })).status).toBe(422);
+  });
+});
+
 describe('DELETE /me/chapters/:id', () => {
   it('discards the chapter as a revision, once, and releases its journey', async () => {
     const path = `/me/chapters/${ids.noodleStory}`;

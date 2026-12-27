@@ -60,6 +60,10 @@ export type ChapterDetail<Content = ChapterContent> = Chapter<Content> & {
   comments_count: number;
 };
 
+export type ChapterDraft<Content = ChapterContent> = Chapter<Content> & {
+  unpublished_changes: boolean;
+};
+
 export type GuestChapter<Content = ChapterContent> =
   ChapterAttributes<Content> & {
     map_id: number;

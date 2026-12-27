@@ -782,6 +782,10 @@ export const chapters = sqliteTable(
       (): AnySQLiteColumn => chapterRevisions.id,
       { onDelete: 'set null' }
     ),
+    draftRevisionId: integer('draft_revision_id').references(
+      (): AnySQLiteColumn => chapterRevisions.id,
+      { onDelete: 'set null' }
+    ),
     journeyId: integer('journey_id').references(() => journeys.id),
     mapFeatures: text('map_features').notNull(),
     mapId: integer('map_id').references(() => maps.id),
@@ -797,6 +801,7 @@ export const chapters = sqliteTable(
       .on(t.journeyId)
       .where(sql`${t.status} != 'deleted'`),
     index('index_chapters_on_current_revision_id').on(t.currentRevisionId),
+    index('index_chapters_on_draft_revision_id').on(t.draftRevisionId),
     index('index_chapters_on_map_id').on(t.mapId),
     index('index_chapters_on_status_and_created_at').on(t.status, t.createdAt),
     index('index_chapters_on_user_id_and_status').on(t.userId, t.status),
@@ -816,6 +821,9 @@ export const chapterRevisions = sqliteTable(
     createdAt: text('created_at').notNull(),
     mapFeatures: text('map_features').notNull(),
     status: text('status').notNull().default('draft'),
+    statusChanged: integer('status_changed', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     title: text('title').notNull(),
     updatedAt: text('updated_at').notNull(),
     userId: integer('user_id')

@@ -40,7 +40,7 @@ Every error is answered as an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 Clients tell refusals apart by `type`, never by `title` or `detail`.
 The problem types are the message keys of `src/i18n/en.ts`, each titled by the message it states.
 A refusal answers 409 when every key it reports is a conflict with the current state (`STATE_CONFLICTS` in `src/errors.ts`), 400 for an unsupported report target, and 422 otherwise.
-A change to one's own chapter, or its deletion, answers 412 when it carries an `If-Match` that does not name the chapter's current `ETag`.
+A change to one's own chapter, or its deletion, answers 412 when it carries an `If-Match` that does not name the chapter's current `ETag`. While it has a draft, that is the `ETag` of the draft (`GET /me/chapters/:id/draft`).
 When a refusal reports several keys, `type` and `title` name the first, as RFC 9457 recommends naming the most relevant problem, and `detail` states them all.
 
 ## Authorization
@@ -93,7 +93,8 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 | Delete a comment on a note or a chapter | The author of that note or chapter                                                                                                                                                                |
 | Report content                          | Anyone signed in who can read it, or could but for their own block of its author, except its author (for a pin, the author of its current version, or the map's author once that account is gone) |
 
-- Publishing a chapter needs a map its author can read when the chapter is written, blocks included; otherwise it answers 422 as a chapter whose map is not specified. A draft can still be edited.
+- Publishing a chapter needs a map its author can read when the chapter is written, blocks included; otherwise it answers 422 as a chapter whose map is not specified. A draft can still be edited, and so can a published chapter, whose changes are published without checking the map again.
+- Saving the draft of a published chapter (`PUT /me/chapters/:id/draft`) leaves what readers see as it was until `PUT /me/chapters/:id` publishes the draft with the status `published`, or turns the chapter back into it with `draft`. While there is a draft, that needs both the `status` and an `If-Match`, and answers 409 without them, as whoever sent it may not know of the draft. Only the author reads the draft.
 
 ### Restoring deleted content
 
@@ -112,7 +113,7 @@ Deleting content keeps it, so that the deletion can be undone. `POST …/restore
 | Tag group or tag | Anyone who may edit the map                                                                       |
 
 - Restoring something that is not deleted, that the viewer did not delete, that they could no longer delete, or whose restorable period under [Deleting content](#deleting-content) has ended answers 404.
-- A chapter comes back as the draft or the published chapter it was, still written from its journey. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 409. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
+- A chapter comes back as the draft or the published chapter it was, still written from its journey and with the draft of its unpublished changes. A published chapter whose map its author can no longer read comes back as a draft, as publishing it would be refused. If another chapter has been written from its journey since, restoring it answers 409. A chapter deleted before chapters could be restored comes back without its journey, which its deletion did not keep.
 - A journey comes back with its milestones, checkins and the link from its chapter, which its deletion only hid. Restoring an unfinished journey answers 409 while another unfinished journey exists on its map.
 - A milestone comes back only while its journey is unfinished, as removing one is allowed then. Restoring one of a finished journey answers 409.
 - Adding a deleted milestone's pin to the journey again restores that milestone at the end of the plan, with the pin's current name and position.
@@ -187,6 +188,7 @@ erDiagram
   chapters ||..o{ chapter_revisions : "chapter_id"
   users ||..o{ chapter_revisions : "user_id"
   chapter_revisions |o..o{ chapters : "current_revision_id"
+  chapter_revisions |o..o{ chapters : "draft_revision_id"
   journeys |o..o| chapters : "journey_id"
   maps |o..o{ chapters : "map_id"
   users ||..o{ chapters : "user_id"
@@ -285,6 +287,7 @@ erDiagram
     text created_at
     text map_features
     text status
+    integer status_changed
     text title
     text updated_at
     integer user_id FK
@@ -294,6 +297,7 @@ erDiagram
     text content
     text created_at
     integer current_revision_id FK
+    integer draft_revision_id FK
     integer journey_id FK, UK
     text map_features
     integer map_id FK
