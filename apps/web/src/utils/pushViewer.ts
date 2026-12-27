@@ -1,3 +1,5 @@
+import { VISITED_PAGES_CACHE } from './offline.ts';
+
 const CACHE_NAME = 'qoodish-push-viewer';
 const VIEWER_KEY = '/push-viewer';
 
@@ -9,8 +11,19 @@ export function saveViewerUid(uid: string | null): Promise<void> {
   const save = lastSave
     .catch(() => {})
     .then(async () => {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(VIEWER_KEY, Response.json({ uid } satisfies PushViewer));
+      const previous = await loadViewer().catch(() => undefined);
+
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(
+          VIEWER_KEY,
+          Response.json({ uid } satisfies PushViewer)
+        );
+      } finally {
+        if (previous?.uid !== uid) {
+          await caches.delete(VISITED_PAGES_CACHE);
+        }
+      }
     });
   lastSave = save;
   return save;

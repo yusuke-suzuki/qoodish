@@ -57,7 +57,11 @@ export const test = base.extend<{
   termsRevisionAcknowledged: [
     async ({ page }, use) => {
       await page.addInitScript(
-        ([key, effectiveOn]) => window.localStorage.setItem(key, effectiveOn),
+        ([key, effectiveOn]) => {
+          if (window === window.top) {
+            window.localStorage.setItem(key, effectiveOn);
+          }
+        },
         [TERMS_ACKNOWLEDGED_KEY, newestTermsRevision]
       );
 

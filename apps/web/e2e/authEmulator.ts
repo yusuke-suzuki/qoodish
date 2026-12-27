@@ -92,7 +92,9 @@ export function signInLinkPath(path: string, oobCode: string): string {
 // would: the address it asked for is still in localStorage.
 export async function visitSignInLink(page: Page, path: string, email: string) {
   await page.addInitScript((address) => {
-    window.localStorage.setItem('emailForSignIn', address);
+    if (window === window.top) {
+      window.localStorage.setItem('emailForSignIn', address);
+    }
   }, email);
 
   await page.goto(signInLinkPath(path, await signInLinkCode(email)));

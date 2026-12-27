@@ -6,6 +6,7 @@ import ChapterReadView from '../../../../../../components/chapters/ChapterReadVi
 import PublicChapterReadView from '../../../../../../components/chapters/PublicChapterReadView.tsx';
 import JsonLd from '../../../../../../components/common/JsonLd.tsx';
 import LeaveOnBlock from '../../../../../../components/common/LeaveOnBlock.tsx';
+import OfflineViewer from '../../../../../../components/common/OfflineViewer.tsx';
 import { getServerAuthState } from '../../../../../../lib/auth.ts';
 import {
   getChapter,
@@ -78,7 +79,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ChapterPage({ params, searchParams }: Props) {
   const { lang, chapterId } = await params;
   const { preview } = await searchParams;
-  const { token } = await getServerAuthState();
+  const { token, uid } = await getServerAuthState();
   const draft =
     token && preview === 'true'
       ? await getMyChapterDraft(chapterId, lang)
@@ -105,6 +106,7 @@ export default async function ChapterPage({ params, searchParams }: Props) {
       <Suspense>
         {token ? (
           <LeaveOnBlock userIds={[chapter.author.id, map?.author.id]}>
+            <OfflineViewer uid={uid ?? null} />
             <ChapterReadView
               chapter={chapter}
               body={<ChapterContent content={chapter.content} />}

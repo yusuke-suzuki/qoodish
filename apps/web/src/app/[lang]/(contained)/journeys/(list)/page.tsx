@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import SignInRequired from '../../../../../components/auth/SignInRequired.tsx';
+import OfflineViewer from '../../../../../components/common/OfflineViewer.tsx';
 import PageHeader from '../../../../../components/common/PageHeader.tsx';
 import UserJourneys from '../../../../../components/profiles/UserJourneys.tsx';
 import { getServerAuthState } from '../../../../../lib/auth.ts';
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function JourneysPage({ params }: Props) {
   const { lang } = await params;
-  const { authenticated, token } = await getServerAuthState();
+  const { authenticated, token, uid } = await getServerAuthState();
 
   if (!authenticated) {
     return <SignInRequired title={getDictionary(lang)['journey log']} />;
@@ -32,6 +33,7 @@ export default async function JourneysPage({ params }: Props) {
 
   return (
     <>
+      <OfflineViewer uid={uid ?? null} />
       <PageHeader title={getDictionary(lang)['journey log']} />
       <UserJourneys journeys={journeys} />
     </>

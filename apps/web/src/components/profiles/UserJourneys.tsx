@@ -11,6 +11,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import { JOURNEY_RESTORABLE_FOR_MS } from '../../utils/restorablePeriods.ts';
+import { forgetVisitedPage } from '../../utils/visitedPages.ts';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import DiscoverButton from '../common/DiscoverButton.tsx';
@@ -71,6 +72,7 @@ function UserJourneys({
     }
 
     setDeletedIds((current) => new Set(current).add(target.id));
+    forgetVisitedPage(`/journeys/${target.id}`);
     showUndo(
       dictionary['delete journey success'],
       () => restoreJourney(target.id),

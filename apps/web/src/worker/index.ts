@@ -1,10 +1,22 @@
-import type { PrecacheEntry, RuntimeCaching } from 'serwist';
-import { NetworkOnly, Serwist, StaleWhileRevalidate } from 'serwist';
+import type { PrecacheEntry, RuntimeCaching, SerwistPlugin } from 'serwist';
+import {
+  ExpirationPlugin,
+  NetworkFirst,
+  NetworkOnly,
+  Serwist,
+  StaleWhileRevalidate
+} from 'serwist';
 import enMessages from '../dictionaries/en.json';
 import jaMessages from '../dictionaries/ja.json';
 import { LOCALES } from '../utils/locales.ts';
 import { notificationMessageKey } from '../utils/notificationMessage.ts';
-import { offlinePath, offlinePathFor } from '../utils/offline.ts';
+import {
+  isKeptFor,
+  isKeptOffline,
+  offlinePath,
+  offlinePathFor,
+  VISITED_PAGES_CACHE
+} from '../utils/offline.ts';
 import { isForViewer, loadViewer } from '../utils/pushViewer.ts';
 
 declare const self: ServiceWorkerGlobalScope & {
@@ -56,7 +68,58 @@ interface PushEventPayload {
 const isDocumentRequest = (request: Request) =>
   request.destination === 'document';
 
+const acceptsHtml = (request: Request) =>
+  Boolean(request.headers.get('accept')?.startsWith('text/html'));
+
+const withoutSearch = async ({ request }: { request: Request }) => {
+  const { origin, pathname } = new URL(request.url);
+
+  return `${origin}${pathname}`;
+};
+
+const ifForViewer = async (response: Response | undefined) => {
+  if (!response) {
+    return null;
+  }
+
+  const html = await response.clone().text();
+  const viewer = await loadViewer();
+
+  return isKeptFor(html, viewer?.uid ?? null) ? response : null;
+};
+
+const onlyForViewer: SerwistPlugin = {
+  cacheWillUpdate: ({ response }) => ifForViewer(response),
+  cacheDidUpdate: async ({ cacheName, request, newResponse }) => {
+    if (await ifForViewer(newResponse)) {
+      return;
+    }
+
+    const cache = await caches.open(cacheName);
+
+    await cache.delete(request, { ignoreVary: true });
+  },
+  cachedResponseWillBeUsed: ({ cachedResponse }) => ifForViewer(cachedResponse)
+};
+
 const runtimeCaching: RuntimeCaching[] = [
+  {
+    matcher: ({ request, sameOrigin, url }) =>
+      sameOrigin &&
+      isKeptOffline(url.pathname) &&
+      !url.searchParams.has('preview') &&
+      acceptsHtml(request),
+    handler: new NetworkFirst({
+      cacheName: VISITED_PAGES_CACHE,
+      networkTimeoutSeconds: 10,
+      matchOptions: { ignoreVary: true },
+      plugins: [
+        { cacheKeyWillBeUsed: withoutSearch },
+        onlyForViewer,
+        new ExpirationPlugin({ maxEntries: 50, purgeOnQuotaError: true })
+      ]
+    })
+  },
   {
     matcher: ({ request }) => isDocumentRequest(request),
     handler: new NetworkOnly()

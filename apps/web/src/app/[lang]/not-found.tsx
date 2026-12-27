@@ -9,17 +9,25 @@ import {
   Grid,
   Stack
 } from '@mui/material';
-import { useContext } from 'react';
+import { usePathname } from 'next/navigation';
+import { useContext, useEffect } from 'react';
 import Link from '../../components/common/Link.tsx';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalePath from '../../hooks/useLocalePath.ts';
+import { splitLocalePath } from '../../utils/locales.ts';
+import { forgetVisitedPage } from '../../utils/visitedPages.ts';
 
 export default function NotFound() {
   const dictionary = useDictionary();
   const localePath = useLocalePath();
   const { authenticated, isLoading, setSignInRequired } =
     useContext(AuthContext);
+  const { path } = splitLocalePath(usePathname());
+
+  useEffect(() => {
+    forgetVisitedPage(path);
+  }, [path]);
 
   // A private page answers a stranger with 404, so a reader without an
   // account is offered the way in beside the way back.

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import SignInRequired from '../../../../../components/auth/SignInRequired.tsx';
+import OfflineViewer from '../../../../../components/common/OfflineViewer.tsx';
 import JourneyDetailView from '../../../../../components/journeys/JourneyDetailView.tsx';
 import { getServerAuthState } from '../../../../../lib/auth.ts';
 import { getChapter } from '../../../../../lib/chapters.ts';
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function JourneyPage({ params }: Props) {
   const { lang, journeyId } = await params;
-  const { authenticated, token } = await getServerAuthState();
+  const { authenticated, token, uid } = await getServerAuthState();
 
   if (!authenticated) {
     return <SignInRequired title={getDictionary(lang)['journey log']} />;
@@ -50,12 +51,15 @@ export default async function JourneyPage({ params }: Props) {
   const now = Date.now();
 
   return (
-    <JourneyDetailView
-      journey={journey}
-      chapter={chapter}
-      map={map}
-      pins={pins}
-      quietSince={staleSince(journey, now)}
-    />
+    <>
+      <OfflineViewer uid={uid ?? null} />
+      <JourneyDetailView
+        journey={journey}
+        chapter={chapter}
+        map={map}
+        pins={pins}
+        quietSince={staleSince(journey, now)}
+      />
+    </>
   );
 }

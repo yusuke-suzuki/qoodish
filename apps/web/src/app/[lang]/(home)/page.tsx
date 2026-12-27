@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import OfflineViewer from '../../../components/common/OfflineViewer.tsx';
 import LandingClosing from '../../../components/home/LandingClosing.tsx';
 import LandingFeatures from '../../../components/home/LandingFeatures.tsx';
 import LandingHero from '../../../components/home/LandingHero.tsx';
@@ -51,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function HomePage({ params }: Props) {
   const { lang } = await params;
-  const { authenticated, pending } = await getServerAuthState();
+  const { authenticated, pending, uid } = await getServerAuthState();
 
   if (authenticated) {
     const { items, nextCursor } = await getTimelineNotes();
@@ -59,6 +60,7 @@ export default async function HomePage({ params }: Props) {
     return (
       <ContainedShell>
         <TimelineLayout lang={lang}>
+          <OfflineViewer uid={uid ?? null} />
           <Timeline initialNotes={items} nextCursor={nextCursor} />
         </TimelineLayout>
       </ContainedShell>
@@ -79,6 +81,7 @@ export default async function HomePage({ params }: Props) {
 
   return (
     <>
+      <OfflineViewer uid={null} />
       <LandingHero />
       <LandingFeatures />
       <LandingClosing />
