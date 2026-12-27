@@ -4,6 +4,7 @@ export const en = {
   error_403: 'Operation not allowed.',
   error_404: 'Resource not found.',
   error_409: 'A conflict has occurred for the requested resource.',
+  error_412: 'The resource has changed since it was last read.',
   error_422: 'The request is invalid or malformed.',
   error_429: 'Too many requests. Please try again later.',
   error_500: 'The request has failed due to some unknown error.',

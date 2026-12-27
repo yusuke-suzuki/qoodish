@@ -35,9 +35,14 @@ async function dispatch(
     },
     env
   );
+
+  return { status: res.status, body: await parsedBody(res) };
+}
+
+async function parsedBody(res: Response) {
   const text = await res.text();
 
-  return { status: res.status, body: text ? JSON.parse(text) : null };
+  return text ? JSON.parse(text) : null;
 }
 
 async function callerHeaders(caller?: Caller): Promise<Headers> {
@@ -63,6 +68,33 @@ export async function send(
   language?: string
 ) {
   return dispatch(method, path, await callerHeaders(caller), body, language);
+}
+
+export async function sendIfMatch(
+  method: string,
+  path: string,
+  caller: Caller,
+  { body, ifMatch }: { body?: unknown; ifMatch?: string } = {}
+) {
+  const headers = await callerHeaders(caller);
+
+  headers.set('content-type', 'application/json');
+
+  if (ifMatch !== undefined) {
+    headers.set('if-match', ifMatch);
+  }
+
+  const res = await (await app).request(
+    path,
+    { method, headers, body: JSON.stringify(body) },
+    env
+  );
+
+  return {
+    status: res.status,
+    etag: res.headers.get('etag') ?? '',
+    body: await parsedBody(res)
+  };
 }
 
 export async function sendEmptyJson(

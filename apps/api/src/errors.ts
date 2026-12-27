@@ -9,6 +9,7 @@ export type ErrorTitle =
   | 'Forbidden'
   | 'NotFound'
   | 'Conflict'
+  | 'PreconditionFailed'
   | 'TooManyRequests'
   | 'UnprocessableContent'
   | 'InternalServerError';
@@ -19,6 +20,7 @@ const DEFAULT_MESSAGE_KEYS: Record<ErrorTitle, MessageKey> = {
   Forbidden: 'error_403',
   NotFound: 'error_404',
   Conflict: 'error_409',
+  PreconditionFailed: 'error_412',
   TooManyRequests: 'error_429',
   UnprocessableContent: 'error_422',
   InternalServerError: 'error_500'
@@ -105,6 +107,7 @@ const STATUSES: Record<ErrorTitle, ContentfulStatusCode> = {
   Forbidden: 403,
   NotFound: 404,
   Conflict: 409,
+  PreconditionFailed: 412,
   TooManyRequests: 429,
   UnprocessableContent: 422,
   InternalServerError: 500
