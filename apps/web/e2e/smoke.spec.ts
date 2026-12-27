@@ -161,26 +161,30 @@ test('serves the service worker', async ({ request }) => {
 });
 
 for (const lang of LOCALES) {
-  test(`boots the map detail page in ${lang}`, async ({ page, request }) => {
-    const mapId = await firstMapId(request);
-    const route = `/${lang}/maps/${mapId}`;
+  test.describe('with the real map', () => {
+    test.use({ realMaps: true });
 
-    const response = await page.goto(route);
+    test(`boots the map detail page in ${lang}`, async ({ page, request }) => {
+      const mapId = await firstMapId(request);
+      const route = `/${lang}/maps/${mapId}`;
 
-    expect(response?.status(), `${route} answered with an error`).toBe(200);
+      const response = await page.goto(route);
 
-    // Google injects this class once the Map constructor has run, so it stands
-    // for the chain the outage broke: rendered, hydrated, effects ran, Maps
-    // script loaded.
-    await expect(page.locator('.gm-style').first()).toBeVisible({
-      timeout: 30000
+      expect(response?.status(), `${route} answered with an error`).toBe(200);
+
+      // Google injects this class once the Map constructor has run, so it stands
+      // for the chain the outage broke: rendered, hydrated, effects ran, Maps
+      // script loaded.
+      await expect(page.locator('.gm-style').first()).toBeVisible({
+        timeout: 30000
+      });
+
+      const types = await structuredDataTypes(page);
+
+      expect(types, `${route} published no structured data`).toContain(
+        'CollectionPage'
+      );
     });
-
-    const types = await structuredDataTypes(page);
-
-    expect(types, `${route} published no structured data`).toContain(
-      'CollectionPage'
-    );
   });
 
   test(`boots the pin detail page in ${lang}`, async ({ page, request }) => {

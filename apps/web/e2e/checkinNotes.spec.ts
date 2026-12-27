@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { waitForMap } from './forms.ts';
 import { LOCAL_API_URL } from './localApi.ts';
 import { recordJourney } from './recordedJourney.ts';
 
@@ -61,6 +62,7 @@ test('keeps an unsaved note on the device until it is saved', async ({
   ]);
 
   await page.goto(journeyPath);
+  await waitForMap(page);
 
   const note = noteField(page);
 
@@ -91,6 +93,7 @@ test('keeps a note changed on another device', async ({ page, signIn }) => {
   ]);
 
   await page.goto(journeyPath);
+  await waitForMap(page);
 
   const note = noteField(page);
 

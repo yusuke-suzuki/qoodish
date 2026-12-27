@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { waitForMap } from './forms.ts';
 
 const NOT_QUIET = /(\\*)"quietSince\\*":null/g;
 const STORED_TIMES = /^qoodish\.journey(?:TrailSavedAt|KeptOpenAt)\.v1:/;
@@ -89,6 +90,7 @@ export async function returnToMapLater(
     .toBeDefined();
 
   await page.goto(journeyPath ?? '/en/journeys');
+  await waitForMap(page);
   await leaveJourneyFor(page, byMs);
 
   const link = page.getByRole('link', { name: mapName });

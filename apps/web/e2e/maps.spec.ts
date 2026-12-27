@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { createPrivateMap, shown, submit } from './forms.ts';
+import { createPrivateMap, shown, submit, waitForMap } from './forms.ts';
 
 // Choosing a map's position starts from where the device is.
 test.use({
@@ -25,6 +25,8 @@ test('edits and deletes a map', async ({ page, signIn, isMobile }) => {
   const renamed = `${name} renamed`;
 
   const openMapMenu = async () => {
+    await waitForMap(page);
+
     if (isMobile) {
       await page.getByRole('button', { name: 'Show map details' }).tap();
     }

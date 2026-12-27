@@ -4,7 +4,11 @@ import { LOCAL_API_URL } from './localApi.ts';
 
 const SESSION_COOKIE = '__session';
 
-async function post<T>(page: Page, path: string, data: object): Promise<T> {
+export async function post<T>(
+  page: Page,
+  path: string,
+  data: object
+): Promise<T> {
   const cookies = await page.context().cookies();
   const token = cookies.find(({ name }) => name === SESSION_COOKIE)?.value;
   const response = await page.request.post(`${LOCAL_API_URL}${path}`, {

@@ -21,9 +21,20 @@ test('chooses the map of a past journey again after clearing it', async ({
   );
 
   await page.goto('/en/journeys');
-  await page.getByRole('button', { name: 'Record a past journey' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Record a past journey' });
+
+  // A click before the page hydrates is lost.
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await page
+        .getByRole('button', { name: 'Record a past journey' })
+        .click({ timeout: 1000 });
+    }
+
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
   const map = dialog.getByRole('combobox', { name: 'Map' });
   const next = dialog.getByRole('button', { name: 'Next' });
 
