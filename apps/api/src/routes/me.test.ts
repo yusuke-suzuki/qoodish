@@ -1597,7 +1597,11 @@ describe('/me/chapters/:id/draft', () => {
 
   it.each([
     ['DELETE', (path: string) => send('DELETE', path, 'alice')],
-    ['the deleted status', (path: string) => write(path, { status: 'deleted' })]
+    [
+      'the deleted status, whatever else is sent with it',
+      (path: string) =>
+        write(path, { title: 'Third edition', status: 'deleted' })
+    ]
   ])(
     'comes back with a chapter deleted by %s and restored',
     async (_, discard) => {
@@ -1625,6 +1629,185 @@ describe('/me/chapters/:id/draft', () => {
       404
     );
     expect((await send('PUT', path, 'alice', { title: '' })).status).toBe(422);
+  });
+});
+
+describe('/me/chapters/:id/revisions', () => {
+  let mapId: number;
+
+  beforeAll(async () => {
+    const { body } = await send('POST', '/maps', 'alice', {
+      name: 'Revised walks',
+      description: 'Walks written more than once',
+      private: false
+    });
+
+    mapId = body.id;
+  });
+
+  async function writtenChapter(): Promise<string> {
+    const { body } = await send('POST', `/maps/${mapId}/chapters`, 'alice', {
+      title: 'First',
+      content: CHAPTER_CONTENT
+    });
+
+    return `/me/chapters/${body.id}`;
+  }
+
+  function saveDraft(path: string, changes: Record<string, unknown>) {
+    return send('PUT', `${path}/draft`, 'alice', changes);
+  }
+
+  function changeStatus(path: string, status: string) {
+    return sendIfMatch('PUT', path, 'alice', {
+      body: { status },
+      ifMatch: '*'
+    });
+  }
+
+  async function versionsOf(path: string) {
+    const { body } = await get(`${path}/revisions`, 'alice');
+
+    return Promise.all(
+      (body as { id: number; published: boolean }[]).map(
+        async ({ id, published }) => {
+          const { body: version } = await get(
+            `${path}/revisions/${id}`,
+            'alice'
+          );
+
+          return [version.title, version.image_url !== '', published];
+        }
+      )
+    );
+  }
+
+  it('lists the versions that changed something, newest first', async () => {
+    const path = await writtenChapter();
+
+    await changeStatus(path, 'published');
+    await saveDraft(path, { title: 'Second' });
+    await saveDraft(path, { image_ids: [ids.ramenImage] });
+    await changeStatus(path, 'published');
+    await changeStatus(path, 'draft');
+    await saveDraft(path, { image_ids: [] });
+
+    expect(await versionsOf(path)).toEqual([
+      ['Second', false, false],
+      ['Second', true, true],
+      ['First', false, true]
+    ]);
+  });
+
+  it('leaves out what deleting and restoring the chapter wrote', async () => {
+    const path = await writtenChapter();
+
+    await changeStatus(path, 'published');
+    await saveDraft(path, { title: 'Second' });
+    await send('DELETE', path, 'alice');
+    await send('POST', `${path}/restore`, 'alice');
+
+    expect(await versionsOf(path)).toEqual([
+      ['Second', false, false],
+      ['First', false, true]
+    ]);
+  });
+
+  it('lists the versions of a chapter as long as one can be', async () => {
+    const path = await writtenChapter();
+    const longest = {
+      root: { type: 'root', version: 1, children: ['a'.repeat(1_048_000)] }
+    };
+
+    expect((await saveDraft(path, { content: longest })).status).toBe(200);
+    expect((await changeStatus(path, 'published')).status).toBe(200);
+    expect(await versionsOf(path)).toEqual([['First', false, true]]);
+  });
+
+  it('restores a version as the draft and keeps the one it replaces', async () => {
+    const path = await writtenChapter();
+
+    await saveDraft(path, { image_ids: [ids.ramenImage] });
+    await changeStatus(path, 'published');
+    await saveDraft(path, { title: 'Second', image_ids: [] });
+
+    const { body: versions } = await get(`${path}/revisions`, 'alice');
+    const restore = (ifMatch: string) =>
+      sendIfMatch(
+        'POST',
+        `${path}/revisions/${versions.at(-1).id}/restore`,
+        'alice',
+        { ifMatch }
+      );
+    const { etag } = await sendIfMatch('GET', `${path}/draft`, 'alice');
+
+    expect((await restore('"0"')).status).toBe(412);
+
+    const restored = await restore(etag);
+
+    expect(restored).toMatchObject({
+      status: 200,
+      body: {
+        title: 'First',
+        image_url: `${IMAGE_BASE}/ramen/public`,
+        status: 'published',
+        unpublished_changes: false
+      }
+    });
+    expect((await sendIfMatch('GET', `${path}/draft`, 'alice')).etag).toBe(
+      restored.etag
+    );
+    expect(await versionsOf(path)).toEqual([
+      ['First', true, false],
+      ['Second', false, false],
+      ['First', true, true]
+    ]);
+  });
+
+  it('restores a version of a chapter that is a draft', async () => {
+    const path = await writtenChapter();
+
+    await saveDraft(path, { image_ids: [ids.ramenImage] });
+    await changeStatus(path, 'published');
+    await changeStatus(path, 'draft');
+    await saveDraft(path, { title: 'Second', image_ids: [] });
+
+    const { body: versions } = await get(`${path}/revisions`, 'alice');
+
+    expect(
+      await send(
+        'POST',
+        `${path}/revisions/${versions.at(-1).id}/restore`,
+        'alice'
+      )
+    ).toMatchObject({
+      status: 200,
+      body: { title: 'First', status: 'draft', unpublished_changes: false }
+    });
+    expect((await get(path, 'alice')).body).toMatchObject({
+      title: 'First',
+      image_url: `${IMAGE_BASE}/ramen/public`,
+      status: 'draft'
+    });
+    expect(await versionsOf(path)).toEqual([
+      ['First', true, false],
+      ['Second', false, false],
+      ['First', true, true]
+    ]);
+  });
+
+  it('answers the author only, and only the versions of the chapter', async () => {
+    const path = await writtenChapter();
+    const other = await writtenChapter();
+    const { body: versions } = await get(`${other}/revisions`, 'alice');
+    const versionPath = `/revisions/${versions[0].id}`;
+
+    expect((await get(`${path}/revisions`, 'carol')).status).toBe(404);
+    expect((await get(`${other}${versionPath}`, 'carol')).status).toBe(404);
+    expect((await get(`${path}${versionPath}`, 'alice')).status).toBe(404);
+    expect(
+      (await send('POST', `${path}${versionPath}/restore`, 'alice')).status
+    ).toBe(404);
   });
 });
 

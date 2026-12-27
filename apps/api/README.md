@@ -95,6 +95,7 @@ A map has two roles: its author (`maps.user_id`) and its coauthors (users who ac
 
 - Publishing a chapter needs a map its author can read when the chapter is written, blocks included; otherwise it answers 422 as a chapter whose map is not specified. A draft can still be edited, and so can a published chapter, whose changes are published without checking the map again.
 - Saving the draft of a published chapter (`PUT /me/chapters/:id/draft`) leaves what readers see as it was until `PUT /me/chapters/:id` publishes the draft with the status `published`, or turns the chapter back into it with `draft`. While there is a draft, that needs both the `status` and an `If-Match`, and answers 409 without them, as whoever sent it may not know of the draft. Only the author reads the draft.
+- Only the author reads the earlier versions of a chapter (`GET /me/chapters/:id/revisions`), where a version that changed nothing is left out. Restoring one (`POST /me/chapters/:chapterId/revisions/:id/restore`) saves it as the draft, so readers of a published chapter get it once the draft is published, and keeps the version it replaces.
 
 ### Restoring deleted content
 

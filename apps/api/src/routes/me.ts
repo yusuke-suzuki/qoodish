@@ -2,13 +2,17 @@ import type {
   ApiCursorPage,
   AppMap,
   Chapter,
+  ChapterContent,
   ChapterDetail,
   ChapterDraft,
+  ChapterRevision,
+  ChapterRevisionDetail,
   CoauthorshipInvitation,
   Journal,
   Journey,
   JourneyCheckin,
   JourneySummary,
+  MapFeatureCollection,
   Milestone,
   NoteWithPin,
   Notification,
@@ -24,8 +28,13 @@ import {
   gt,
   inArray,
   ne,
-  type SQL
+  not,
+  notExists,
+  type SQL,
+  type SQLWrapper,
+  sql
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -40,9 +49,11 @@ import {
   chapterDraftInput,
   chapterEtag,
   chapterInput,
+  chapterRevision,
   discardChapter,
   matchesIfMatch,
   restoreChapter,
+  restoreChapterRevision,
   reviseChapter,
   saveChapterDraft,
   viewerChapterDetails,
@@ -55,8 +66,9 @@ import {
   receivedInvitations
 } from '../coauthorship-invitations.ts';
 import { nextCursor } from '../cursor.ts';
-import { type Database, timestampAgo } from '../db/client.ts';
+import { type Database, scalar, timestampAgo } from '../db/client.ts';
 import {
+  chapterRevisionImages,
   chapterRevisions,
   chapters,
   journalBookmarks,
@@ -66,6 +78,7 @@ import {
 import { encryptionSecrets } from '../encryption.ts';
 import type { Env } from '../env.ts';
 import { ApiError } from '../errors.ts';
+import { primaryImage } from '../images.ts';
 import { journalInput, reviseJournal, viewerJournals } from '../journals.ts';
 import {
   addMilestone,
@@ -371,6 +384,181 @@ app.on(
       db,
       () => ownChapter(db, viewer, chapterId, c.req.header('If-Match')),
       { editorId: viewer.id, changes: c.req.valid('json') }
+    );
+
+    c.header('ETag', etag);
+
+    return c.json<ChapterDraft>(
+      await viewerChapterDraft(
+        db,
+        viewer,
+        await ownChapter(db, viewer, chapterId)
+      )
+    );
+  }
+);
+
+function revisionImageIds(db: Database, revisionId: SQLWrapper) {
+  const ordered = db
+    .select({ imageId: chapterRevisionImages.imageId })
+    .from(chapterRevisionImages)
+    .where(eq(chapterRevisionImages.chapterRevisionId, revisionId))
+    .orderBy(asc(chapterRevisionImages.imageId))
+    .as('ordered_images');
+
+  return db
+    .select({
+      ids: sql<string>`json_group_array(${ordered.imageId})`.as('ids')
+    })
+    .from(ordered);
+}
+
+async function chapterRevisionList(
+  db: Database,
+  chapterId: number
+): Promise<ChapterRevision[]> {
+  const revisions = db
+    .select({
+      id: chapterRevisions.id,
+      status: chapterRevisions.status,
+      updatedAt: chapterRevisions.updatedAt,
+      previousStatus:
+        sql<string>`lag(${chapterRevisions.status}) OVER (ORDER BY ${chapterRevisions.id})`.as(
+          'previous_status'
+        )
+    })
+    .from(chapterRevisions)
+    .where(eq(chapterRevisions.chapterId, chapterId))
+    .as('revisions');
+  const written = db
+    .select({
+      id: revisions.id,
+      status: revisions.status,
+      updatedAt: revisions.updatedAt,
+      previousId:
+        sql<number>`lag(${revisions.id}) OVER (ORDER BY ${revisions.id})`.as(
+          'previous_id'
+        )
+    })
+    .from(revisions)
+    .where(
+      and(
+        ne(revisions.status, 'deleted'),
+        not(
+          and(
+            eq(revisions.status, 'published'),
+            sql`${revisions.previousStatus} IS 'deleted'`
+          ) as SQL
+        )
+      )
+    )
+    .as('written');
+  const current = alias(chapterRevisions, 'current');
+  const previous = alias(chapterRevisions, 'previous');
+  const rows = await db
+    .select({
+      id: written.id,
+      status: written.status,
+      updatedAt: written.updatedAt,
+      edited: notExists(
+        db
+          .select({ id: current.id })
+          .from(current)
+          .innerJoin(previous, eq(previous.id, written.previousId))
+          .where(
+            and(
+              eq(current.id, written.id),
+              eq(current.title, previous.title),
+              eq(current.content, previous.content),
+              eq(current.mapFeatures, previous.mapFeatures),
+              eq(
+                scalar(revisionImageIds(db, current.id)),
+                scalar(revisionImageIds(db, previous.id))
+              )
+            )
+          )
+      )
+        .mapWith(Boolean)
+        .as('edited')
+    })
+    .from(written)
+    .orderBy(asc(written.id));
+
+  return rows
+    .reduce<ChapterRevision[]>(
+      (versions, { id, status, updatedAt, edited }) => {
+        const version = {
+          id,
+          published: status === 'published',
+          updated_at: updatedAt
+        };
+
+        if (edited) {
+          versions.push(version);
+        } else if (version.published && !versions.at(-1)?.published) {
+          versions.splice(-1, 1, version);
+        }
+
+        return versions;
+      },
+      []
+    )
+    .reverse();
+}
+
+app.get('/chapters/:id/revisions', idParams, async (c) => {
+  const db = c.get('db');
+  const chapter = await ownChapter(
+    db,
+    c.get('viewer'),
+    c.req.valid('param').id
+  );
+
+  return c.json<ChapterRevision[]>(await chapterRevisionList(db, chapter.id));
+});
+
+const chapterRevisionParams = pathParams(z.object({ chapterId: id, id }));
+
+function chapterRevisionDetail({
+  revision,
+  images: revisionImages
+}: Awaited<ReturnType<typeof chapterRevision>>): ChapterRevisionDetail {
+  return {
+    id: revision.id,
+    title: revision.title,
+    content: JSON.parse(revision.content) as ChapterContent,
+    map_features: JSON.parse(revision.mapFeatures) as MapFeatureCollection,
+    ...primaryImage(revisionImages[0]?.url),
+    updated_at: revision.updatedAt
+  };
+}
+
+app.get(
+  '/chapters/:chapterId/revisions/:id',
+  chapterRevisionParams,
+  async (c) => {
+    const db = c.get('db');
+    const { chapterId, id: revisionId } = c.req.valid('param');
+    const chapter = await ownChapter(db, c.get('viewer'), chapterId);
+
+    return c.json<ChapterRevisionDetail>(
+      chapterRevisionDetail(await chapterRevision(db, chapter.id, revisionId))
+    );
+  }
+);
+
+app.post(
+  '/chapters/:chapterId/revisions/:id/restore',
+  chapterRevisionParams,
+  async (c) => {
+    const db = c.get('db');
+    const viewer = c.get('viewer');
+    const { chapterId, id: revisionId } = c.req.valid('param');
+
+    const etag = await restoreChapterRevision(
+      db,
+      () => ownChapter(db, viewer, chapterId, c.req.header('If-Match')),
+      { editorId: viewer.id, revisionId }
     );
 
     c.header('ETag', etag);
