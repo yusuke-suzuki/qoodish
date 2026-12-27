@@ -2,6 +2,7 @@ import type {
   Chapter,
   ChapterContent,
   ChapterDetail,
+  ChapterDraft,
   ChapterStatus,
   GuestChapter,
   ImageVariants,
@@ -16,13 +17,17 @@ import {
   eq,
   exists,
   getTableColumns,
+  gt,
   inArray,
   lt,
   max,
   ne,
+  not,
+  notExists,
   or,
   type SQL,
-  type SQLWrapper
+  type SQLWrapper,
+  sql
 } from 'drizzle-orm';
 import { z } from 'zod';
 import {
@@ -34,6 +39,7 @@ import {
   inIds,
   reviseUntilCurrent,
   scalar,
+  timestampAgo,
   uniqueIds,
   unrevisedRecord
 } from './db/client.ts';
@@ -46,18 +52,19 @@ import {
   images,
   journeys,
   maps,
+  reports,
   users
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
 import type { MessageKey } from './i18n/index.ts';
 import {
   imageOwnersQuery,
+  photoDroppedFrom,
   primaryImage,
   sameIds,
   unownedImages
 } from './images.ts';
 import { liveJourney } from './journeys.ts';
-import { firstImageUrls } from './maps.ts';
 import { notNotifiedYet, recordNotification } from './notifications.ts';
 import { first, present } from './routing.ts';
 import {
@@ -87,15 +94,31 @@ export type ChapterSearchResult = {
   map: { id: number; name: string };
 };
 
-function chapterImagesQuery(db: Database, revisionIds: readonly number[]) {
+const draftRevisionId = sql<number>`coalesce(${chapters.draftRevisionId}, ${chapters.currentRevisionId})`;
+
+function chapterImagesQuery(
+  db: Database,
+  rows: readonly ChapterRow[],
+  revisionId: SQLWrapper = chapters.currentRevisionId
+) {
   return db
     .select({
-      revisionId: chapterRevisionImages.chapterRevisionId,
+      chapterId: chapters.id,
+      imageId: chapterRevisionImages.imageId,
       url: images.url
     })
-    .from(chapterRevisionImages)
+    .from(chapters)
+    .innerJoin(
+      chapterRevisionImages,
+      eq(chapterRevisionImages.chapterRevisionId, revisionId)
+    )
     .innerJoin(images, eq(images.id, chapterRevisionImages.imageId))
-    .where(inIds(chapterRevisionImages.chapterRevisionId, revisionIds))
+    .where(
+      inIds(
+        chapters.id,
+        rows.map((row) => row.id)
+      )
+    )
     .orderBy(asc(images.id));
 }
 
@@ -118,13 +141,6 @@ function liveJourneysQuery(db: Database, rows: readonly ChapterRow[]) {
     );
 }
 
-function revisionImageUrl(
-  urls: Map<number, string>,
-  revisionId: number | null
-): string | undefined {
-  return revisionId === null ? undefined : urls.get(revisionId);
-}
-
 export type ChapterParts = {
   row: ChapterRow;
   journeyId: number | null;
@@ -138,23 +154,21 @@ export type ChapterParts = {
 export async function loadChapters(
   db: Database,
   rows: readonly ChapterRow[],
-  viewerId?: number
+  viewerId?: number,
+  revisionId?: SQLWrapper
 ): Promise<ChapterParts[]> {
   if (rows.length === 0) {
     return [];
   }
 
   const userIds = uniqueIds(rows.map((row) => row.userId));
-  const [authors, journalRefs, mapRefs, liveJourneys, revisionImages, likes] =
+  const [authors, journalRefs, mapRefs, liveJourneys, chapterImages, likes] =
     await db.batch([
       usersQuery(db, userIds),
       journalsQuery(db, userIds),
       mapRefsQuery(db, rows),
       liveJourneysQuery(db, rows),
-      chapterImagesQuery(
-        db,
-        uniqueIds(rows.map((row) => row.currentRevisionId))
-      ),
+      chapterImagesQuery(db, rows, revisionId),
       likesQuery(db, 'Chapter', idList(rows.map((row) => row.id)), viewerId)
     ]);
 
@@ -166,7 +180,6 @@ export async function loadChapters(
   );
   const mapsById = new Map(mapRefs.map((map) => [map.id, map]));
   const liveJourneyIds = new Set(liveJourneys.map((journey) => journey.id));
-  const imageUrls = firstImageUrls(revisionImages);
   const likesOf = likesByVotable(likes);
 
   return rows.flatMap((row) => {
@@ -193,7 +206,8 @@ export async function loadChapters(
           ? { id: map.id, name: map.name, private: map.private as boolean }
           : null,
         journal: journal ? { id: journal.id, title: journal.title } : null,
-        imageUrl: revisionImageUrl(imageUrls, row.currentRevisionId),
+        imageUrl: chapterImages.find(({ chapterId }) => chapterId === row.id)
+          ?.url,
         likes: likesOf(row.id)
       }
     ];
@@ -246,12 +260,11 @@ export async function chapterSearchResults(
     return [];
   }
 
-  const [mapRefs, revisionImages] = await db.batch([
+  const [mapRefs, chapterImages] = await db.batch([
     mapRefsQuery(db, rows),
-    chapterImagesQuery(db, uniqueIds(rows.map((row) => row.currentRevisionId)))
+    chapterImagesQuery(db, rows)
   ]);
   const mapsById = new Map(mapRefs.map((map) => [map.id, map]));
-  const imageUrls = firstImageUrls(revisionImages);
 
   return rows.flatMap((row) => {
     const map = row.mapId === null ? undefined : mapsById.get(row.mapId);
@@ -264,8 +277,9 @@ export async function chapterSearchResults(
       {
         id: row.id,
         title: row.title,
-        image: primaryImage(revisionImageUrl(imageUrls, row.currentRevisionId))
-          .image,
+        image: primaryImage(
+          chapterImages.find(({ chapterId }) => chapterId === row.id)?.url
+        ).image,
         map: { id: map.id, name: map.name }
       }
     ];
@@ -275,9 +289,10 @@ export async function chapterSearchResults(
 export async function viewerChapters(
   db: Database,
   viewer: Viewer,
-  rows: readonly ChapterRow[]
+  rows: readonly ChapterRow[],
+  revisionId?: SQLWrapper
 ): Promise<Chapter[]> {
-  const parts = await loadChapters(db, rows, viewer.id);
+  const parts = await loadChapters(db, rows, viewer.id, revisionId);
 
   return parts.map(
     ({ row, journeyId, author, map, journal, imageUrl, likes }) => ({
@@ -326,7 +341,53 @@ export async function viewerChapterDetails(
   }));
 }
 
+async function draftOf(db: Database, chapter: ChapterRow): Promise<ChapterRow> {
+  if (chapter.draftRevisionId === null) {
+    return chapter;
+  }
+
+  const [draft] = await db
+    .select({
+      currentRevisionId: chapterRevisions.id,
+      title: chapterRevisions.title,
+      content: chapterRevisions.content,
+      mapFeatures: chapterRevisions.mapFeatures,
+      updatedAt: chapterRevisions.updatedAt
+    })
+    .from(chapters)
+    .innerJoin(
+      chapterRevisions,
+      eq(chapterRevisions.id, chapters.draftRevisionId)
+    )
+    .where(eq(chapters.id, chapter.id));
+
+  return { ...chapter, ...draft };
+}
+
+export async function viewerChapterDraft(
+  db: Database,
+  viewer: Viewer,
+  chapter: ChapterRow
+): Promise<ChapterDraft> {
+  const draft = await draftOf(db, chapter);
+  const [publishedImages, draftImages] = await db.batch([
+    chapterImagesQuery(db, [chapter]),
+    chapterImagesQuery(db, [chapter], draftRevisionId)
+  ]);
+
+  return {
+    ...first(await viewerChapters(db, viewer, [draft], draftRevisionId)),
+    unpublished_changes: !sameContent(
+      revisionContentOf(chapter),
+      revisionContentOf(draft),
+      publishedImages.map(({ imageId }) => imageId),
+      draftImages.map(({ imageId }) => imageId)
+    )
+  };
+}
+
 export const CHAPTER_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const DRAFT_REVISION_INTERVAL_MS = 10 * 60 * 1000;
 const CHAPTER_TITLE_LIMIT = 100;
 const CHAPTER_CONTENT_BYTES = 1024 * 1024;
 const CHAPTER_MAP_FEATURES_BYTES = 100 * 1024;
@@ -486,6 +547,8 @@ export const chapterInput = z.object({
   )
 });
 
+export const chapterDraftInput = chapterInput.omit({ status: true });
+
 type RevisionContent = {
   title: string;
   content: string;
@@ -502,10 +565,84 @@ function revisionContentOf(chapter: ChapterRow): RevisionContent {
   };
 }
 
+function revisionImageIdsQuery(db: Database, rows: readonly ChapterRow[]) {
+  return db
+    .select({
+      revisionId: chapterRevisionImages.chapterRevisionId,
+      imageId: chapterRevisionImages.imageId
+    })
+    .from(chapterRevisionImages)
+    .where(
+      inIds(
+        chapterRevisionImages.chapterRevisionId,
+        uniqueIds(rows.map((row) => row.currentRevisionId))
+      )
+    )
+    .orderBy(asc(chapterRevisionImages.imageId));
+}
+
+function imageIdsByRevision(
+  rows: readonly { revisionId: number; imageId: number }[]
+) {
+  return ({ currentRevisionId }: ChapterRow) =>
+    rows
+      .filter((row) => row.revisionId === currentRevisionId)
+      .map((row) => row.imageId);
+}
+
+function sameDocument(left: string, right: string): boolean {
+  return left === right || sameJson(JSON.parse(left), JSON.parse(right));
+}
+
+function sameContent(
+  current: RevisionContent,
+  revised: RevisionContent,
+  currentImageIds: readonly number[],
+  revisedImageIds: readonly number[]
+): boolean {
+  return (
+    current.title === revised.title &&
+    current.status === revised.status &&
+    sameDocument(current.content, revised.content) &&
+    sameDocument(current.mapFeatures, revised.mapFeatures) &&
+    sameIds(revisedImageIds, currentImageIds)
+  );
+}
+
 function storedJson(stored: string, submitted: JsonObject | undefined): string {
   return submitted === undefined || sameJson(JSON.parse(stored), submitted)
     ? stored
     : JSON.stringify(submitted);
+}
+
+function editedContent(
+  edited: ChapterRow,
+  changes: z.output<typeof chapterInput>
+): RevisionContent {
+  const current = revisionContentOf(edited);
+
+  return {
+    title: changes.title ?? current.title,
+    content: storedJson(current.content, changes.content),
+    mapFeatures: storedJson(current.mapFeatures, changes.map_features),
+    status: changes.status ?? current.status
+  };
+}
+
+type DraftOutcome = 'saved' | 'ended' | 'kept';
+
+function revisionPointers<Id extends number | SQL<number>>(
+  revisionId: Id,
+  draft: DraftOutcome
+) {
+  switch (draft) {
+    case 'saved':
+      return { draftRevisionId: revisionId };
+    case 'ended':
+      return { currentRevisionId: revisionId, draftRevisionId: null };
+    case 'kept':
+      return { currentRevisionId: revisionId };
+  }
 }
 
 function chapterRevisionStatements(
@@ -515,12 +652,18 @@ function chapterRevisionStatements(
     editorId,
     content,
     imageIds,
+    draft,
+    statusChanged,
+    startedAt,
     now
   }: {
     chapterId: SQL<number>;
     editorId: number;
     content: RevisionContent;
     imageIds: readonly number[];
+    draft: DraftOutcome;
+    statusChanged: boolean;
+    startedAt: string;
     now: string;
   }
 ) {
@@ -538,7 +681,8 @@ function chapterRevisionStatements(
         ...content,
         chapterId,
         userId: editorId,
-        createdAt: now,
+        statusChanged,
+        createdAt: startedAt,
         updatedAt: now
       })
       .returning({ id: chapterRevisions.id }),
@@ -556,8 +700,56 @@ function chapterRevisionStatements(
         ]),
     db
       .update(chapters)
-      .set({ currentRevisionId: revisionId })
+      .set(revisionPointers(revisionId, draft))
       .where(eq(chapters.id, chapterId))
+  ] as const;
+}
+
+function replaceableDraftQuery(
+  db: Database,
+  revisionId: number | null,
+  revisedContent: string
+) {
+  return db
+    .select({ id: chapterRevisions.id, createdAt: chapterRevisions.createdAt })
+    .from(chapterRevisions)
+    .where(
+      and(
+        inIds(chapterRevisions.id, uniqueIds([revisionId])),
+        eq(chapterRevisions.status, 'draft'),
+        eq(chapterRevisions.statusChanged, false),
+        gt(
+          chapterRevisions.createdAt,
+          timestampAgo(DRAFT_REVISION_INTERVAL_MS)
+        ),
+        not(
+          photoDroppedFrom(chapterRevisions.content, {
+            userId: chapterRevisions.userId,
+            revisedContent
+          })
+        ),
+        notExists(
+          db
+            .select({ id: reports.id })
+            .from(reports)
+            .innerJoin(chapters, eq(chapters.id, reports.moderatableId))
+            .where(
+              and(
+                eq(reports.moderatableType, 'Chapter'),
+                eq(chapters.currentRevisionId, chapterRevisions.id)
+              )
+            )
+        )
+      )
+    );
+}
+
+function revisionDeletion(db: Database, revisionId: number) {
+  return [
+    db
+      .delete(chapterRevisionImages)
+      .where(eq(chapterRevisionImages.chapterRevisionId, revisionId)),
+    db.delete(chapterRevisions).where(eq(chapterRevisions.id, revisionId))
   ] as const;
 }
 
@@ -616,6 +808,9 @@ export async function createChapter(
         editorId: userId,
         content,
         imageIds: [],
+        draft: 'kept',
+        statusChanged: false,
+        startedAt: now,
         now
       })
     ]);
@@ -631,9 +826,12 @@ export async function createChapter(
 }
 
 export function chapterEtag({
-  currentRevisionId
-}: Pick<ChapterRow, 'currentRevisionId'>): string {
-  return `"${currentRevisionId}"`;
+  currentRevisionId,
+  draftRevisionId
+}: Pick<ChapterRow, 'currentRevisionId' | 'draftRevisionId'>): string {
+  return draftRevisionId === null
+    ? `"${currentRevisionId}"`
+    : `"${currentRevisionId}-${draftRevisionId}"`;
 }
 
 export function matchesIfMatch(
@@ -653,12 +851,16 @@ async function writeChapterRevision(
   chapter: ChapterRow,
   {
     editorId,
+    edited = chapter,
     revised,
+    draft,
     submittedImageIds,
     condition
   }: {
     editorId: number;
+    edited?: ChapterRow;
     revised: RevisionContent;
+    draft: DraftOutcome;
     submittedImageIds?: number[];
     condition?: SQL;
   }
@@ -697,25 +899,33 @@ async function writeChapterRevision(
             .orderBy(asc(users.id))
         ]
       : [];
-  const [carriedRows, ...userRows] = await db.batch([
+  const continuing =
+    draft === 'saved' ||
+    (current.status === 'draft' && revised.status === 'draft');
+  const sameDraft = sql`${chapters.draftRevisionId} IS ${chapter.draftRevisionId}`;
+  const [imageRows, unrevised, replaceable, ...userRows] = await db.batch([
+    revisionImageIdsQuery(db, [edited, chapter]),
     db
-      .select({ id: chapterRevisionImages.imageId })
-      .from(chapterRevisionImages)
+      .select({ id: chapters.id })
+      .from(chapters)
       .where(
-        inIds(
-          chapterRevisionImages.chapterRevisionId,
-          uniqueIds([chapter.currentRevisionId])
-        )
-      )
-      .orderBy(asc(chapterRevisionImages.imageId)),
+        eq(chapters.id, unrevisedRecord(db, chapters, chapter, sameDraft))
+      ),
+    replaceableDraftQuery(
+      db,
+      continuing ? edited.currentRevisionId : null,
+      revised.content
+    ),
     ...ownersQuery,
     ...mapMembersQuery
   ]);
-  const carried = carriedRows.map((row) => row.id);
-  const imageIds = submittedImageIds ?? carried;
-  const changes = changedColumns(current, revised);
+  const imageIdsOf = imageIdsByRevision(imageRows);
+  const imageIds = submittedImageIds ?? imageIdsOf(edited);
+  const changes = (row: ChapterRow) =>
+    !sameContent(revisionContentOf(row), revised, imageIdsOf(row), imageIds);
+  const endsDraft = draft === 'ended' && chapter.draftRevisionId !== null;
 
-  if (Object.keys(changes).length === 0 && sameIds(imageIds, carried)) {
+  if (unrevised.length > 0 && !endsDraft && !changes(edited)) {
     return { etag: chapterEtag(chapter), notified: [] };
   }
 
@@ -732,21 +942,34 @@ async function writeChapterRevision(
   }
 
   const now = currentTimestamp();
+  const continued = imageIdsOf(edited).every((id) => imageIds.includes(id))
+    ? replaceable[0]
+    : undefined;
   const statements = [
-    db
-      .update(chapters)
-      .set({
-        ...changes,
-        updatedAt: now
-      })
-      .where(eq(chapters.id, chapter.id)),
     ...chapterRevisionStatements(db, {
-      chapterId: unrevisedRecord(db, chapters, chapter, condition),
+      chapterId: unrevisedRecord(
+        db,
+        chapters,
+        chapter,
+        and(sameDraft, condition)
+      ),
       editorId,
-      content: revised,
+      content: draft === 'saved' ? { ...revised, status: 'draft' } : revised,
       imageIds,
+      draft,
+      statusChanged: revised.status !== current.status,
+      startedAt: continued?.createdAt ?? now,
       now
-    })
+    }),
+    ...(draft !== 'saved' && changes(chapter)
+      ? [
+          db
+            .update(chapters)
+            .set({ ...changedColumns(current, revised), updatedAt: now })
+            .where(eq(chapters.id, chapter.id))
+        ]
+      : []),
+    ...(continued ? revisionDeletion(db, continued.id) : [])
   ] as const;
   const recipientIds =
     mapMembersQuery.length > 0
@@ -768,23 +991,23 @@ async function writeChapterRevision(
     })
   );
 
-  if (head === undefined) {
-    const [, inserted] = await db.batch(statements);
+  const etagAfter = (revisionId: number) =>
+    chapterEtag({ ...chapter, ...revisionPointers(revisionId, draft) });
 
-    return {
-      etag: chapterEtag({ currentRevisionId: first(inserted).id }),
-      notified: []
-    };
+  if (head === undefined) {
+    const [inserted] = await db.batch(statements);
+
+    return { etag: etagAfter(first(inserted).id), notified: [] };
   }
 
   const results = await db.batch([head, ...rest, ...statements]);
   const notified = results.slice(0, recipientIds.length) as Awaited<
     typeof head
   >[];
-  const inserted = results[recipientIds.length + 1] as { id: number }[];
+  const inserted = results[recipientIds.length] as { id: number }[];
 
   return {
-    etag: chapterEtag({ currentRevisionId: first(inserted).id }),
+    etag: etagAfter(first(inserted).id),
     notified: notified.flat()
   };
 }
@@ -833,10 +1056,11 @@ export async function reviseChapter(
     chapterRevisions.chapterId,
     async () => {
       const chapter = await read();
-      const current = revisionContentOf(chapter);
-      const status = changes.status ?? current.status;
+      const discarding = changes.status === 'deleted';
+      const edited = discarding ? chapter : await draftOf(db, chapter);
+      const revised = editedContent(edited, changes);
       const publishing =
-        status === 'published' && current.status !== 'published';
+        revised.status === 'published' && chapter.status !== 'published';
 
       if (publishing && !(await mapReadableBy(db, editor, chapter.mapId))) {
         throw ApiError.refused(['chapter_map_not_specified']);
@@ -844,12 +1068,9 @@ export async function reviseChapter(
 
       return writeChapterRevision(db, chapter, {
         editorId: editor.id,
-        revised: {
-          title: changes.title ?? current.title,
-          content: storedJson(current.content, changes.content),
-          mapFeatures: storedJson(current.mapFeatures, changes.map_features),
-          status
-        },
+        edited,
+        revised,
+        draft: discarding ? 'kept' : 'ended',
         submittedImageIds: changes.image_ids,
         condition: publishing
           ? exists(readableMapQuery(db, editor, chapters.mapId))
@@ -859,6 +1080,33 @@ export async function reviseChapter(
   );
 
   await enqueueWebPush(webPush, notified);
+
+  return etag;
+}
+
+export async function saveChapterDraft(
+  db: Database,
+  read: () => Promise<ChapterRow>,
+  {
+    editorId,
+    changes
+  }: { editorId: number; changes: z.output<typeof chapterDraftInput> }
+): Promise<string> {
+  const { etag } = await reviseUntilCurrent(
+    chapterRevisions.chapterId,
+    async () => {
+      const chapter = await read();
+      const edited = await draftOf(db, chapter);
+
+      return writeChapterRevision(db, chapter, {
+        editorId,
+        edited,
+        revised: editedContent(edited, changes),
+        draft: chapter.status === 'published' ? 'saved' : 'kept',
+        submittedImageIds: changes.image_ids
+      });
+    }
+  );
 
   return etag;
 }
@@ -873,7 +1121,8 @@ export async function discardChapter(
 
     await writeChapterRevision(db, chapter, {
       editorId,
-      revised: { ...revisionContentOf(chapter), status: 'deleted' }
+      revised: { ...revisionContentOf(chapter), status: 'deleted' },
+      draft: 'kept'
     });
   });
 }
@@ -896,17 +1145,21 @@ export async function restoreChapter(
       )
       .orderBy(desc(chapterRevisions.id))
       .limit(1);
+    const wasPublished =
+      chapter.draftRevisionId !== null || previous?.status === 'published';
     const republishing =
-      previous?.status === 'published' &&
-      (await mapReadableBy(db, editor, chapter.mapId));
+      wasPublished && (await mapReadableBy(db, editor, chapter.mapId));
+    const edited = republishing ? chapter : await draftOf(db, chapter);
 
     try {
       await writeChapterRevision(db, chapter, {
         editorId: editor.id,
+        edited,
         revised: {
-          ...revisionContentOf(chapter),
+          ...revisionContentOf(edited),
           status: republishing ? 'published' : 'draft'
         },
+        draft: republishing ? 'kept' : 'ended',
         condition: republishing
           ? exists(readableMapQuery(db, editor, chapters.mapId))
           : undefined

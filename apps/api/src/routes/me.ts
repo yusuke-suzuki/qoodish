@@ -3,6 +3,7 @@ import type {
   AppMap,
   Chapter,
   ChapterDetail,
+  ChapterDraft,
   CoauthorshipInvitation,
   Journal,
   Journey,
@@ -36,13 +37,16 @@ import {
 } from '../accounts.ts';
 import {
   CHAPTER_RETENTION_MS,
+  chapterDraftInput,
   chapterEtag,
   chapterInput,
   discardChapter,
   matchesIfMatch,
   restoreChapter,
   reviseChapter,
+  saveChapterDraft,
   viewerChapterDetails,
+  viewerChapterDraft,
   viewerChapters
 } from '../chapters.ts';
 import {
@@ -264,7 +268,9 @@ app.get('/chapters/:id', idParams, async (c) => {
   const viewer = c.get('viewer');
   const chapterId = c.req.valid('param').id;
 
-  c.header('ETag', chapterEtag(await ownChapter(db, viewer, chapterId)));
+  const { currentRevisionId } = await ownChapter(db, viewer, chapterId);
+
+  c.header('ETag', chapterEtag({ currentRevisionId, draftRevisionId: null }));
 
   return c.json<ChapterDetail>(
     first(
@@ -306,12 +312,25 @@ app.on(
     const db = c.get('db');
     const viewer = c.get('viewer');
     const chapterId = c.req.valid('param').id;
+    const changes = c.req.valid('json');
+    const ifMatch = c.req.header('If-Match');
 
     const etag = await reviseChapter(
       db,
       c.env.WEB_PUSH_QUEUE,
-      () => ownChapter(db, viewer, chapterId, c.req.header('If-Match')),
-      { editor: viewer, changes: c.req.valid('json') }
+      async () => {
+        const chapter = await ownChapter(db, viewer, chapterId, ifMatch);
+
+        if (
+          chapter.draftRevisionId !== null &&
+          (changes.status === undefined || ifMatch === undefined)
+        ) {
+          throw new ApiError('Conflict');
+        }
+
+        return chapter;
+      },
+      { editor: viewer, changes }
     );
 
     c.header('ETag', etag);
@@ -323,6 +342,44 @@ app.on(
           viewer,
           and(eq(chapters.userId, viewer.id), eq(chapters.id, chapterId))
         )
+      )
+    );
+  }
+);
+
+app.get('/chapters/:id/draft', idParams, async (c) => {
+  const db = c.get('db');
+  const viewer = c.get('viewer');
+  const chapter = await ownChapter(db, viewer, c.req.valid('param').id);
+
+  c.header('ETag', chapterEtag(chapter));
+
+  return c.json<ChapterDraft>(await viewerChapterDraft(db, viewer, chapter));
+});
+
+app.on(
+  ['PUT', 'PATCH'],
+  '/chapters/:id/draft',
+  idParams,
+  jsonBody(chapterDraftInput),
+  async (c) => {
+    const db = c.get('db');
+    const viewer = c.get('viewer');
+    const chapterId = c.req.valid('param').id;
+
+    const etag = await saveChapterDraft(
+      db,
+      () => ownChapter(db, viewer, chapterId, c.req.header('If-Match')),
+      { editorId: viewer.id, changes: c.req.valid('json') }
+    );
+
+    c.header('ETag', etag);
+
+    return c.json<ChapterDraft>(
+      await viewerChapterDraft(
+        db,
+        viewer,
+        await ownChapter(db, viewer, chapterId)
       )
     );
   }

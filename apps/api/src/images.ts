@@ -159,12 +159,30 @@ function referencedFrom(
 const VARIANT_NAME_CHARACTERS =
   'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
+const delivery = sql`rtrim(${images.url}, ${VARIANT_NAME_CHARACTERS})`;
+
+export function photoDroppedFrom(
+  content: SQLWrapper,
+  { userId, revisedContent }: { userId: SQLWrapper; revisedContent: string }
+): SQL {
+  return exists(
+    qb
+      .select({ id: images.id })
+      .from(images)
+      .where(
+        and(
+          eq(images.userId, userId),
+          sql`instr(${content}, ${delivery}) > 0`,
+          sql`instr(${revisedContent}, ${delivery}) = 0`
+        )
+      )
+  );
+}
+
 function shownInChapterContent(
   chapterCondition?: SQL,
   revisionCondition?: SQL
 ) {
-  const delivery = sql`rtrim(${images.url}, ${VARIANT_NAME_CHARACTERS})`;
-
   return or(
     exists(
       qb
