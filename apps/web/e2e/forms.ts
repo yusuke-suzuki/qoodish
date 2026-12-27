@@ -10,6 +10,12 @@ function savePosition(dialog: Locator) {
   return dialog.locator('button[type="button"]', { hasText: 'Save' }).click();
 }
 
+// The map is created once the page has hydrated. What is typed or clicked
+// before that is lost.
+export async function waitForMap(page: Page) {
+  await expect(page.locator('.gm-style').first()).toBeAttached();
+}
+
 export function shown(page: Page, text: string) {
   return page
     .getByText(text, { exact: true })

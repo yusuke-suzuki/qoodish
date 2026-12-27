@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures.ts';
+import { waitForMap } from './forms.ts';
 import { recordJourney } from './recordedJourney.ts';
 
 test.use({
@@ -25,6 +26,7 @@ test('edits the pin and the time of a check-in added by hand', async ({
   const [first, second, third] = pinNames;
 
   await page.goto(journeyPath);
+  await waitForMap(page);
 
   const checkins = page.getByRole('heading', { name: /^E2E pin/ });
 

@@ -43,6 +43,8 @@ pnpm e2e         # Playwright end-to-end tests
 
 The smoke tests read as a guest and find content through the app's own guest API routes. The other tests sign in and write: each signs in as a new account at the emulator through an email link, so tests running side by side never share records, and they write to private maps, which the guest smoke tests never read.
 
+Google bills every map a page creates, so the tests run on a blank stand-in for the Maps JavaScript API (`e2e/blankMaps.ts`) that takes the app's buttons but draws nothing and answers no click. A test of the map itself loads the real one with `test.use({ realMaps: true })`; keep those few.
+
 The e2e mode trusts the unsigned ID tokens the emulator issues:
 
 - `pnpm cf:build:e2e` builds the worker against the emulator, whatever Firebase project the shell is configured for. Every other build refuses to start with `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` set.

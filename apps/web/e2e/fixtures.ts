@@ -6,8 +6,12 @@ import {
   sendSignInLink,
   uniqueEmail
 } from './authEmulator.ts';
+import { installBlankMaps } from './blankMaps.ts';
 
 const ERROR_REPORT_PATH = '/api/errors';
+
+const GOOGLE_MAPS_HOST = 'maps.googleapis.com';
+const STATIC_MAPS_PATH = '/maps/api/staticmap';
 
 const TERMS_ACKNOWLEDGED_KEY = 'qoodish.termsRevisionAcknowledged.v1';
 
@@ -22,11 +26,32 @@ const newestTermsRevision =
 type SignIn = (path?: string) => Promise<{ email: string }>;
 
 export const test = base.extend<{
+  realMaps: boolean;
+  blankMaps: undefined;
   termsRevisionAcknowledged: undefined;
   pageErrors: string[];
   errorReports: string[];
   signIn: SignIn;
 }>({
+  realMaps: [false, { option: true }],
+  // Google bills every map a page creates and every static map it shows.
+  blankMaps: [
+    async ({ context, realMaps }, use) => {
+      if (!realMaps) {
+        await context.addInitScript(installBlankMaps);
+      }
+
+      await context.route(
+        ({ hostname, pathname }) =>
+          hostname === GOOGLE_MAPS_HOST &&
+          (!realMaps || pathname === STATIC_MAPS_PATH),
+        (route) => route.abort()
+      );
+
+      await use(undefined);
+    },
+    { auto: true }
+  ],
   // Until a revision of the Terms takes effect, a signed-in page announces it
   // in a snackbar that stays until dismissed, over whatever a test clicks.
   termsRevisionAcknowledged: [

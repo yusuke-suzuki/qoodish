@@ -1,11 +1,31 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { createPrivateMap, shown, submit } from './forms.ts';
+import { shown, submit } from './forms.ts';
+import { post } from './recordedJourney.ts';
 
-// Choosing a map's position starts from where the device is.
 test.use({
+  realMaps: true,
   geolocation: { latitude: 35.6812, longitude: 139.7671 },
   permissions: ['geolocation']
 });
+
+// Made through the API, because the dialog that creates a map shows one more.
+async function openNewMap(page: Page, name: string): Promise<string> {
+  await expect(page.getByRole('link', { name: 'Notifications' })).toBeVisible();
+
+  const { id } = await post<{ id: number }>(page, '/maps', {
+    name,
+    description: 'Written by the end-to-end tests.',
+    private: true,
+    latitude: 35.6812,
+    longitude: 139.7671
+  });
+  const mapPath = `/en/maps/${id}`;
+
+  await page.goto(mapPath);
+
+  return mapPath;
+}
 
 test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
   test.skip(isMobile, 'a phone has no right-click to drop a pin with');
@@ -15,9 +35,8 @@ test('adds a pin with a note to a map', async ({ page, signIn, isMobile }) => {
   const note = 'Noted by the end-to-end tests.';
 
   await signIn('/en');
-  await createPrivateMap(page, mapName);
 
-  const mapPath = new URL(page.url()).pathname;
+  const mapPath = await openNewMap(page, mapName);
 
   const addToMap = page.getByRole('button', { name: 'Add to this map' });
   const map = page.locator('.gm-style').first();
@@ -60,9 +79,8 @@ test('shows one popup at a time', async ({ page, signIn, isMobile }) => {
   const pinName = `E2E pin ${Date.now()}`;
 
   await signIn('/en');
-  await createPrivateMap(page, `E2E map ${Date.now()}`);
 
-  const mapPath = new URL(page.url()).pathname;
+  const mapPath = await openNewMap(page, `E2E map ${Date.now()}`);
   const map = page.locator('.gm-style').first();
   const popups = page.locator('.gm-style [role="dialog"]');
   const addToMap = popups.getByRole('button', { name: 'Add to this map' });
@@ -147,7 +165,7 @@ test('adds a place clicked on the map', async ({ page, signIn }) => {
   });
 
   await signIn('/en');
-  await createPrivateMap(page, mapName);
+  await openNewMap(page, mapName);
 
   const addToMap = page.getByRole('button', { name: 'Add to this map' });
   const map = page.locator('.gm-style').first();
@@ -213,53 +231,57 @@ test('adds a place clicked on the map', async ({ page, signIn }) => {
   });
 });
 
-for (const close of ['swipe', 'tap outside'] as const) {
-  test(`closes a pin's sheet with a ${close}`, async ({
-    page,
-    request,
-    isMobile
-  }) => {
-    test.skip(!isMobile, 'only a phone shows a pin in a sheet');
+test.describe('on a blank map', () => {
+  test.use({ realMaps: false });
 
-    const pins: { id: number; map: { id: number; private: boolean } }[] =
-      await (await request.get('/api/v1/guest/pins?recent=true')).json();
-    const pin = pins.find((pin) => !pin.map.private);
+  for (const close of ['swipe', 'tap outside'] as const) {
+    test(`closes a pin's sheet with a ${close}`, async ({
+      page,
+      request,
+      isMobile
+    }) => {
+      test.skip(!isMobile, 'only a phone shows a pin in a sheet');
 
-    test.skip(!pin, 'the API has no pin on a public map');
+      const pins: { id: number; map: { id: number; private: boolean } }[] =
+        await (await request.get('/api/v1/guest/pins?recent=true')).json();
+      const pin = pins.find((pin) => !pin.map.private);
 
-    const mapPath = `/en/maps/${pin?.map.id}`;
+      test.skip(!pin, 'the API has no pin on a public map');
 
-    await page.goto(`${mapPath}?pin=${pin?.id}`);
+      const mapPath = `/en/maps/${pin?.map.id}`;
 
-    const milestone = page.getByRole('button', { name: 'Milestone' });
-    const sheet = page.locator('.MuiDrawer-paper').filter({ has: milestone });
+      await page.goto(`${mapPath}?pin=${pin?.id}`);
 
-    await expect(milestone).toBeVisible();
+      const milestone = page.getByRole('button', { name: 'Milestone' });
+      const sheet = page.locator('.MuiDrawer-paper').filter({ has: milestone });
 
-    if (close === 'tap outside') {
-      await page.touchscreen.tap(200, 200);
-    } else {
-      const box = await sheet.boundingBox();
-      const x = (box?.width ?? 0) / 2;
-      const y = (box?.y ?? 0) + 8;
-      const cdp = await page.context().newCDPSession(page);
-      const touch = (
-        type: 'touchStart' | 'touchMove' | 'touchEnd',
-        dy: number
-      ) =>
-        cdp.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }]
-        });
+      await expect(milestone).toBeVisible();
 
-      await touch('touchStart', 0);
-      for (let dy = 25; dy <= 300; dy += 25) {
-        await touch('touchMove', dy);
+      if (close === 'tap outside') {
+        await page.touchscreen.tap(200, 200);
+      } else {
+        const box = await sheet.boundingBox();
+        const x = (box?.width ?? 0) / 2;
+        const y = (box?.y ?? 0) + 8;
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (
+          type: 'touchStart' | 'touchMove' | 'touchEnd',
+          dy: number
+        ) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }]
+          });
+
+        await touch('touchStart', 0);
+        for (let dy = 25; dy <= 300; dy += 25) {
+          await touch('touchMove', dy);
+        }
+        await touch('touchEnd', 300);
       }
-      await touch('touchEnd', 300);
-    }
 
-    await expect(milestone).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`${mapPath}$`));
-  });
-}
+      await expect(milestone).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`${mapPath}$`));
+    });
+  }
+});

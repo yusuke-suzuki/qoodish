@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures.ts';
+import { waitForMap } from './forms.ts';
 import { recordJourney } from './recordedJourney.ts';
 
 test.use({
@@ -23,6 +24,7 @@ test('records the time chosen after an answer was lost', async ({
   const [first, second] = pinNames;
 
   await page.goto(journeyPath);
+  await waitForMap(page);
 
   const chooseFirstPin = async () => {
     await page.getByRole('button', { name: 'Add a check-in' }).click();
