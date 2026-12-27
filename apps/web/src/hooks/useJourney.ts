@@ -43,6 +43,11 @@ import {
   unansweredArrivals
 } from '../utils/automaticCheckins.ts';
 import {
+  forgetArrival,
+  keepArrival,
+  loadArrivals
+} from '../utils/checkinArrivalStorage.ts';
+import {
   PATH_SYNC_INTERVAL_MS,
   shouldSyncPath
 } from '../utils/journeyPathSync.ts';
@@ -94,6 +99,7 @@ import {
   storedJourneyTimes
 } from '../utils/quietJourneys.ts';
 import { retryUnconfirmed } from '../utils/unconfirmedRetry.ts';
+import useResendWhenOnline from './useResendWhenOnline.ts';
 
 const CHECKIN_VIBRATION_MS = 30;
 
@@ -589,6 +595,10 @@ export default function useJourney({
       return;
     }
 
+    if (uid) {
+      keepArrival(uid, current.id, pin.id, arrival);
+    }
+
     departuresRef.current = withoutDeparture(departuresRef.current, pin.id);
 
     const result = await retryUnconfirmed(
@@ -603,6 +613,10 @@ export default function useJourney({
         stopped: () => journeyRef.current?.id !== current.id
       }
     );
+
+    if (uid && !result.unconfirmed) {
+      forgetArrival(uid, current.id, pin.id, arrival);
+    }
 
     const latest = journeyRef.current;
 
@@ -633,7 +647,7 @@ export default function useJourney({
       return;
     }
 
-    commitJourney({ ...latest, checkins: [...latest.checkins, data] });
+    commitJourney(withCheckin(latest, data));
 
     if ('vibrate' in navigator) {
       navigator.vibrate(CHECKIN_VIBRATION_MS);
@@ -642,9 +656,15 @@ export default function useJourney({
     onCheckin(pin);
   };
 
-  const resendArrivals = useEffectEvent(() => {
-    if (!uid) {
+  useResendWhenOnline(uid, (signedIn) => {
+    const current = journeyRef.current;
+
+    if (!current) {
       return;
+    }
+
+    for (const [pinId, arrival] of loadArrivals(signedIn, current.id)) {
+      checkinsRef.current.arrivals.set(pinId, arrival);
     }
 
     const pinIds = unansweredArrivals(checkinsRef.current, (pinId) =>
@@ -659,14 +679,6 @@ export default function useJourney({
       }
     }
   });
-
-  useEffect(() => {
-    const resend = () => resendArrivals();
-
-    window.addEventListener('online', resend);
-
-    return () => window.removeEventListener('online', resend);
-  }, []);
 
   const processPosition = (position: GeolocationPosition) => {
     onPosition(position);

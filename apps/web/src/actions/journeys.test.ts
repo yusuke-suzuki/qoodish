@@ -5,7 +5,8 @@ import {
   failWith,
   recordedEvents,
   resetServerActionMocks,
-  respondWith
+  respondWith,
+  signOut
 } from '../test/serverActionMocks.ts';
 
 const actions = () => import('./journeys.ts');
@@ -428,6 +429,31 @@ describe('addCheckin', () => {
     assert.deepEqual(await addCheckin(11, 3), {
       success: false,
       error: 'Service unavailable',
+      unconfirmed: true
+    });
+  });
+});
+
+describe('addCheckin without a session', () => {
+  it('flags a rejected session as unconfirmed', async () => {
+    const { addCheckin } = await actions();
+    failWith('Unauthorized', 401);
+
+    assert.deepEqual(await addCheckin(11, 3), {
+      success: false,
+      error: 'Unauthorized',
+      unconfirmed: true
+    });
+  });
+
+  it('flags a request sent as a guest as unconfirmed', async () => {
+    const { addCheckin } = await actions();
+    signOut();
+    failWith('Not found', 404);
+
+    assert.deepEqual(await addCheckin(11, 3), {
+      success: false,
+      error: 'Not found',
       unconfirmed: true
     });
   });

@@ -70,10 +70,12 @@ export function settleCheckin(
       UNANSWERED_BACKOFF_MS[Math.min(rounds, UNANSWERED_BACKOFF_MS.length) - 1];
 
     state.backoffs.set(pinId, { rounds, until: now + delay });
-  } else {
-    state.arrivals.delete(pinId);
-    state.backoffs.delete(pinId);
+
+    return { reportFailure: false };
   }
+
+  state.arrivals.delete(pinId);
+  state.backoffs.delete(pinId);
 
   if (outcome === 'gone') {
     state.gone.add(pinId);

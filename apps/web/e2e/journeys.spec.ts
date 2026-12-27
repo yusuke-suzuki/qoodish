@@ -1,6 +1,11 @@
-import type { BrowserContext, Geolocation, Page } from '@playwright/test';
+import type {
+  BrowserContext,
+  Geolocation,
+  Page,
+  Request
+} from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { createPrivateMap } from './forms.ts';
+import { createPrivateMap, shown } from './forms.ts';
 import { LOCAL_API_URL } from './localApi.ts';
 import { leaveJourneyFor, returnToMapLater } from './quietJourney.ts';
 
@@ -54,6 +59,14 @@ test('ends a journey after a failed attempt', async ({
   await expect(page).toHaveURL(/\/en\/journeys\/\d+$/);
 });
 
+const recordedJourneyId = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(window.localStorage)
+      .find((key) => key.startsWith('qoodish.journeyTrail.v1:'))
+      ?.split(':')
+      .at(-1)
+  );
+
 test('keeps the route of a journey in progress on the server', async ({
   page,
   context,
@@ -96,12 +109,7 @@ test('keeps the route of a journey in progress on the server', async ({
   });
   await saved;
 
-  const journeyId = await page.evaluate(() =>
-    Object.keys(window.localStorage)
-      .find((key) => key.startsWith('qoodish.journeyTrail.v1:'))
-      ?.split(':')
-      .at(-1)
-  );
+  const journeyId = await recordedJourneyId(page);
 
   await page.goto(`/en/journeys/${journeyId}`);
 
@@ -395,6 +403,81 @@ test('checks in as soon as the map is opened at a pin', async ({
   await context.setGeolocation({ ...farPin, accuracy: 10 });
 
   await expect(page.getByText(`Checked in at ${pinName}!`)).toBeVisible();
+});
+
+const isCheckin = (request: Request) =>
+  request.method() === 'POST' &&
+  Boolean(request.postData()?.includes('arrivedAt'));
+
+async function reachPinWithoutSignal(
+  page: Page,
+  context: BrowserContext,
+  pinName: string
+) {
+  await probeWatch(page);
+  await startOnMapWithPin(page, pinName, farPin);
+  await walkWithMapHidden(page, context, {
+    ...farPin,
+    latitude: 35.7164,
+    accuracy: 1500
+  });
+
+  await page.route('**/*', (route, request) =>
+    isCheckin(request) ? route.abort('internetdisconnected') : route.fallback()
+  );
+
+  await changeVisibility(page, 'visible');
+  await expectFix(page, 1500);
+
+  const unsent = page.waitForEvent('requestfailed', isCheckin);
+
+  await context.setGeolocation({ ...farPin, accuracy: 10 });
+  await unsent;
+}
+
+test('checks in at a pin reached without a signal after a reload', async ({
+  page,
+  context,
+  signIn,
+  isMobile
+}) => {
+  test.skip(!isMobile, 'only a phone records a journey');
+
+  const pinName = `E2E pin ${Date.now()}`;
+
+  await signIn('/en');
+  await reachPinWithoutSignal(page, context, pinName);
+
+  await context.setGeolocation({ latitude: 35.6812, longitude: 139.7671 });
+  await page.waitForTimeout(CACHED_FIX_MAX_AGE_MS + 1_000);
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'On a journey' })
+  ).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+  await expect(page.getByText(`Checked in at ${pinName}!`)).toBeVisible();
+});
+
+test('lists a pin reached without a signal on the journey page', async ({
+  page,
+  context,
+  signIn,
+  isMobile
+}) => {
+  test.skip(!isMobile, 'only a phone records a journey');
+
+  const pinName = `E2E pin ${Date.now()}`;
+
+  await signIn('/en');
+  await reachPinWithoutSignal(page, context, pinName);
+
+  const journeyId = await recordedJourneyId(page);
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto(`/en/journeys/${journeyId}`);
+
+  await expect(shown(page, pinName)).toBeVisible();
 });
 
 test('records only the precise position where the map is opened', async ({

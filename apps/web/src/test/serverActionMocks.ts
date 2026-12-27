@@ -14,6 +14,7 @@ export type ApiRequest = {
 };
 
 export const apiFetch = mock.fn<ApiFetch>();
+const getAuthToken = mock.fn<() => Promise<string | null>>();
 export const revalidateTags =
   mock.fn<(tags: (string | null | undefined)[]) => void>();
 export const expireTags =
@@ -22,6 +23,9 @@ export const recordEvent = mock.fn<(event: AnalyticsEvent) => void>();
 
 mock.module(new URL('../lib/api.ts', import.meta.url).href, {
   namedExports: { apiFetch }
+});
+mock.module(new URL('../lib/apiRequest.ts', import.meta.url).href, {
+  namedExports: { getAuthToken }
 });
 mock.module(new URL('../lib/events.ts', import.meta.url).href, {
   namedExports: { recordEvent }
@@ -42,11 +46,16 @@ export function failWith(error = 'Forbidden', status = 403): void {
   }));
 }
 
+export function signOut(): void {
+  getAuthToken.mock.mockImplementation(async () => null);
+}
+
 export function resetServerActionMocks(): void {
   apiFetch.mock.resetCalls();
   revalidateTags.mock.resetCalls();
   expireTags.mock.resetCalls();
   recordEvent.mock.resetCalls();
+  getAuthToken.mock.mockImplementation(async () => 'id-token');
   respondWith(null, 204);
 }
 

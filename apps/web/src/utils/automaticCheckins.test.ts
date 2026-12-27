@@ -120,15 +120,24 @@ describe('beginCheckin', () => {
 });
 
 describe('settleCheckin', () => {
-  it('reports a failure once per pin until it is recorded', () => {
+  it('reports no failure while the arrival is still to be sent', () => {
     const state = automaticCheckins();
 
     beginCheckin(state, 3, arrive(), { now: 0 });
     assert.deepEqual(settleCheckin(state, 3, 'unconfirmed', 0), {
+      reportFailure: false
+    });
+  });
+
+  it('reports a failure once per pin until it is recorded', () => {
+    const state = automaticCheckins();
+
+    beginCheckin(state, 3, arrive(), { now: 0 });
+    assert.deepEqual(settleCheckin(state, 3, 'refused', 0), {
       reportFailure: true
     });
 
-    beginCheckin(state, 3, arrive(), { now: 60_000 });
+    beginCheckin(state, 3, arrive(), { now: 0 });
     assert.deepEqual(settleCheckin(state, 3, 'refused', 0), {
       reportFailure: false
     });
