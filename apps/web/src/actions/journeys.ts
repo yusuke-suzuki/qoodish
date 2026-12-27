@@ -2,6 +2,7 @@
 
 import type { Journey, JourneyCheckin, Milestone } from '@qoodish/api-contract';
 import { apiFetch } from '../lib/api.ts';
+import { getAuthToken } from '../lib/apiRequest.ts';
 import { recordEvent } from '../lib/events.ts';
 
 type ActionResult<T = null> = {
@@ -233,7 +234,12 @@ export async function addCheckin(
   );
 
   if (error) {
-    if (status === 0 || status >= 500) {
+    if (
+      status === 0 ||
+      status >= 500 ||
+      status === 401 ||
+      !(await getAuthToken())
+    ) {
       return { success: false, error, unconfirmed: true };
     }
 

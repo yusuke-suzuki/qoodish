@@ -66,6 +66,7 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime, {
   LOCAL_DATE_TIME_PLACEHOLDER
 } from '../../hooks/useLocalDateTime.ts';
+import useResendWhenOnline from '../../hooks/useResendWhenOnline.ts';
 import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import type { Chapter } from '../../lib/chapters.ts';
@@ -92,6 +93,7 @@ import {
   CHECKIN_RESTORABLE_FOR_MS,
   JOURNEY_RESTORABLE_FOR_MS
 } from '../../utils/restorablePeriods.ts';
+import sendArrivals from '../../utils/sendArrivals.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
@@ -459,6 +461,15 @@ export default function JourneyDetailView({
     askedRef.current = journeyId;
     askIfQuiet(uid);
   }, [uid, active, journeyId]);
+
+  useResendWhenOnline(uid, (signedIn) => {
+    sendArrivals(signedIn, journeyId, (recorded) => {
+      if (!checkinsRef.current.some(({ id }) => id === recorded.id)) {
+        checkinsRef.current = [...checkinsRef.current, recorded];
+        setCheckins(checkinsRef.current);
+      }
+    });
+  });
 
   useEffect(() => {
     if (uid && journey.finished_at) {
