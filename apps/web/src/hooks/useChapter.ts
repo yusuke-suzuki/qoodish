@@ -6,10 +6,11 @@ import { enqueueSnackbar } from 'notistack';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   deleteChapter,
-  type UpdateChapterResult,
+  type SaveChapterResult,
+  saveChapterDraft,
   updateChapter
 } from '../actions/chapters.ts';
-import type { Chapter } from '../lib/chapters.ts';
+import type { Chapter, ChapterDraft } from '../lib/chapters.ts';
 import {
   forgetChapterDraft,
   isEditedElsewhere,
@@ -28,13 +29,13 @@ type SavedVersion = {
 };
 
 export default function useChapter(
-  initialChapter: Chapter,
+  initialChapter: ChapterDraft,
   initialEtag: string | undefined,
   onReplace: (content: SerializedEditorState) => void
 ) {
   const dictionary = useDictionary();
 
-  const [chapter, setChapter] = useState<Chapter>(initialChapter);
+  const [chapter, setChapter] = useState<ChapterDraft>(initialChapter);
   const [savedAt, setSavedAt] = useState(initialChapter.updated_at);
 
   const [saveFailed, setSaveFailed] = useState(false);
@@ -72,16 +73,27 @@ export default function useChapter(
     version.unanswered = sent;
     keepChapterDraft(current, version);
 
-    const answer = await updateChapter(
-      current.id,
-      {
-        title: sent.title,
-        status: isLatest ? status : undefined,
-        content: sent.content,
-        map_features: sent.map_features
-      },
-      version.etag
-    ).catch((): UpdateChapterResult => ({ success: false, status: 0 }));
+    const edits = {
+      title: sent.title,
+      content: sent.content,
+      map_features: sent.map_features
+    };
+    const { status: savedStatus } = version.saved;
+    const request =
+      isLatest && status
+        ? updateChapter(
+            current.id,
+            { ...edits, status },
+            version.etag,
+            savedStatus
+          )
+        : saveChapterDraft(current.id, edits, version.etag);
+    const answer = await request.catch(
+      (): SaveChapterResult => ({
+        success: false,
+        status: 0
+      })
+    );
     const { success, data, etag } = answer;
 
     if (data) {
@@ -96,12 +108,22 @@ export default function useChapter(
         return false;
       }
 
+      const publishesUnseenChange =
+        status === 'published' &&
+        ((savedStatus === 'published' && data.status === 'draft') ||
+          data.image?.url !== current.image?.url);
+
       version.etag = etag;
       version.saved = data;
-      setChapter((latest) => ({ ...latest, status: data.status }));
+      setChapter((latest) => ({
+        ...latest,
+        status: data.status,
+        image: success ? latest.image : data.image,
+        unpublished_changes: data.unpublished_changes
+      }));
 
       if (!success) {
-        return save(current, status);
+        return publishesUnseenChange ? false : save(current, status);
       }
     }
 
@@ -234,7 +256,7 @@ export default function useChapter(
     };
   }, []);
 
-  const mutate = (updater: (chapter: Chapter) => Chapter) => {
+  const mutate = (updater: (chapter: ChapterDraft) => ChapterDraft) => {
     if (discardingRef.current) {
       return;
     }
@@ -328,7 +350,7 @@ export default function useChapter(
       return { success: false };
     }
 
-    const { success, data, etag } = await updateChapter(chapter.id, {
+    const { success, data, etag } = await saveChapterDraft(chapter.id, {
       image_ids: imageIds
     });
 
@@ -337,7 +359,16 @@ export default function useChapter(
         versionRef.current.etag = etag;
       }
 
-      setChapter((prev) => ({ ...prev, image: data.image }));
+      versionRef.current.saved = {
+        ...versionRef.current.saved,
+        status: data.status
+      };
+      setChapter((prev) => ({
+        ...prev,
+        status: data.status,
+        image: data.image,
+        unpublished_changes: data.unpublished_changes
+      }));
       return { success: true };
     }
 
@@ -352,7 +383,7 @@ export default function useChapter(
 
     // The status travels through the shared save pipeline: a dedicated status
     // request would race the autosave.
-    const next: Chapter = {
+    const next = {
       ...chapter,
       status,
       updated_at: new Date().toISOString()

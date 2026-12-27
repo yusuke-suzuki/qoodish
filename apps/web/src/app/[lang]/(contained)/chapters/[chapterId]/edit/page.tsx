@@ -4,7 +4,7 @@ import SignInRequired from '../../../../../../components/auth/SignInRequired.tsx
 import ChapterEditor from '../../../../../../components/chapters/ChapterEditor.tsx';
 import { getServerAuthState } from '../../../../../../lib/auth.ts';
 import {
-  getMyChapter,
+  getMyChapterDraft,
   getUserChapters
 } from '../../../../../../lib/chapters.ts';
 import { getMyJourney } from '../../../../../../lib/journeys.ts';
@@ -34,7 +34,7 @@ export default async function ChapterEditPage({ params }: Props) {
     return <SignInRequired title={getDictionary(lang).edit} />;
   }
 
-  const own = await getMyChapter(chapterId, lang);
+  const own = await getMyChapterDraft(chapterId, lang);
 
   if (!own) {
     redirect(`/${lang}/chapters/${chapterId}`);

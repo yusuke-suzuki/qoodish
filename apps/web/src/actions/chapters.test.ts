@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import type { SerializedEditorState } from 'lexical';
 import type { CursorPage } from '../lib/api.ts';
-import type { Chapter } from '../lib/chapters.ts';
+import type { Chapter, ChapterDraft } from '../lib/chapters.ts';
 import { buildCheckin, buildJourney } from '../test/journeys.ts';
 import {
   apiFetch,
@@ -35,6 +35,22 @@ function chapter(overrides: Partial<Chapter> = {}): Chapter {
     author: { id: 9 },
     ...overrides
   } as Chapter;
+}
+
+function chapterDraft(overrides: Partial<ChapterDraft> = {}): ChapterDraft {
+  return { ...chapter(), unpublished_changes: true, ...overrides };
+}
+
+function respondToStaleSave(): ChapterDraft {
+  const current = chapterDraft({ title: 'From the laptop' });
+
+  apiFetch.mock.mockImplementation(async (_path, options) =>
+    options?.method === 'PUT'
+      ? { data: null, error: 'Changed', status: 412 }
+      : { data: current, error: null, status: 200, etag: '"8"' }
+  );
+
+  return current;
 }
 
 beforeEach(() => {
@@ -152,20 +168,89 @@ describe('writeJourneyChapter', () => {
   });
 });
 
+describe('saveChapterDraft', () => {
+  it('saves the draft and leaves what guests are served', async () => {
+    const { saveChapterDraft } = await actions();
+    const saved = chapterDraft({ status: 'published' });
+    respondWith(saved);
+
+    const result = await saveChapterDraft(5, { title: 'Renamed' });
+
+    assert.deepEqual(result, {
+      success: true,
+      data: saved,
+      status: 200,
+      etag: undefined
+    });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/me/chapters/5/draft',
+        method: 'PUT',
+        body: { title: 'Renamed' }
+      }
+    ]);
+    assert.deepEqual(expiredTags(), []);
+    assert.deepEqual(recordedEvents(), []);
+  });
+
+  it('reports the API error', async () => {
+    const { saveChapterDraft } = await actions();
+    failWith('Title is required', 422);
+
+    assert.deepEqual(await saveChapterDraft(5, { title: '' }), {
+      success: false,
+      error: 'Title is required',
+      status: 422
+    });
+  });
+
+  it('answers the current draft when the version it edited was replaced', async () => {
+    const { saveChapterDraft } = await actions();
+    const current = respondToStaleSave();
+
+    const result = await saveChapterDraft(5, { title: 'From here' }, '"7"');
+
+    assert.deepEqual(result, {
+      success: false,
+      data: current,
+      status: 200,
+      etag: '"8"'
+    });
+    assert.deepEqual(apiFetch.mock.calls[0].arguments[1]?.headers, {
+      'If-Match': '"7"'
+    });
+    assert.deepEqual(
+      apiRequests().map(({ path, method }) => [path, method]),
+      [
+        ['/me/chapters/5/draft', 'PUT'],
+        ['/me/chapters/5/draft', undefined]
+      ]
+    );
+    assert.deepEqual(expiredTags(), [
+      'chapter:5',
+      'chapters',
+      'map:2',
+      'user:9'
+    ]);
+  });
+});
+
 describe('updateChapter', () => {
-  it('saves a draft edit without recording a publish', async () => {
+  it('turns a chapter back into a draft without recording a publish', async () => {
     const { updateChapter } = await actions();
     const updated = chapter({ status: 'draft' });
     respondWith(updated);
 
-    const result = await updateChapter(5, {
-      title: 'Renamed',
-      status: 'draft'
-    });
+    const result = await updateChapter(
+      5,
+      { title: 'Renamed', status: 'draft' },
+      undefined,
+      'published'
+    );
 
     assert.deepEqual(result, {
       success: true,
-      data: updated,
+      data: { ...updated, unpublished_changes: false },
       status: 200,
       etag: undefined
     });
@@ -190,18 +275,18 @@ describe('updateChapter', () => {
     const { updateChapter } = await actions();
     respondWith(chapter({ status: 'published' }));
 
-    await updateChapter(5, { status: 'published' });
+    await updateChapter(5, { status: 'published' }, undefined, 'draft');
 
     assert.deepEqual(recordedEvents(), [
       { name: 'publish_chapter', params: { chapter_id: 5 } }
     ]);
   });
 
-  it('does not record a publish for an edit that leaves status alone', async () => {
+  it('does not record a publish for an update of a published chapter', async () => {
     const { updateChapter } = await actions();
     respondWith(chapter({ status: 'published' }));
 
-    await updateChapter(5, { image_ids: [1] });
+    await updateChapter(5, { status: 'published' }, undefined, 'published');
 
     assert.deepEqual(recordedEvents(), []);
   });
@@ -210,14 +295,14 @@ describe('updateChapter', () => {
     const { updateChapter } = await actions();
     respondWith(chapter({ map_id: null }));
 
-    await updateChapter(5, { title: 'Loose' });
+    await updateChapter(5, { status: 'published' });
 
     assert.deepEqual(expiredTags(), ['chapter:5', 'chapters', 'user:9']);
 
     assert.deepEqual(revalidatedTags(), []);
   });
 
-  it('reports a failed publish without recording it', async () => {
+  it('reports a refused publish without side effects', async () => {
     const { updateChapter } = await actions();
     failWith('Forbidden', 403);
 
@@ -232,16 +317,11 @@ describe('updateChapter', () => {
     assert.deepEqual(recordedEvents(), []);
   });
 
-  it('answers the current chapter when the version it edited was replaced', async () => {
+  it('answers the current draft when the version it edited was replaced', async () => {
     const { updateChapter } = await actions();
-    const current = chapter({ title: 'From the laptop' });
-    apiFetch.mock.mockImplementation(async (_path, options) =>
-      options?.method === 'PUT'
-        ? { data: null, error: 'Changed', status: 412 }
-        : { data: current, error: null, status: 200, etag: '"8"' }
-    );
+    const current = respondToStaleSave();
 
-    const result = await updateChapter(5, { title: 'From here' }, '"7"');
+    const result = await updateChapter(5, { status: 'published' }, '"7"');
 
     assert.deepEqual(result, {
       success: false,
@@ -256,10 +336,15 @@ describe('updateChapter', () => {
       apiRequests().map(({ path, method }) => [path, method]),
       [
         ['/me/chapters/5', 'PUT'],
-        ['/me/chapters/5', undefined]
+        ['/me/chapters/5/draft', undefined]
       ]
     );
-    assert.deepEqual(expiredTags(), []);
+    assert.deepEqual(expiredTags(), [
+      'chapter:5',
+      'chapters',
+      'map:2',
+      'user:9'
+    ]);
   });
 });
 

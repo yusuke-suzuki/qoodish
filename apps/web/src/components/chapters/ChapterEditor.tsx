@@ -3,10 +3,10 @@
 import {
   AddLocationAlt,
   Autorenew,
-  CheckCircle,
   DirectionsWalk,
   MoreVert,
   Place,
+  Unpublished,
   Visibility
 } from '@mui/icons-material';
 import {
@@ -28,13 +28,13 @@ import type { AppMap, Journal, Journey, Pin } from '@qoodish/api-contract';
 import type { LexicalEditor } from 'lexical';
 import { useParams, useRouter } from 'next/navigation';
 import { enqueueSnackbar } from 'notistack';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { restoreChapter } from '../../actions/chapters.ts';
 import useChapter from '../../hooks/useChapter.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
-import type { Chapter } from '../../lib/chapters.ts';
+import type { ChapterDraft } from '../../lib/chapters.ts';
 import { isContentEmpty } from '../../utils/chapterContent.ts';
 import {
   createMapFeatures,
@@ -62,7 +62,7 @@ const LONG_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 type Props = {
-  chapter: Chapter;
+  chapter: ChapterDraft;
   etag?: string;
   // Deleting a map nullifies the chapters on it, so the chapter outlives it.
   map: AppMap | null;
@@ -116,6 +116,18 @@ export default function ChapterEditor({
     : undefined;
 
   const [coverSaving, setCoverSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      setPublishing(false);
+    };
+  }, []);
 
   let saveStatus: SaveStatus = 'saved';
 
@@ -178,8 +190,22 @@ export default function ChapterEditor({
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [unpublishDialogOpen, setUnpublishDialogOpen] = useState(false);
 
-  const handlePublishConfirm = async () => {
+  const publish = async () => {
+    setPublishing(true);
+
     const { success } = await publishChapter();
+
+    if (!success) {
+      setPublishing(false);
+    } else if (mountedRef.current) {
+      router.push(readPath);
+    }
+
+    return success;
+  };
+
+  const handlePublishConfirm = async () => {
+    const success = await publish();
     setPublishDialogOpen(false);
 
     if (!success) {
@@ -189,7 +215,11 @@ export default function ChapterEditor({
     enqueueSnackbar(dictionary['publish chapter success'], {
       variant: 'success'
     });
-    router.push(readPath);
+  };
+
+  const handleUnpublishClick = () => {
+    setPageMenuAnchor(null);
+    setUnpublishDialogOpen(true);
   };
 
   const handleUnpublishConfirm = async () => {
@@ -256,7 +286,7 @@ export default function ChapterEditor({
 
   return (
     <>
-      <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+      <Paper variant="outlined" inert={publishing} sx={{ overflow: 'hidden' }}>
         <ChapterCover
           image={chapter.image}
           editable={!discarding}
@@ -291,13 +321,18 @@ export default function ChapterEditor({
             {chapter.status === 'published' && (
               <Button
                 size="small"
-                variant="outlined"
+                variant="contained"
                 color="secondary"
-                startIcon={<CheckCircle />}
-                disabled={discarding}
-                onClick={() => setUnpublishDialogOpen(true)}
+                disabled={
+                  !chapter.unpublished_changes ||
+                  isContentEmpty(chapter.content) ||
+                  unsaved ||
+                  coverSaving ||
+                  discarding
+                }
+                onClick={publish}
               >
-                {dictionary.published}
+                {dictionary.update}
               </Button>
             )}
 
@@ -412,7 +447,8 @@ export default function ChapterEditor({
       >
         <MenuItem
           component={Link}
-          href={readPath}
+          href={`${readPath}?preview=true`}
+          disabled={saveStatus !== 'saved'}
           onClick={() => setPageMenuAnchor(null)}
         >
           <ListItemIcon>
@@ -446,6 +482,15 @@ export default function ChapterEditor({
         )}
 
         {journey && <Divider />}
+
+        {chapter.status === 'published' && (
+          <MenuItem disabled={coverSaving} onClick={handleUnpublishClick}>
+            <ListItemIcon>
+              <Unpublished fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary={dictionary['revert to draft']} />
+          </MenuItem>
+        )}
 
         <DeleteMenuItem onClick={handleDeleteClick} />
       </Menu>

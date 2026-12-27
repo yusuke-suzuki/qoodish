@@ -5,7 +5,7 @@ import type { SerializedEditorState } from 'lexical';
 import type { CursorPage } from '../lib/api.ts';
 import { apiFetch } from '../lib/api.ts';
 import { CHAPTERS_TAG, chapterTag, mapTag, userTag } from '../lib/cacheTags.ts';
-import type { Chapter } from '../lib/chapters.ts';
+import type { Chapter, ChapterDraft } from '../lib/chapters.ts';
 import { getChapterFeed } from '../lib/chapters.ts';
 import { recordEvent } from '../lib/events.ts';
 import { expireTags, revalidateTags } from '../lib/revalidate.ts';
@@ -25,15 +25,18 @@ type CreateChapterParams = {
   journey_id?: number;
 };
 
-type UpdateChapterParams = {
+type SaveChapterDraftParams = {
   title?: string;
-  status?: 'draft' | 'published';
   content?: SerializedEditorState;
   map_features?: MapFeatureCollection;
   image_ids?: number[];
 };
 
-export type UpdateChapterResult = ActionResult<Chapter> & {
+type UpdateChapterParams = SaveChapterDraftParams & {
+  status: Chapter['status'];
+};
+
+export type SaveChapterResult = ActionResult<ChapterDraft> & {
   status: number;
   etag?: string;
 };
@@ -88,45 +91,87 @@ export async function writeJourneyChapter(
   });
 }
 
-export async function updateChapter(
+function expireChapter(chapterId: number, chapter: Chapter | null): void {
+  expireTags([
+    chapterTag(chapterId),
+    CHAPTERS_TAG,
+    chapter?.map_id && mapTag(chapter.map_id),
+    chapter && userTag(chapter.author.id)
+  ]);
+}
+
+async function replacedChapterDraft(
+  chapterId: number
+): Promise<SaveChapterResult> {
+  const { data, status, etag } = await apiFetch<ChapterDraft>(
+    `/me/chapters/${chapterId}/draft`
+  );
+
+  expireChapter(chapterId, data);
+
+  return { success: false, data, status, etag };
+}
+
+export async function saveChapterDraft(
   chapterId: number,
-  params: UpdateChapterParams,
+  params: SaveChapterDraftParams,
   ifMatch?: string
-): Promise<UpdateChapterResult> {
-  const path = `/me/chapters/${chapterId}`;
-  const { data, error, status, etag } = await apiFetch<Chapter>(path, {
-    method: 'PUT',
-    headers: ifMatch ? { 'If-Match': ifMatch } : undefined,
-    body: JSON.stringify(params)
-  });
+): Promise<SaveChapterResult> {
+  const { data, error, status, etag } = await apiFetch<ChapterDraft>(
+    `/me/chapters/${chapterId}/draft`,
+    {
+      method: 'PUT',
+      headers: ifMatch ? { 'If-Match': ifMatch } : undefined,
+      body: JSON.stringify(params)
+    }
+  );
 
   if (status === 412) {
-    const current = await apiFetch<Chapter>(path);
-
-    return {
-      success: false,
-      data: current.data,
-      status: current.status,
-      etag: current.etag
-    };
+    return replacedChapterDraft(chapterId);
   }
 
   if (error) {
     return { success: false, error, status };
   }
 
-  expireTags([
-    chapterTag(chapterId),
-    CHAPTERS_TAG,
-    data?.map_id && mapTag(data.map_id),
-    data && userTag(data.author.id)
-  ]);
+  return { success: true, data, status, etag };
+}
 
-  if (params.status === 'published') {
+export async function updateChapter(
+  chapterId: number,
+  params: UpdateChapterParams,
+  ifMatch?: string,
+  editedStatus?: Chapter['status']
+): Promise<SaveChapterResult> {
+  const { data, error, status, etag } = await apiFetch<Chapter>(
+    `/me/chapters/${chapterId}`,
+    {
+      method: 'PUT',
+      headers: ifMatch ? { 'If-Match': ifMatch } : undefined,
+      body: JSON.stringify(params)
+    }
+  );
+
+  if (status === 412) {
+    return replacedChapterDraft(chapterId);
+  }
+
+  if (error) {
+    return { success: false, error, status };
+  }
+
+  expireChapter(chapterId, data);
+
+  if (params.status === 'published' && editedStatus === 'draft') {
     recordEvent({ name: 'publish_chapter', params: { chapter_id: chapterId } });
   }
 
-  return { success: true, data, status, etag };
+  return {
+    success: true,
+    data: data && { ...data, unpublished_changes: false },
+    status,
+    etag
+  };
 }
 
 export async function deleteChapter(
