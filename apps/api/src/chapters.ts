@@ -386,6 +386,32 @@ export async function viewerChapterDraft(
   };
 }
 
+export async function chapterRevision(
+  db: Database,
+  chapterId: number,
+  revisionId: number
+) {
+  const [revisions, revisionImages] = await db.batch([
+    db
+      .select()
+      .from(chapterRevisions)
+      .where(
+        and(
+          eq(chapterRevisions.id, revisionId),
+          eq(chapterRevisions.chapterId, chapterId)
+        )
+      ),
+    db
+      .select({ id: images.id, url: images.url })
+      .from(chapterRevisionImages)
+      .innerJoin(images, eq(images.id, chapterRevisionImages.imageId))
+      .where(eq(chapterRevisionImages.chapterRevisionId, revisionId))
+      .orderBy(asc(images.id))
+  ]);
+
+  return { revision: first(revisions), images: revisionImages };
+}
+
 export const CHAPTER_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const DRAFT_REVISION_INTERVAL_MS = 10 * 60 * 1000;
 const CHAPTER_TITLE_LIMIT = 100;
@@ -854,6 +880,7 @@ async function writeChapterRevision(
     edited = chapter,
     revised,
     draft,
+    replacesDraft = true,
     submittedImageIds,
     condition
   }: {
@@ -861,6 +888,7 @@ async function writeChapterRevision(
     edited?: ChapterRow;
     revised: RevisionContent;
     draft: DraftOutcome;
+    replacesDraft?: boolean;
     submittedImageIds?: number[];
     condition?: SQL;
   }
@@ -900,8 +928,9 @@ async function writeChapterRevision(
         ]
       : [];
   const continuing =
-    draft === 'saved' ||
-    (current.status === 'draft' && revised.status === 'draft');
+    replacesDraft &&
+    (draft === 'saved' ||
+      (current.status === 'draft' && revised.status === 'draft'));
   const sameDraft = sql`${chapters.draftRevisionId} IS ${chapter.draftRevisionId}`;
   const [imageRows, unrevised, replaceable, ...userRows] = await db.batch([
     revisionImageIdsQuery(db, [edited, chapter]),
@@ -1058,7 +1087,9 @@ export async function reviseChapter(
       const chapter = await read();
       const discarding = changes.status === 'deleted';
       const edited = discarding ? chapter : await draftOf(db, chapter);
-      const revised = editedContent(edited, changes);
+      const revised: RevisionContent = discarding
+        ? { ...revisionContentOf(chapter), status: 'deleted' }
+        : editedContent(edited, changes);
       const publishing =
         revised.status === 'published' && chapter.status !== 'published';
 
@@ -1071,7 +1102,7 @@ export async function reviseChapter(
         edited,
         revised,
         draft: discarding ? 'kept' : 'ended',
-        submittedImageIds: changes.image_ids,
+        submittedImageIds: discarding ? undefined : changes.image_ids,
         condition: publishing
           ? exists(readableMapQuery(db, editor, chapters.mapId))
           : undefined
@@ -1104,6 +1135,40 @@ export async function saveChapterDraft(
         revised: editedContent(edited, changes),
         draft: chapter.status === 'published' ? 'saved' : 'kept',
         submittedImageIds: changes.image_ids
+      });
+    }
+  );
+
+  return etag;
+}
+
+export async function restoreChapterRevision(
+  db: Database,
+  read: () => Promise<ChapterRow>,
+  { editorId, revisionId }: { editorId: number; revisionId: number }
+): Promise<string> {
+  const { etag } = await reviseUntilCurrent(
+    chapterRevisions.chapterId,
+    async () => {
+      const chapter = await read();
+      const { revision, images: revisionImages } = await chapterRevision(
+        db,
+        chapter.id,
+        revisionId
+      );
+
+      return writeChapterRevision(db, chapter, {
+        editorId,
+        edited: await draftOf(db, chapter),
+        revised: {
+          title: revision.title,
+          content: revision.content,
+          mapFeatures: revision.mapFeatures,
+          status: revisionContentOf(chapter).status
+        },
+        draft: chapter.status === 'published' ? 'saved' : 'kept',
+        replacesDraft: false,
+        submittedImageIds: revisionImages.map(({ id }) => id)
       });
     }
   );

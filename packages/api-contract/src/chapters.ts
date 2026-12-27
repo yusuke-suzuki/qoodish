@@ -64,6 +64,23 @@ export type ChapterDraft<Content = ChapterContent> = Chapter<Content> & {
   unpublished_changes: boolean;
 };
 
+export type ChapterRevision = {
+  id: number;
+  published: boolean;
+  updated_at: IsoTimestamp;
+};
+
+export type ChapterRevisionDetail<Content = ChapterContent> = Pick<
+  ChapterAttributes<Content>,
+  | 'id'
+  | 'title'
+  | 'content'
+  | 'map_features'
+  | 'image'
+  | 'image_url'
+  | 'updated_at'
+>;
+
 export type GuestChapter<Content = ChapterContent> =
   ChapterAttributes<Content> & {
     map_id: number;
