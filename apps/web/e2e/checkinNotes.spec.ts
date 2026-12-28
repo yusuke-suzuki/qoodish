@@ -20,6 +20,13 @@ const noteField = (page: Page) =>
 const saveStatus = (page: Page, name: string) =>
   page.getByRole('img', { name, exact: true });
 
+const unsavedNoteKeys = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(window.localStorage).filter((key) =>
+      key.startsWith('qoodish.checkinNote.v1:')
+    )
+  );
+
 const isPage = (path: string) => (url: URL) => url.pathname === path;
 
 async function blockSaves(page: Page, path: string) {
@@ -28,18 +35,15 @@ async function blockSaves(page: Page, path: string) {
   );
 }
 
-async function changeNoteElsewhere(page: Page, path: string, note: string) {
+async function changeNoteElsewhere(
+  page: Page,
+  { journeyPath, checkinIds }: { journeyPath: string; checkinIds: number[] },
+  note: string
+) {
   const cookies = await page.context().cookies();
   const session = cookies.find((cookie) => cookie.name === '__session');
-  const checkinId = await page.evaluate(() =>
-    Object.keys(window.localStorage)
-      .find((key) => key.startsWith('qoodish.checkinNote.v1:'))
-      ?.split(':')
-      .at(-1)
-  );
-  const journeyPath = path.replace('/en', '');
   const response = await page.request.put(
-    `${LOCAL_API_URL}/me${journeyPath}/checkins/${checkinId}`,
+    `${LOCAL_API_URL}/me${journeyPath.replace('/en', '')}/checkins/${checkinIds[0]}`,
     {
       data: { note },
       headers: { Authorization: `Bearer ${session?.value}` }
@@ -83,32 +87,83 @@ test('keeps an unsaved note on the device until it is saved', async ({
   await expect(note).toHaveValue(written);
 });
 
-test('keeps a note changed on another device', async ({ page, signIn }) => {
+test('keeps a note changed on another device along with an unsaved one', async ({
+  page,
+  signIn
+}) => {
   const elsewhere = 'Written on another device.';
+  const written = 'Written without a signal.';
 
   await signIn('/en');
 
-  const { journeyPath } = await recordJourney(page, PERIOD, [
+  const journey = await recordJourney(page, PERIOD, [
     '2026-05-03T02:00:00.000Z'
   ]);
 
-  await page.goto(journeyPath);
+  await page.goto(journey.journeyPath);
   await waitForMap(page);
 
   const note = noteField(page);
 
-  await blockSaves(page, journeyPath);
-  await note.fill('Written without a signal.');
+  await blockSaves(page, journey.journeyPath);
+  await note.fill(written);
   await expect(saveStatus(page, "Couldn't save")).toBeVisible();
-  await changeNoteElsewhere(page, journeyPath, elsewhere);
-
-  await page.reload();
-  await expect(note).toHaveValue(elsewhere);
-  await expect
-    .poll(() => page.evaluate(() => JSON.stringify(window.localStorage)))
-    .not.toContain('qoodish.checkinNote.v1:');
+  await changeNoteElsewhere(page, journey, elsewhere);
 
   await page.unrouteAll();
   await page.reload();
+  await expect(note).toHaveValue(`${elsewhere}\n${written}`);
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+  await expect.poll(() => unsavedNoteKeys(page)).toEqual([]);
+
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await expect(note).toHaveValue(`${elsewhere}\n${written}`);
+});
+
+test('adds to a note changed on another device since the page opened', async ({
+  page,
+  signIn
+}) => {
+  const elsewhere = 'Written on another device.';
+  const written = 'Written on an older copy.';
+
+  await signIn('/en');
+
+  const journey = await recordJourney(page, PERIOD, [
+    '2026-05-03T02:00:00.000Z'
+  ]);
+
+  await page.goto(journey.journeyPath);
+  await waitForMap(page);
+
+  const note = noteField(page);
+
+  await changeNoteElsewhere(page, journey, elsewhere);
+  await note.fill(written);
+  await note.press('ControlOrMeta+Home');
+  await expect(note).toHaveValue(`${elsewhere}\n${written}`);
+
+  await note.pressSequentially('Quietly. ');
+  await expect(note).toHaveValue(`${elsewhere}\nQuietly. ${written}`);
+
+  await note.fill(`${elsewhere}\nShortened.`);
+  await expect(saveStatus(page, 'Saving')).toBeVisible();
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await expect(note).toHaveValue(`${elsewhere}\nShortened.`);
+
+  await waitForMap(page);
+  await changeNoteElsewhere(page, journey, elsewhere);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Edit check-in' });
+  const time = dialog.getByLabel('Date and time');
+
+  await time.fill((await time.getAttribute('max')) ?? '');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
   await expect(note).toHaveValue(elsewhere);
 });

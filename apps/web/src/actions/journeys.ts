@@ -261,15 +261,39 @@ export type CheckinParams = {
 export async function updateCheckin(
   journeyId: number,
   checkinId: number,
-  params: CheckinParams
+  params: CheckinParams,
+  read?: Pick<JourneyCheckin, 'etag' | 'note'>
 ): Promise<ActionResult<JourneyCheckin>> {
-  const { data, error } = await apiFetch<JourneyCheckin>(
+  const { data, error, status } = await apiFetch<JourneyCheckin>(
     `/me/journeys/${journeyId}/checkins/${checkinId}`,
     {
       method: 'PUT',
+      headers: read?.etag ? { 'If-Match': read.etag } : undefined,
       body: JSON.stringify(params)
     }
   );
+
+  if (status === 412) {
+    const { data: journey, error: readError } = await apiFetch<Journey>(
+      `/me/journeys/${journeyId}`
+    );
+    const current = journey?.checkins.find(({ id }) => id === checkinId);
+
+    if (
+      current &&
+      params.note !== undefined &&
+      current.note === read?.note &&
+      current.etag !== read?.etag
+    ) {
+      return updateCheckin(journeyId, checkinId, params, current);
+    }
+
+    return {
+      success: false,
+      data: current,
+      error: readError ?? error ?? undefined
+    };
+  }
 
   if (error) {
     return { success: false, error };

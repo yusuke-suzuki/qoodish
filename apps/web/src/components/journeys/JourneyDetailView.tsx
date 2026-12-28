@@ -58,8 +58,7 @@ import {
   finishJourney,
   removeCheckin,
   restoreCheckin,
-  restoreJourney,
-  updateCheckin
+  restoreJourney
 } from '../../actions/journeys.ts';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
@@ -93,6 +92,7 @@ import {
   CHECKIN_RESTORABLE_FOR_MS,
   JOURNEY_RESTORABLE_FOR_MS
 } from '../../utils/restorablePeriods.ts';
+import reviseCheckin from '../../utils/reviseCheckin.ts';
 import sendArrivals from '../../utils/sendArrivals.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
@@ -102,7 +102,7 @@ import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
-import CheckinNoteField from './CheckinNoteField.tsx';
+import CheckinNoteField, { type SaveNote } from './CheckinNoteField.tsx';
 import CheckinTimeField from './CheckinTimeField.tsx';
 import EditCheckinDialog from './EditCheckinDialog.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
@@ -219,27 +219,26 @@ export default function JourneyDetailView({
       return false;
     }
 
-    const { success, data, error } = await updateCheckin(
+    const { success, data, error } = await reviseCheckin(
       journey.id,
-      checkinId,
-      paramsFor(latest)
+      latest,
+      paramsFor
     );
 
-    if (!success || !data) {
-      if (notify) {
-        enqueueSnackbar(error ?? dictionary['an error occurred'], {
-          variant: 'error'
-        });
-      }
-
-      return false;
+    if (data) {
+      checkinsRef.current = checkinsRef.current.map((existing) =>
+        existing.id === data.id ? data : existing
+      );
+      setCheckins(checkinsRef.current);
     }
 
-    checkinsRef.current = checkinsRef.current.map((existing) =>
-      existing.id === data.id ? data : existing
-    );
-    setCheckins(checkinsRef.current);
-    return true;
+    if (!success && notify) {
+      enqueueSnackbar(error ?? dictionary['an error occurred'], {
+        variant: 'error'
+      });
+    }
+
+    return success;
   };
 
   const saveCheckin = (
@@ -289,11 +288,10 @@ export default function JourneyDetailView({
     }));
   };
 
-  const handleSaveNote = (
-    checkin: JourneyCheckin,
-    note: string | null
-  ): Promise<boolean> => {
-    return saveCheckin(checkin, () => ({ note }), { notify: false });
+  const handleSaveNote: SaveNote = (checkin, noteFor) => {
+    return saveCheckin(checkin, ({ note }) => ({ note: noteFor(note) }), {
+      notify: false
+    });
   };
 
   const saveChanges = (

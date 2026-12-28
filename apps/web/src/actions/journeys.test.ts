@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
+  apiFetch,
   apiRequests,
   failWith,
   recordedEvents,
@@ -503,6 +504,61 @@ describe('updateCheckin', () => {
       success: false,
       error: 'Forbidden'
     });
+  });
+
+  it('answers the current check-in when the one it edited was replaced', async () => {
+    const { updateCheckin } = await actions();
+    const checkins = [{ id: 39 }, { id: 40, note: 'Rainy', etag: '"8"' }];
+    apiFetch.mock.mockImplementation(async (_path, options) =>
+      options?.method === 'PUT'
+        ? { data: null, error: 'Changed', status: 412 }
+        : { data: { ...journey, checkins }, error: null, status: 200 }
+    );
+
+    const read = { etag: '"7"', note: null };
+
+    assert.deepEqual(await updateCheckin(11, 40, { note: 'Sunny' }, read), {
+      success: false,
+      data: checkins[1],
+      error: 'Changed'
+    });
+    assert.deepEqual(apiFetch.mock.calls[0].arguments[1]?.headers, {
+      'If-Match': '"7"'
+    });
+    assert.deepEqual(
+      apiRequests().map(({ path, method }) => [path, method]),
+      [
+        ['/me/journeys/11/checkins/40', 'PUT'],
+        ['/me/journeys/11', undefined]
+      ]
+    );
+  });
+});
+
+describe('updateCheckin on a check-in changed elsewhere', () => {
+  it('saves a note again when only the rest of the check-in changed', async () => {
+    const { updateCheckin } = await actions();
+    const current = { id: 40, note: null, etag: '"8"' };
+    apiFetch.mock.mockImplementation(async (_path, options) => {
+      const headers = options?.headers as Record<string, string> | undefined;
+
+      return headers?.['If-Match'] === '"7"'
+        ? { data: null, error: 'Changed', status: 412 }
+        : { data: { checkins: [current] }, error: null, status: 200 };
+    });
+    const read = { etag: '"7"', note: null };
+
+    const { success } = await updateCheckin(11, 40, { note: 'Sunny' }, read);
+
+    assert.equal(success, true);
+    assert.deepEqual(
+      apiRequests().map(({ path, method }) => [path, method]),
+      [
+        ['/me/journeys/11/checkins/40', 'PUT'],
+        ['/me/journeys/11', undefined],
+        ['/me/journeys/11/checkins/40', 'PUT']
+      ]
+    );
   });
 });
 

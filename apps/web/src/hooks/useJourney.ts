@@ -20,6 +20,7 @@ import {
 import {
   addCheckin,
   addMilestone as addMilestoneAction,
+  type CheckinParams,
   deleteJourney,
   finishJourney,
   initJourney,
@@ -29,9 +30,9 @@ import {
   restoreJourney,
   restoreMilestone as restoreMilestoneAction,
   saveJourneyPath,
-  startJourney,
-  updateCheckin
+  startJourney
 } from '../actions/journeys.ts';
+import type { SaveNote } from '../components/journeys/CheckinNoteField.tsx';
 import AuthContext from '../context/AuthContext.ts';
 import {
   automaticCheckins,
@@ -98,6 +99,7 @@ import {
   quietJourney,
   storedJourneyTimes
 } from '../utils/quietJourneys.ts';
+import reviseCheckin from '../utils/reviseCheckin.ts';
 import { retryUnconfirmed } from '../utils/unconfirmedRetry.ts';
 import useResendWhenOnline from './useResendWhenOnline.ts';
 
@@ -234,6 +236,7 @@ export default function useJourney({
   const lastPositionAtRef = useRef<number | null>(null);
 
   const checkinsRef = useRef(automaticCheckins());
+  const checkinSavesRef = useRef(new Map<number, Promise<unknown>>());
 
   // resume and start hand a fix to processPosition after awaiting the device,
   // which can take the best part of a minute; a router refresh landing in that
@@ -507,33 +510,41 @@ export default function useJourney({
     commitJourney(withReplacedCheckin(latest, next));
   };
 
-  const mutateCheckin = async (
+  const mutateCheckin = (
     checkin: JourneyCheckin,
-    params: { image_ids?: number[]; note?: string | null },
+    paramsFor: (latest: JourneyCheckin) => CheckinParams,
     { notify = true }: { notify?: boolean } = {}
   ): Promise<boolean> => {
     const current = journeyRef.current;
 
     if (!current) {
-      return false;
+      return Promise.resolve(false);
     }
 
-    const { success, data, error } = await updateCheckin(
-      current.id,
-      checkin.id,
-      params
-    );
+    const persist = async () => {
+      const { success, data, error } = await reviseCheckin(
+        current.id,
+        findLatestCheckin(checkin),
+        paramsFor
+      );
 
-    if (!success || !data) {
-      if (notify) {
+      if (data) {
+        commitCheckin(current.id, data);
+      }
+
+      if (!success && notify) {
         onError(error ?? null);
       }
 
-      return false;
-    }
+      return success;
+    };
+    const previous =
+      checkinSavesRef.current.get(checkin.id) ?? Promise.resolve();
+    const saved = previous.then(persist, persist);
 
-    commitCheckin(current.id, data);
-    return true;
+    checkinSavesRef.current.set(checkin.id, saved);
+
+    return saved;
   };
 
   const findLatestCheckin = (checkin: JourneyCheckin) => {
@@ -545,29 +556,24 @@ export default function useJourney({
   };
 
   const attachCheckinImage = async (checkin: JourneyCheckin, image: Image) => {
-    const latest = findLatestCheckin(checkin);
-
-    await mutateCheckin(checkin, {
+    await mutateCheckin(checkin, (latest) => ({
       image_ids: imageIdsWith(latest.images, image.id)
-    });
+    }));
   };
 
   const removeCheckinImage = (
     checkin: JourneyCheckin,
     imageId: number
   ): Promise<boolean> => {
-    const latest = findLatestCheckin(checkin);
-
-    return mutateCheckin(checkin, {
+    return mutateCheckin(checkin, (latest) => ({
       image_ids: imageIdsWithout(latest.images, imageId)
-    });
+    }));
   };
 
-  const updateCheckinNote = (
-    checkin: JourneyCheckin,
-    note: string | null
-  ): Promise<boolean> => {
-    return mutateCheckin(checkin, { note }, { notify: false });
+  const updateCheckinNote: SaveNote = (checkin, noteFor) => {
+    return mutateCheckin(checkin, ({ note }) => ({ note: noteFor(note) }), {
+      notify: false
+    });
   };
 
   const performCheckin = async (

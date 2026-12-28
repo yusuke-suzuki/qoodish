@@ -25,7 +25,11 @@ export async function recordJourney(
   page: Page,
   period: { startedAt: string; finishedAt: string },
   checkedInAt: string[]
-): Promise<{ journeyPath: string; pinNames: string[] }> {
+): Promise<{
+  journeyPath: string;
+  pinNames: string[];
+  checkinIds: number[];
+}> {
   await createPrivateMap(page, `E2E map ${Date.now()}`);
 
   const mapPath = new URL(page.url()).pathname.replace('/en', '');
@@ -34,6 +38,7 @@ export async function recordJourney(
     finished_at: period.finishedAt
   });
   const pinNames: string[] = [];
+  const checkinIds: number[] = [];
 
   for (const [index, time] of checkedInAt.entries()) {
     const name = `E2E pin ${index + 1}`;
@@ -44,12 +49,15 @@ export async function recordJourney(
       longitude: 139.7671
     });
 
-    await post(page, `/me/journeys/${journey.id}/checkins`, {
-      pin_id: pin.id,
-      checked_in_at: time
-    });
+    const checkin = await post<{ id: number }>(
+      page,
+      `/me/journeys/${journey.id}/checkins`,
+      { pin_id: pin.id, checked_in_at: time }
+    );
+
     pinNames.push(name);
+    checkinIds.push(checkin.id);
   }
 
-  return { journeyPath: `/en/journeys/${journey.id}`, pinNames };
+  return { journeyPath: `/en/journeys/${journey.id}`, pinNames, checkinIds };
 }
