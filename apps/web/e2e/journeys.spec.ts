@@ -473,10 +473,20 @@ test('lists a pin reached without a signal on the journey page', async ({
   await reachPinWithoutSignal(page, context, pinName);
 
   const journeyId = await recordedJourneyId(page);
+  const unsent = page.getByRole('img', { name: "Couldn't save" });
 
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.goto(`/en/journeys/${journeyId}`);
 
+  await expect(shown(page, pinName)).toBeVisible();
+  await expect(unsent).toBeVisible();
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+
+  await expect(
+    page.getByRole('button', { name: 'Delete', exact: true })
+  ).toBeVisible();
+  await expect(unsent).toBeHidden();
   await expect(shown(page, pinName)).toBeVisible();
 });
 

@@ -69,6 +69,8 @@ import useResendWhenOnline from '../../hooks/useResendWhenOnline.ts';
 import useUndoSnackbar, { endUndoScope } from '../../hooks/useUndoSnackbar.tsx';
 import useWriteJourneyChapter from '../../hooks/useWriteJourneyChapter.ts';
 import type { Chapter } from '../../lib/chapters.ts';
+import type { Arrival } from '../../utils/automaticCheckins.ts';
+import { loadArrivals } from '../../utils/checkinArrivalStorage.ts';
 import {
   fromDatetimeLocal,
   isWithinRange,
@@ -102,6 +104,7 @@ import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
+import SaveStatusIcon from '../common/SaveStatusIcon.tsx';
 import CheckinHeading from './CheckinHeading.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField, { type SaveNote } from './CheckinNoteField.tsx';
@@ -173,6 +176,8 @@ export default function JourneyDetailView({
   const [checkins, setCheckins] = useState(journey.checkins);
   const checkinsRef = useRef(journey.checkins);
   const saveQueuesRef = useRef(new Map<number, Promise<boolean>>());
+  const [arrivals, setArrivals] = useState<[number, Arrival][]>([]);
+  const [arrivalSends, setArrivalSends] = useState(0);
   const removingCheckinIdsRef = useRef(new Set<number>());
   const requestKeysRef = useRef(new Map<number, string>());
 
@@ -189,6 +194,18 @@ export default function JourneyDetailView({
     : undefined;
 
   const usedPinIds = new Set(checkins.map((checkin) => checkin.pin_id));
+
+  const unsentCheckins = arrivals.flatMap(([pinId, { arrivedAt }]) => {
+    const pin = pins.find(({ id }) => id === pinId);
+    const recorded = checkins.some(
+      (checkin) =>
+        checkin.pin_id === pinId &&
+        Date.parse(checkin.checked_in_at) === Date.parse(arrivedAt)
+    );
+
+    return pin && !recorded ? [{ pin, arrivedAt }] : [];
+  });
+  const checkinCount = sortedCheckins.length + unsentCheckins.length;
 
   const milestones = journey.milestones.map((milestone) => ({
     id: milestone.id,
@@ -462,13 +479,24 @@ export default function JourneyDetailView({
     askIfQuiet(uid);
   }, [uid, active, journeyId]);
 
-  useResendWhenOnline(uid, (signedIn) => {
-    sendArrivals(signedIn, journeyId, (recorded) => {
+  useResendWhenOnline(uid, async (signedIn) => {
+    const showArrivals = () =>
+      setArrivals([...loadArrivals(signedIn, journeyId)]);
+
+    showArrivals();
+    setArrivalSends((sends) => sends + 1);
+
+    await sendArrivals(signedIn, journeyId, (recorded) => {
       if (!checkinsRef.current.some(({ id }) => id === recorded.id)) {
         checkinsRef.current = [...checkinsRef.current, recorded];
         setCheckins(checkinsRef.current);
       }
+
+      showArrivals();
     });
+
+    showArrivals();
+    setArrivalSends((sends) => sends - 1);
   });
 
   useEffect(() => {
@@ -555,7 +583,13 @@ export default function JourneyDetailView({
     formatLocal(value, DATE_TIME_OPTIONS);
 
   const lastDay =
-    journey.finished_at ?? sortedCheckins.at(-1)?.checked_in_at ?? null;
+    journey.finished_at ??
+    [
+      ...checkins.map(({ checked_in_at }) => checked_in_at),
+      ...unsentCheckins.map(({ arrivedAt }) => arrivedAt)
+    ]
+      .toSorted()
+      .at(-1);
   const formatCheckinTime =
     journey.started_at &&
     lastDay &&
@@ -647,7 +681,7 @@ export default function JourneyDetailView({
                   fontWeight: 'bold'
                 }}
               >
-                {sortedCheckins.length}
+                {checkinCount}
               </Typography>
               <Typography
                 variant="subtitle2"
@@ -746,7 +780,7 @@ export default function JourneyDetailView({
 
           <Divider sx={{ my: 3 }} />
 
-          {sortedCheckins.length < 1 ? (
+          {checkinCount < 1 ? (
             <NoContents icon={Place} message={dictionary['no checkins']} />
           ) : (
             <Timeline
@@ -764,7 +798,7 @@ export default function JourneyDetailView({
                     <TimelineDot color="primary">
                       <Place fontSize="small" />
                     </TimelineDot>
-                    {index < sortedCheckins.length - 1 && <TimelineConnector />}
+                    {index < checkinCount - 1 && <TimelineConnector />}
                   </TimelineSeparator>
                   <TimelineContent sx={{ py: '12px', px: 2 }}>
                     <Box
@@ -815,6 +849,33 @@ export default function JourneyDetailView({
                   </TimelineContent>
                 </TimelineItem>
               ))}
+              {unsentCheckins.map(({ pin, arrivedAt }, index) => (
+                <TimelineItem key={pin.id}>
+                  <TimelineSeparator>
+                    <TimelineDot color="primary">
+                      <Place fontSize="small" />
+                    </TimelineDot>
+                    {index < unsentCheckins.length - 1 && <TimelineConnector />}
+                  </TimelineSeparator>
+                  <TimelineContent
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 1,
+                      py: '12px',
+                      px: 2
+                    }}
+                  >
+                    <CheckinHeading
+                      name={pin.name}
+                      time={formatCheckinTime(arrivedAt)}
+                    />
+                    <SaveStatusIcon
+                      status={arrivalSends > 0 ? 'saving' : 'failed'}
+                    />
+                  </TimelineContent>
+                </TimelineItem>
+              ))}
             </Timeline>
           )}
 
@@ -825,7 +886,7 @@ export default function JourneyDetailView({
               color="secondary"
               startIcon={<AddLocationAlt />}
               onClick={() => setPickerOpen(true)}
-              sx={{ mt: sortedCheckins.length < 1 ? 3 : 1 }}
+              sx={{ mt: checkinCount < 1 ? 3 : 1 }}
             >
               {dictionary['add checkin']}
             </Button>
