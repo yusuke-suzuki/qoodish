@@ -112,18 +112,15 @@ async function replacedChapterDraft(
   return { success: false, data, status, etag };
 }
 
-export async function saveChapterDraft(
+async function writeChapterDraft(
   chapterId: number,
-  params: SaveChapterDraftParams,
+  path: string,
+  init: RequestInit,
   ifMatch?: string
 ): Promise<SaveChapterResult> {
   const { data, error, status, etag } = await apiFetch<ChapterDraft>(
-    `/me/chapters/${chapterId}/draft`,
-    {
-      method: 'PUT',
-      headers: ifMatch ? { 'If-Match': ifMatch } : undefined,
-      body: JSON.stringify(params)
-    }
+    `/me/chapters/${chapterId}${path}`,
+    { ...init, headers: ifMatch ? { 'If-Match': ifMatch } : undefined }
   );
 
   if (status === 412) {
@@ -135,6 +132,19 @@ export async function saveChapterDraft(
   }
 
   return { success: true, data, status, etag };
+}
+
+export async function saveChapterDraft(
+  chapterId: number,
+  params: SaveChapterDraftParams,
+  ifMatch?: string
+): Promise<SaveChapterResult> {
+  return writeChapterDraft(
+    chapterId,
+    '/draft',
+    { method: 'PUT', body: JSON.stringify(params) },
+    ifMatch
+  );
 }
 
 export async function updateChapter(
