@@ -1,0 +1,21 @@
+name: Diag lockfiles
+on:
+  push:
+    branches:
+      - diag/dep-lockfiles
+permissions:
+  contents: read
+jobs:
+  lockfiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install
+      - run: bash .github/diag/lockfiles.sh
