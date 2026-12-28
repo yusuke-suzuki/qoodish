@@ -235,6 +235,59 @@ describe('saveChapterDraft', () => {
   });
 });
 
+describe('restoreChapterRevision', () => {
+  it('answers the draft that holds the restored version', async () => {
+    const { restoreChapterRevision } = await actions();
+    const restored = chapterDraft({ title: 'First edition' });
+    respondWith(restored);
+
+    assert.deepEqual(await restoreChapterRevision(5, 7, '"8"'), {
+      success: true,
+      data: restored,
+      status: 200,
+      etag: undefined
+    });
+    assert.deepEqual(apiRequests(), [
+      {
+        path: '/me/chapters/5/revisions/7/restore',
+        method: 'POST',
+        body: undefined
+      }
+    ]);
+    assert.deepEqual(apiFetch.mock.calls[0].arguments[1]?.headers, {
+      'If-Match': '"8"'
+    });
+  });
+});
+
+describe('undoChapterRestore', () => {
+  it('restores the version that the restore replaced', async () => {
+    const { undoChapterRestore } = await actions();
+    const answers = [
+      [{ id: 9 }, { id: 8 }, { id: 7 }],
+      chapterDraft({ title: 'Second edition' })
+    ];
+    apiFetch.mock.mockImplementation(async () => ({
+      data: answers.shift(),
+      error: null,
+      status: 200,
+      etag: '"10"'
+    }));
+
+    const { success, data } = await undoChapterRestore(5, '"9"');
+
+    assert.equal(success, true);
+    assert.equal(data?.title, 'Second edition');
+    assert.deepEqual(
+      apiRequests().map(({ path }) => path),
+      ['/me/chapters/5/revisions', '/me/chapters/5/revisions/8/restore']
+    );
+    assert.deepEqual(apiFetch.mock.calls[1].arguments[1]?.headers, {
+      'If-Match': '"9"'
+    });
+  });
+});
+
 describe('updateChapter', () => {
   it('turns a chapter back into a draft without recording a publish', async () => {
     const { updateChapter } = await actions();

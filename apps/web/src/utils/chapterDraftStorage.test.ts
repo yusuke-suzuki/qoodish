@@ -84,6 +84,8 @@ describe('chapterDraftStorage', () => {
 });
 
 describe('isEditedElsewhere', () => {
+  beforeEach(() => installLocalStorage(memoryStorage()));
+
   it('takes the last saved text, whatever the status, for the text of this device', () => {
     const unpublished: Chapter = { ...saved, status: 'draft' };
 
@@ -95,6 +97,23 @@ describe('isEditedElsewhere', () => {
 
   it('takes a text sent without an answer for the text of this device', () => {
     assert.equal(isEditedElsewhere(sent, { saved, unanswered: sent }), false);
+  });
+
+  it('takes the version of a restore without an answer for the text of this device', () => {
+    keepChapterDraft(typed, {
+      saved,
+      unanswered: null,
+      restored: { ...sent, image: null },
+      etag: '"7"'
+    });
+
+    const kept = loadChapterDraft(saved);
+
+    assert.ok(kept);
+    assert.deepEqual(kept.restored, { ...editsOf(sent), image: null });
+    assert.equal(kept.etag, '"7"');
+    assert.equal(isEditedElsewhere(sent, kept), false);
+    assert.equal(isEditedElsewhere(typed, kept), true);
   });
 
   it('takes any other text for an edit made elsewhere', () => {

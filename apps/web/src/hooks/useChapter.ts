@@ -6,16 +6,20 @@ import { enqueueSnackbar } from 'notistack';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   deleteChapter,
+  restoreChapterRevision,
   type SaveChapterResult,
   saveChapterDraft,
+  undoChapterRestore,
   updateChapter
 } from '../actions/chapters.ts';
 import type { Chapter, ChapterDraft } from '../lib/chapters.ts';
 import {
+  type ChapterVersion,
   forgetChapterDraft,
   isEditedElsewhere,
   keepChapterDraft,
-  loadChapterDraft
+  loadChapterDraft,
+  sameVersion
 } from '../utils/chapterDraftStorage.ts';
 import useDictionary from './useDictionary.ts';
 
@@ -26,7 +30,10 @@ type SavedVersion = {
   etag?: string;
   saved: Chapter;
   unanswered: Chapter | null;
+  restored?: ChapterVersion;
 };
+
+const NO_ANSWER: SaveChapterResult = { success: false, status: 0 };
 
 export default function useChapter(
   initialChapter: ChapterDraft,
@@ -98,13 +105,24 @@ export default function useChapter(
             savedStatus
           )
         : saveChapterDraft(current.id, edits, version.etag);
-    const answer = await request.catch(
-      (): SaveChapterResult => ({
-        success: false,
-        status: 0
-      })
-    );
+    let answer = await request.catch(() => NO_ANSWER);
+
+    if (
+      !answer.success &&
+      answer.data &&
+      version.restored &&
+      sameVersion(answer.data, version.restored)
+    ) {
+      const undo = undoChapterRestore(current.id, answer.etag);
+
+      answer = { ...(await undo.catch(() => NO_ANSWER)), success: false };
+    }
+
     const { success, data, etag } = answer;
+
+    if (versionRef.current !== version) {
+      return false;
+    }
 
     if (data) {
       if (!success && isEditedElsewhere(data, version)) {
@@ -116,6 +134,10 @@ export default function useChapter(
         status === 'published' &&
         ((savedStatus === 'published' && data.status === 'draft') ||
           data.image?.url !== current.image?.url);
+
+      if (etag !== version.etag) {
+        version.restored = undefined;
+      }
 
       version.etag = etag;
       version.saved = data;
@@ -283,7 +305,16 @@ export default function useChapter(
       return;
     }
 
-    const { edits, unanswered } = draft;
+    const { edits, saved, unanswered, restored, etag } = draft;
+
+    if (restored) {
+      versionRef.current = {
+        etag,
+        saved: { ...initialChapter, ...saved },
+        unanswered: null,
+        restored
+      };
+    }
 
     versionRef.current.unanswered = unanswered && {
       ...initialChapter,
@@ -309,6 +340,38 @@ export default function useChapter(
 
   const updateMapFeatures = (map_features: MapFeatureCollection) => {
     mutate((current) => ({ ...current, map_features }));
+  };
+
+  const restoreRevision = async (
+    revision: ChapterVersion & Pick<Chapter, 'id'>,
+    resent = false
+  ): Promise<SaveChapterResult> => {
+    const { etag: ifMatch } = versionRef.current;
+    const request = restoreChapterRevision(chapter.id, revision.id, ifMatch);
+    const answer = await request.catch(() => NO_ANSWER);
+    const { success, data, etag, status } = answer;
+
+    if (data) {
+      replaceChapter(data, etag);
+
+      return success || sameVersion(data, revision)
+        ? { ...answer, success: true }
+        : restoreRevision(revision, resent);
+    }
+
+    if (!resent && (status === 0 || status >= 500)) {
+      return restoreRevision(revision, true);
+    }
+
+    if (resent) {
+      if (!sameVersion(revision, versionRef.current.saved)) {
+        versionRef.current.restored = revision;
+      }
+
+      mutate((current) => current);
+    }
+
+    return answer;
   };
 
   const setDiscardingState = (value: boolean) => {
@@ -365,7 +428,8 @@ export default function useChapter(
 
       versionRef.current.saved = {
         ...versionRef.current.saved,
-        status: data.status
+        status: data.status,
+        image: data.image
       };
       setChapter((prev) => ({
         ...prev,
@@ -425,6 +489,7 @@ export default function useChapter(
     updateContent,
     updateMapFeatures,
     updateCover,
+    restoreRevision,
     discardChapter,
     publishChapter,
     unpublishChapter

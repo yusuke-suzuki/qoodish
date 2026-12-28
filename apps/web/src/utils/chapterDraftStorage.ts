@@ -4,9 +4,13 @@ const KEY_PREFIX = 'qoodish.chapterDraft.v1';
 
 type ChapterEdits = Pick<Chapter, 'title' | 'content' | 'map_features'>;
 
+export type ChapterVersion = ChapterEdits & Pick<Chapter, 'image'>;
+
 type ServerEdits = {
   saved: ChapterEdits;
   unanswered: ChapterEdits | null;
+  restored?: ChapterVersion;
+  etag?: string;
 };
 
 type ChapterDraft = ServerEdits & { edits: ChapterEdits; keptAt: string };
@@ -25,25 +29,32 @@ function sameEdits(a: ChapterEdits, b: ChapterEdits): boolean {
   return JSON.stringify(editsOf(a)) === JSON.stringify(editsOf(b));
 }
 
+export function sameVersion(a: ChapterVersion, b: ChapterVersion): boolean {
+  return sameEdits(a, b) && a.image?.url === b.image?.url;
+}
+
 export function isEditedElsewhere(
   chapter: ChapterEdits,
-  { saved, unanswered }: ServerEdits
+  { saved, unanswered, restored }: ServerEdits
 ): boolean {
-  return !(
-    sameEdits(chapter, saved) ||
-    (unanswered && sameEdits(chapter, unanswered))
+  return ![saved, unanswered, restored].some(
+    (known) => known && sameEdits(chapter, known)
   );
 }
 
 export function keepChapterDraft(
   chapter: Chapter,
-  { saved, unanswered }: ServerEdits
+  { saved, unanswered, restored, etag }: ServerEdits
 ): void {
   const draft: ChapterDraft = {
     edits: editsOf(chapter),
     keptAt: chapter.updated_at,
     saved: editsOf(saved),
-    unanswered: unanswered && editsOf(unanswered)
+    unanswered: unanswered && editsOf(unanswered),
+    ...(restored && {
+      restored: { ...editsOf(restored), image: restored.image },
+      etag
+    })
   };
 
   try {
