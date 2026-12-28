@@ -63,6 +63,16 @@ export default function useChapter(
     request: Promise<boolean>;
   } | null>(null);
 
+  const replaceChapter = (data: ChapterDraft, etag?: string) => {
+    versionRef.current = { etag, saved: data, unanswered: null };
+    forgetChapterDraft(data);
+    setChapter(data);
+    setSavedAt(data.updated_at);
+    setSaveFailed(false);
+    setRetries(0);
+    onReplace(data.content);
+  };
+
   const save = async (
     current: Chapter,
     status?: Chapter['status']
@@ -99,13 +109,7 @@ export default function useChapter(
 
     if (data) {
       if (!success && isEditedElsewhere(data, version)) {
-        versionRef.current = { etag, saved: data, unanswered: null };
-        forgetChapterDraft(data);
-        setChapter(data);
-        setSavedAt(data.updated_at);
-        setSaveFailed(false);
-        setRetries(0);
-        onReplace(data.content);
+        replaceChapter(data, etag);
         return false;
       }
 
