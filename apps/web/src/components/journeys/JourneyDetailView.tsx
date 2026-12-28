@@ -102,6 +102,7 @@ import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import Link from '../common/Link.tsx';
 import NoContents from '../common/NoContents.tsx';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
+import CheckinHeading from './CheckinHeading.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField, { type SaveNote } from './CheckinNoteField.tsx';
 import CheckinTimeField from './CheckinTimeField.tsx';
@@ -773,27 +774,10 @@ export default function JourneyDetailView({
                         gap: 1
                       }}
                     >
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                          variant="subtitle1"
-                          component="h3"
-                          sx={{
-                            fontWeight: 700
-                          }}
-                        >
-                          {checkin.spot.name}
-                        </Typography>
-
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: 'text.secondary',
-                            display: 'block'
-                          }}
-                        >
-                          {formatCheckinTime(checkin.checked_in_at)}
-                        </Typography>
-                      </Box>
+                      <CheckinHeading
+                        name={checkin.spot.name}
+                        time={formatCheckinTime(checkin.checked_in_at)}
+                      />
 
                       {checkin.origin === 'manual' && (
                         <IconButton
