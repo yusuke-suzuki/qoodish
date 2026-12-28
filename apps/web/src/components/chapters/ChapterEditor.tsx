@@ -4,6 +4,7 @@ import {
   AddLocationAlt,
   Autorenew,
   DirectionsWalk,
+  History,
   MoreVert,
   Place,
   Unpublished,
@@ -36,6 +37,7 @@ import useLocalDateTime from '../../hooks/useLocalDateTime.ts';
 import useUndoSnackbar from '../../hooks/useUndoSnackbar.tsx';
 import type { ChapterDraft } from '../../lib/chapters.ts';
 import { isContentEmpty } from '../../utils/chapterContent.ts';
+import type { ChapterRevisionDetail } from '../../utils/chapterRevisions.ts';
 import {
   createMapFeatures,
   featureSpots,
@@ -52,6 +54,7 @@ import ChapterAuthorHeader from './ChapterAuthorHeader.tsx';
 import ChapterContentEditor from './ChapterContentEditor.tsx';
 import ChapterCover from './ChapterCover.tsx';
 import ChapterMapCard from './ChapterMapCard.tsx';
+import ChapterRevisionsDialog from './ChapterRevisionsDialog.tsx';
 import MapLinkChip from './MapLinkChip.tsx';
 import { $replaceChapterContent } from './replaceChapterContent.ts';
 
@@ -100,6 +103,7 @@ export default function ChapterEditor({
     updateContent,
     updateMapFeatures,
     updateCover,
+    restoreRevision,
     discardChapter,
     publishChapter,
     unpublishChapter
@@ -186,6 +190,7 @@ export default function ChapterEditor({
   const [pageMenuAnchor, setPageMenuAnchor] = useState<HTMLElement | null>(
     null
   );
+  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [unpublishDialogOpen, setUnpublishDialogOpen] = useState(false);
@@ -233,6 +238,22 @@ export default function ChapterEditor({
     enqueueSnackbar(dictionary['revert to draft success'], {
       variant: 'success'
     });
+  };
+
+  const handleHistoryClick = () => {
+    setPageMenuAnchor(null);
+    setHistoryDialogOpen(true);
+  };
+
+  const handleRestoreRevision = async (revision: ChapterRevisionDetail) => {
+    const { success, error } = await restoreRevision(revision);
+    setHistoryDialogOpen(false);
+
+    if (!success) {
+      enqueueSnackbar(error ?? dictionary['revision restore failed'], {
+        variant: 'error'
+      });
+    }
   };
 
   const handleRegenerateClick = () => {
@@ -457,6 +478,16 @@ export default function ChapterEditor({
           <ListItemText primary={dictionary.preview} />
         </MenuItem>
 
+        <MenuItem
+          disabled={saveStatus !== 'saved'}
+          onClick={handleHistoryClick}
+        >
+          <ListItemIcon>
+            <History fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary={dictionary['revision history']} />
+        </MenuItem>
+
         <Divider />
 
         {journey && (
@@ -501,6 +532,13 @@ export default function ChapterEditor({
         onSelect={handleAddMarker}
         pins={pins}
         usedPinIds={usedPinIds}
+      />
+
+      <ChapterRevisionsDialog
+        open={historyDialogOpen}
+        onClose={() => setHistoryDialogOpen(false)}
+        chapter={chapter}
+        onRestore={handleRestoreRevision}
       />
 
       <ConfirmDialog

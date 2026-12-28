@@ -70,6 +70,48 @@ async function publish(page: Page) {
   await expect(page).toHaveURL(/\/en\/chapters\/\d+$/);
 }
 
+const history = (page: Page) =>
+  page.getByRole('dialog', { name: 'Revision history' });
+
+const versions = (page: Page) =>
+  history(page).getByRole('button', { name: /\d:\d{2}\s[AP]M/ });
+
+const versionTitle = (page: Page, name: string) =>
+  history(page).getByRole('heading', { name, exact: true });
+
+async function openHistory(page: Page) {
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Revision history' }).click();
+  await expect(versions(page).first()).toBeVisible();
+}
+
+const restoreButton = (page: Page) =>
+  history(page).getByRole('button', { name: 'Restore', exact: true });
+
+async function restoreFirstEdition(page: Page) {
+  await versions(page).last().click();
+  await expect(versionTitle(page, 'First edition')).toBeVisible();
+  await restoreButton(page).click();
+  await expect(history(page)).toBeHidden();
+}
+
+async function writeTwoEditions(page: Page): Promise<string> {
+  const editPath = await writeChapter(page);
+
+  await waitForMap(page);
+  await saveTitle(page, 'First edition');
+  await publish(page);
+
+  await page.goto(editPath);
+  await waitForMap(page);
+  await textField(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await textField(page).pressSequentially(TYPED_TEXT);
+  await saveTitle(page, 'Second edition');
+
+  return editPath;
+}
+
 test('saves edits that failed to save once back online', async ({
   page,
   signIn
@@ -313,6 +355,129 @@ test('stays on the page opened while the chapter is being published', async ({
   answer();
   await expect(shown(page, 'Chapter published.')).toBeVisible();
   await expect(page).toHaveURL(/\/en\/journeys\/\d+$/);
+});
+
+test('restores an earlier version without leaving the editor', async ({
+  page,
+  isMobile,
+  signIn
+}) => {
+  await signIn('/en');
+
+  const editPath = await writeTwoEditions(page);
+
+  await openHistory(page);
+  await expect(versions(page)).toHaveCount(2);
+  await expect(versions(page).last()).toContainText('Published');
+
+  if (isMobile) {
+    await versions(page).first().click();
+  }
+
+  await expect(versionTitle(page, 'Second edition')).toBeVisible();
+  await expect(restoreButton(page)).toBeDisabled();
+
+  if (isMobile) {
+    await expect(versions(page)).toHaveCount(0);
+    await history(page).getByRole('button', { name: 'Back' }).click();
+  }
+
+  await restoreFirstEdition(page);
+  await expect(page).toHaveURL(editPath);
+  await expect(titleField(page)).toHaveValue('First edition');
+  await expect(textField(page)).not.toContainText(TYPED_TEXT);
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Update', exact: true })
+  ).toBeDisabled();
+
+  await saveTitle(page, TYPED_TITLE);
+  await openHistory(page);
+  await expect(versions(page)).toHaveCount(3);
+
+  await page.goto(editPath);
+  await expect(titleField(page)).toHaveValue(TYPED_TITLE);
+  await expect(textField(page)).not.toContainText(TYPED_TEXT);
+});
+
+test('sends a restore again when its answer is lost', async ({
+  page,
+  signIn
+}) => {
+  await signIn('/en');
+
+  const editPath = await writeTwoEditions(page);
+  const loseAnswers = (times: number, { reached } = { reached: true }) =>
+    page.route(
+      (url) => url.pathname === editPath,
+      async (route) => {
+        if (reached) {
+          await route.fetch();
+        }
+
+        await route.abort();
+      },
+      { times }
+    );
+
+  await openHistory(page);
+  await loseAnswers(1);
+  await restoreFirstEdition(page);
+  await expect(titleField(page)).toHaveValue('First edition');
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+
+  await saveTitle(page, TYPED_TITLE);
+  await openHistory(page);
+  await loseAnswers(2);
+  await restoreFirstEdition(page);
+  await expect(shown(page, 'Failed to restore.')).toBeVisible();
+  await expect(titleField(page)).toHaveValue(TYPED_TITLE);
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+
+  await openHistory(page);
+
+  const count = await versions(page).count();
+
+  await loseAnswers(2, { reached: false });
+  await restoreFirstEdition(page);
+  await expect(titleField(page)).toHaveValue(TYPED_TITLE);
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+  await openHistory(page);
+  await expect(versions(page)).toHaveCount(count);
+
+  await page.goto(editPath);
+  await expect(titleField(page)).toHaveValue(TYPED_TITLE);
+});
+
+test('keeps an edit saved elsewhere in the history when restoring', async ({
+  page,
+  context,
+  isMobile,
+  signIn
+}) => {
+  await signIn('/en');
+
+  const editPath = await writeTwoEditions(page);
+  const otherPage = await context.newPage();
+
+  await otherPage.goto(editPath);
+  await waitForMap(otherPage);
+  await saveTitle(otherPage, 'Written elsewhere');
+
+  await openHistory(page);
+
+  if (!isMobile) {
+    await expect(versionTitle(page, 'Written elsewhere')).toBeVisible();
+    await expect(restoreButton(page)).toBeEnabled();
+  }
+
+  await restoreFirstEdition(page);
+  await expect(titleField(page)).toHaveValue('First edition');
+  await expect(saveStatus(page, 'Saved')).toBeVisible();
+
+  await openHistory(page);
+  await versions(page).nth(1).click();
+  await expect(versionTitle(page, 'Written elsewhere')).toBeVisible();
 });
 
 test('shows an edit saved elsewhere instead of overwriting it', async ({

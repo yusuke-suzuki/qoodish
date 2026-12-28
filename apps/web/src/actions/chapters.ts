@@ -1,6 +1,10 @@
 'use server';
 
-import type { Journey, MapFeatureCollection } from '@qoodish/api-contract';
+import type {
+  ChapterRevision,
+  Journey,
+  MapFeatureCollection
+} from '@qoodish/api-contract';
 import type { SerializedEditorState } from 'lexical';
 import type { CursorPage } from '../lib/api.ts';
 import { apiFetch } from '../lib/api.ts';
@@ -145,6 +149,33 @@ export async function saveChapterDraft(
     { method: 'PUT', body: JSON.stringify(params) },
     ifMatch
   );
+}
+
+export async function restoreChapterRevision(
+  chapterId: number,
+  revisionId: number,
+  ifMatch?: string
+): Promise<SaveChapterResult> {
+  return writeChapterDraft(
+    chapterId,
+    `/revisions/${revisionId}/restore`,
+    { method: 'POST' },
+    ifMatch
+  );
+}
+
+export async function undoChapterRestore(
+  chapterId: number,
+  ifMatch?: string
+): Promise<SaveChapterResult> {
+  const { data: revisions, status } = await apiFetch<ChapterRevision[]>(
+    `/me/chapters/${chapterId}/revisions`
+  );
+  const replaced = revisions?.[1];
+
+  return replaced
+    ? restoreChapterRevision(chapterId, replaced.id, ifMatch)
+    : { success: false, status };
 }
 
 export async function updateChapter(
