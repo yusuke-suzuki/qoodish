@@ -81,11 +81,16 @@ export async function createNote(
 export async function updateNote(
   pinId: number,
   noteId: number,
-  params: NoteParams
+  params: NoteParams,
+  etag?: string
 ): Promise<ActionResult<Pin>> {
   const { data, error } = await apiFetch<Pin>(
     `/pins/${pinId}/notes/${noteId}`,
-    { method: 'PATCH', body: JSON.stringify(params) }
+    {
+      method: 'PATCH',
+      headers: etag ? { 'If-Match': etag } : undefined,
+      body: JSON.stringify(params)
+    }
   );
 
   if (error) {
@@ -121,10 +126,11 @@ export async function restoreNote(
   noteId: number,
   mapId: number,
   authorId: number
-): Promise<ActionResult> {
-  const { error } = await apiFetch(`/pins/${pinId}/notes/${noteId}/restore`, {
-    method: 'POST'
-  });
+): Promise<ActionResult<Pin>> {
+  const { data, error } = await apiFetch<Pin>(
+    `/pins/${pinId}/notes/${noteId}/restore`,
+    { method: 'POST' }
+  );
 
   if (error) {
     return { success: false, error };
@@ -132,7 +138,7 @@ export async function restoreNote(
 
   revalidateTags([pinTag(pinId), PINS_TAG, mapTag(mapId), userTag(authorId)]);
 
-  return { success: true };
+  return { success: true, data };
 }
 
 export async function likeNote(

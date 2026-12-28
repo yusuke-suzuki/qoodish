@@ -41,7 +41,7 @@ Clients tell refusals apart by `type`, never by `title` or `detail`.
 The problem types are the message keys of `src/i18n/en.ts`, each titled by the message it states.
 A refusal answers 409 when every key it reports is a conflict with the current state (`STATE_CONFLICTS` in `src/errors.ts`), 400 for an unsupported report target, and 422 otherwise.
 A change to one's own chapter, or its deletion, answers 412 when it carries an `If-Match` that does not name the chapter's current `ETag`. While it has a draft, that is the `ETag` of the draft (`GET /me/chapters/:id/draft`).
-A change to a checkin, but not its deletion, does the same against the `etag` that each checkin of a journey comes with.
+A change to a checkin, but not its deletion, does the same against the `etag` that each checkin of a journey comes with, and a change to a note against the `etag` that each note of a pin comes with, unless the note already reads as the change would leave it.
 When a refusal reports several keys, `type` and `title` name the first, as RFC 9457 recommends naming the most relevant problem, and `detail` states them all.
 
 ## Authorization

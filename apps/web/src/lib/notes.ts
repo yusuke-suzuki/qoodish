@@ -16,7 +16,7 @@ import {
 import { cachePublic } from './publicCache.ts';
 
 export type NoteItem = GuestNoteWithPin &
-  Partial<Pick<NoteWithPin, 'liked' | 'editable' | 'deletable'>> & {
+  Partial<Pick<NoteWithPin, 'liked' | 'editable' | 'deletable' | 'etag'>> & {
     author: Partial<ViewerRelation>;
   };
 

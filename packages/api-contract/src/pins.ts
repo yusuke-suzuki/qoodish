@@ -30,6 +30,7 @@ export type Note = NoteAttributes & {
   editable: boolean;
   deletable: boolean;
   liked: boolean;
+  etag: string;
 };
 
 export type GuestNote = NoteAttributes & {

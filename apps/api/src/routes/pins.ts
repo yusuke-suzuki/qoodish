@@ -188,7 +188,12 @@ app.on(
         pin: await readPin(),
         note: (await ownNoteOnPin(db, viewer.id, params, visibleNote())).note
       }),
-      { editorId: viewer.id, body, imageIds }
+      {
+        editorId: viewer.id,
+        body,
+        imageIds,
+        ifMatch: c.req.header('If-Match')
+      }
     );
 
     return c.json<Pin>(first(await viewerPins(db, viewer, [await readPin()])));

@@ -39,8 +39,11 @@ export default function NoteDialogs({
         successMessage={dictionary['edit note success']}
         defaultBody={note.body}
         defaultImages={note.images}
+        etag={note.etag}
         onClose={onClose}
-        onSubmit={(params) => updateNote(note.pin.id, note.id, params)}
+        onSubmit={(params, etag) =>
+          updateNote(note.pin.id, note.id, params, etag)
+        }
         onSaved={handleSaved}
       />
       <ReportDialog
