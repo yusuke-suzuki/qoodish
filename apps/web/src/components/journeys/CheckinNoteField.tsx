@@ -10,22 +10,30 @@ import {
   useRef,
   useState
 } from 'react';
+import { flushSync } from 'react-dom';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
 import {
   forgetUnsavedNote,
   keepUnsavedNote,
-  loadUnsavedNote
+  loadUnsavedNote,
+  mergeNotes
 } from '../../utils/checkinNoteStorage.ts';
 import SaveStatusIcon, { type SaveStatus } from '../common/SaveStatusIcon.tsx';
 
 const AUTOSAVE_DELAY = 800;
 const RETRY_INTERVAL = 15_000;
 const NOTE_MAX_LENGTH = 500;
+const MERGED_NOTE_MAX_LENGTH = 2_000;
+
+export type SaveNote = (
+  checkin: JourneyCheckin,
+  noteFor: (savedNote: string | null) => string | null
+) => Promise<boolean>;
 
 type Props = {
   checkin: JourneyCheckin;
-  onSave: (checkin: JourneyCheckin, note: string | null) => Promise<boolean>;
+  onSave: SaveNote;
 };
 
 function CheckinNoteField({ checkin, onSave }: Props) {
@@ -35,16 +43,20 @@ function CheckinNoteField({ checkin, onSave }: Props) {
   const [value, setValue] = useState(checkin.note ?? '');
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState<SaveStatus>('saved');
+  const [composing, setComposing] = useState(false);
 
   const stateRef = useRef({
     uid,
     checkin,
-    loadedNote: value,
+    readNote: value,
+    knownNotes: new Set<string>(),
     value,
     dirty: false,
+    composing,
     onSave
   });
   const saveCountRef = useRef(0);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // flush runs from a timer, a pagehide listener and unmount, so it reads the
   // latest values through the ref rather than being rebuilt on every keystroke
@@ -55,32 +67,40 @@ function CheckinNoteField({ checkin, onSave }: Props) {
     stateRef.current.uid = uid;
     stateRef.current.checkin = checkin;
     stateRef.current.onSave = onSave;
+    stateRef.current.composing = composing;
   });
 
   const flush = useCallback(() => {
-    const {
-      uid: owner,
-      checkin: latest,
-      loadedNote,
-      value: draft,
-      dirty: pending,
-      onSave: save
-    } = stateRef.current;
+    const state = stateRef.current;
+    const { uid: owner, checkin: latest, onSave: save } = state;
 
-    if (!pending) {
+    if (!state.dirty) {
       return;
     }
 
-    stateRef.current.dirty = false;
+    const unsavedNote = () => ({
+      note: state.value,
+      knownNotes: [state.readNote, ...state.knownNotes]
+    });
 
-    const note = draft.trim() ? draft : null;
+    const keep = () => {
+      const { note, knownNotes } = unsavedNote();
+      const kept = note.trim() ? note : '';
 
-    if (owner) {
-      keepUnsavedNote(owner, latest.id, note ?? '', [
-        loadedNote,
-        latest.note ?? ''
-      ]);
-    }
+      state.dirty = false;
+
+      if (owner) {
+        keepUnsavedNote(owner, latest.id, kept, knownNotes);
+      }
+
+      return kept;
+    };
+
+    keep();
+
+    let sent = '';
+    let refusable: string | null = null;
+    let deferred = false;
 
     saveCountRef.current += 1;
     const saveCount = saveCountRef.current;
@@ -88,7 +108,42 @@ function CheckinNoteField({ checkin, onSave }: Props) {
     // Treating a draft that failed to save as saved would lose it outright:
     // even the flush on leaving the page would find nothing to send. A
     // failure puts it back in the pending state so the next flush retries.
-    save(latest, note)
+    save(latest, (savedNote) => {
+      if (refusable !== null) {
+        state.knownNotes.delete(refusable);
+      }
+
+      const merged = mergeNotes(savedNote ?? '', unsavedNote());
+
+      if (merged !== state.value && state.composing) {
+        deferred = true;
+        throw new Error('The text being composed cannot be replaced yet.');
+      }
+
+      if (merged !== state.value) {
+        const input = inputRef.current;
+        const shift = merged.length - state.value.length;
+        const { selectionStart = 0, selectionEnd = 0 } = input ?? {};
+
+        state.value = merged;
+        flushSync(() => setValue(merged));
+
+        if (input && input === document.activeElement) {
+          input.setSelectionRange(
+            Math.max(selectionStart + shift, 0),
+            Math.max(selectionEnd + shift, 0)
+          );
+        }
+      }
+
+      state.knownNotes.add(state.readNote);
+      state.readNote = savedNote ?? '';
+      sent = keep();
+      refusable = state.knownNotes.has(sent) ? null : sent;
+      state.knownNotes.add(sent);
+
+      return sent || null;
+    })
       .catch(() => false)
       .then((saved) => {
         if (saveCount !== saveCountRef.current) {
@@ -96,16 +151,19 @@ function CheckinNoteField({ checkin, onSave }: Props) {
         }
 
         if (!saved) {
-          stateRef.current.dirty = true;
-          setStatus('failed');
+          state.dirty = true;
+          setStatus(deferred ? 'saving' : 'failed');
           return;
         }
 
+        state.readNote = sent;
+        state.knownNotes.clear();
+
         if (owner) {
-          forgetUnsavedNote(owner, latest.id, note ?? '');
+          forgetUnsavedNote(owner, latest.id, state.readNote);
         }
 
-        setStatus(stateRef.current.dirty ? 'saving' : 'saved');
+        setStatus(state.dirty ? 'saving' : 'saved');
       });
   }, []);
 
@@ -117,6 +175,22 @@ function CheckinNoteField({ checkin, onSave }: Props) {
     setRevision((current) => current + 1);
   };
 
+  const showSaved = useEffectEvent((note: string) => {
+    const { dirty, readNote } = stateRef.current;
+
+    if (status === 'saved' && !dirty && note !== readNote) {
+      stateRef.current.value = note;
+      stateRef.current.readNote = note;
+      setValue(note);
+    }
+  });
+
+  useEffect(() => {
+    if (!composing) {
+      showSaved(checkin.note ?? '');
+    }
+  }, [checkin.note, composing]);
+
   const restore = useEffectEvent((owner: string) => {
     const kept = loadUnsavedNote(owner, checkin.id);
 
@@ -124,13 +198,17 @@ function CheckinNoteField({ checkin, onSave }: Props) {
       return;
     }
 
-    const current = stateRef.current.value;
+    const { value: current } = stateRef.current;
+    const knownNotes = [...kept.knownNotes, kept.note];
+    const merged = mergeNotes(current, { ...kept, knownNotes });
 
-    if (kept.note !== current && kept.knownNotes.includes(current)) {
-      edit(kept.note);
-    } else {
+    if (merged === current) {
       forgetUnsavedNote(owner, checkin.id, kept.note);
+      return;
     }
+
+    stateRef.current.knownNotes = new Set(knownNotes);
+    edit(merged);
   });
 
   useEffect(() => {
@@ -181,9 +259,15 @@ function CheckinNoteField({ checkin, onSave }: Props) {
       size="small"
       variant="standard"
       value={value}
+      inputRef={inputRef}
       placeholder={dictionary['checkin note placeholder']}
       onChange={(event) => edit(event.target.value)}
       onBlur={flush}
+      onCompositionStart={() => setComposing(true)}
+      onCompositionEnd={() => {
+        setComposing(false);
+        setRevision((current) => current + 1);
+      }}
       slotProps={{
         input: {
           disableUnderline: true,
@@ -199,7 +283,10 @@ function CheckinNoteField({ checkin, onSave }: Props) {
         },
         htmlInput: {
           'aria-label': dictionary['checkin note placeholder'],
-          maxLength: NOTE_MAX_LENGTH
+          maxLength:
+            value.length > NOTE_MAX_LENGTH
+              ? MERGED_NOTE_MAX_LENGTH
+              : NOTE_MAX_LENGTH
         }
       }}
     />

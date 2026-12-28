@@ -35,7 +35,7 @@ import { pinPhotos } from '../../utils/pinPhotos.ts';
 import BottomSheet from '../common/BottomSheet.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
-import CheckinNoteField from './CheckinNoteField.tsx';
+import CheckinNoteField, { type SaveNote } from './CheckinNoteField.tsx';
 
 const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
@@ -57,10 +57,7 @@ type RowProps = {
   onRemove: () => void;
   onAttachImage: (checkin: JourneyCheckin, image: Image) => Promise<void>;
   onRemoveImage: (checkin: JourneyCheckin, imageId: number) => Promise<boolean>;
-  onSaveNote: (
-    checkin: JourneyCheckin,
-    note: string | null
-  ) => Promise<boolean>;
+  onSaveNote: SaveNote;
 };
 
 function TimelineRow({
@@ -210,10 +207,7 @@ type Props = {
   }) => void;
   onAttachImage: (checkin: JourneyCheckin, image: Image) => Promise<void>;
   onRemoveImage: (checkin: JourneyCheckin, imageId: number) => Promise<boolean>;
-  onSaveNote: (
-    checkin: JourneyCheckin,
-    note: string | null
-  ) => Promise<boolean>;
+  onSaveNote: SaveNote;
   onStartClick: () => void;
   onPauseClick: () => void;
   onResumeClick: () => void | Promise<void>;
