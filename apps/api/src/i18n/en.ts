@@ -76,7 +76,7 @@ export const en = {
     'The pin of an automatic checkin cannot be changed.',
   images_per_checkin_reached_limit:
     'The limit of images per checkin has been reached.',
-  checkin_note_exceeded: 'The note is too long. (Max: 500)',
+  checkin_note_exceeded: 'The note is too long. (Max: 2000)',
   checkin_request_key_invalid: 'The checkin request key is not a valid UUID.',
   checkin_request_key_reused:
     'The checkin request key has already been used for another place.',
