@@ -3,6 +3,7 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import type { NoteWithPin } from '@qoodish/api-contract';
 import type { CursorPage } from '../lib/api.ts';
 import {
+  apiFetch,
   apiRequests,
   expiredTags,
   failWith,
@@ -142,6 +143,17 @@ describe('updateNote', () => {
     assert.deepEqual(revalidatedTags(), []);
   });
 
+  it('names the revision that was edited', async () => {
+    const { updateNote } = await actions();
+    respondWith(pin);
+
+    await updateNote(3, 12, { body: 'Edited', image_ids: [] }, '"8"');
+
+    assert.deepEqual(apiFetch.mock.calls[0].arguments[1]?.headers, {
+      'If-Match': '"8"'
+    });
+  });
+
   it('reports the API error without refreshing', async () => {
     const { updateNote } = await actions();
     failWith();
@@ -180,10 +192,11 @@ describe('deleteNote', () => {
 describe('restoreNote', () => {
   it('brings the note back and refreshes its pin, map and author', async () => {
     const { restoreNote } = await actions();
+    respondWith(pin);
 
     const result = await restoreNote(3, 12, 7, 5);
 
-    assert.deepEqual(result, { success: true });
+    assert.deepEqual(result, { success: true, data: pin });
     assert.deepEqual(apiRequests(), [
       { path: '/pins/3/notes/12/restore', method: 'POST', body: undefined }
     ]);

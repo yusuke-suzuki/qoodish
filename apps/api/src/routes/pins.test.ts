@@ -15,7 +15,7 @@ import {
   pins,
   votes
 } from '../db/schema.ts';
-import { get, send } from '../test/client.ts';
+import { get, send, sendIfMatch } from '../test/client.ts';
 import {
   commentNotifications,
   commentRevisionsOf,
@@ -753,6 +753,27 @@ describe('notes on a pin', () => {
       ]
     });
     expect(await pinRevisionsOf(pinId)).toEqual(revisionsBefore);
+  });
+
+  it('refuses to revise a note changed since it was read', async () => {
+    const path = `/pins/${pinId}/notes/${carolNote}`;
+    const carolNoteIn = async () =>
+      (await get(`/pins/${pinId}`, 'carol')).body.notes.find(
+        ({ id }: { id: number }) => id === carolNote
+      );
+    const revise = async (body: string, ifMatch: string) =>
+      (await sendIfMatch('PATCH', path, 'carol', { body: { body }, ifMatch }))
+        .status;
+    const read = await carolNoteIn();
+
+    expect(await revise('From the phone', read.etag)).toBe(200);
+    expect(await revise('From the laptop', read.etag)).toBe(412);
+    expect(await revise('From the phone', read.etag)).toBe(200);
+
+    const current = await carolNoteIn();
+
+    expect(current.body).toBe('From the phone');
+    expect(await revise('Carol again', current.etag)).toBe(200);
   });
 
   it('likes and comments on a note of its own', async () => {

@@ -30,6 +30,7 @@ import {
   pins
 } from './db/schema.ts';
 import { ApiError } from './errors.ts';
+import { assertIfMatch } from './if-match.ts';
 import { sameIds, unownedImageErrors } from './images.ts';
 import { feedPage } from './routing.ts';
 import { imageIds } from './validation.ts';
@@ -96,6 +97,12 @@ async function currentNoteImageIds(
     .orderBy(asc(noteRevisionImages.imageId));
 
   return rows.map((row) => row.id);
+}
+
+export function noteEtag({
+  currentRevisionId
+}: Pick<NoteRow, 'currentRevisionId'>): string {
+  return `"${currentRevisionId}"`;
 }
 
 export function notesOn(pinIds: SQLWrapper): SQL | undefined {
@@ -387,11 +394,13 @@ export async function noteRevisionWrites(
     editorId,
     body,
     submittedImageIds,
+    ifMatch,
     condition
   }: {
     editorId: number;
     body: string | undefined;
     submittedImageIds: readonly number[] | undefined;
+    ifMatch?: string;
     condition?: SQL;
   }
 ) {
@@ -403,6 +412,8 @@ export async function noteRevisionWrites(
   if (content.body === current.body && sameIds(imageIds, carried)) {
     return [];
   }
+
+  assertIfMatch(ifMatch, noteEtag(note));
 
   const imageErrors = await unownedImageErrors(
     db,

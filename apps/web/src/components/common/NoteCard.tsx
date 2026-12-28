@@ -85,7 +85,13 @@ export default function NoteCard({
               deleteNote(
                 note,
                 () => onDeleted(note),
-                onRestored && (() => onRestored({ ...note, liked }))
+                onRestored &&
+                  ((restored) =>
+                    onRestored({
+                      ...note,
+                      liked,
+                      ...restored?.notes.find(({ id }) => id === note.id)
+                    }))
               )
             }
             onReportClick={() => setDialog('report')}

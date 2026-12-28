@@ -26,8 +26,9 @@ type Props = {
   successMessage: string;
   defaultBody?: string;
   defaultImages?: Image[];
+  etag?: string;
   onClose: () => void;
-  onSubmit: (params: NoteParams) => Promise<SubmitResult>;
+  onSubmit: (params: NoteParams, etag?: string) => Promise<SubmitResult>;
   onSaved: (pin: Pin) => void;
 };
 
@@ -38,6 +39,7 @@ export default function NoteFormDialog({
   successMessage,
   defaultBody,
   defaultImages,
+  etag,
   onClose,
   onSubmit,
   onSaved
@@ -45,6 +47,7 @@ export default function NoteFormDialog({
   const dictionary = useDictionary();
 
   const [body, setBody] = useState(defaultBody ?? '');
+  const [editedEtag, setEditedEtag] = useState(etag);
   const { items, isUploading, uploadedImages, upload, removeAt, reset } =
     usePhotoUploads();
 
@@ -55,10 +58,13 @@ export default function NoteFormDialog({
 
     startTransition(async () => {
       try {
-        const result = await onSubmit({
-          body,
-          image_ids: uploadedImages.map((image) => image.id)
-        });
+        const result = await onSubmit(
+          {
+            body,
+            image_ids: uploadedImages.map((image) => image.id)
+          },
+          editedEtag
+        );
 
         if (result.success && result.data) {
           enqueueSnackbar(successMessage, { variant: 'success' });
@@ -100,6 +106,7 @@ export default function NoteFormDialog({
       onSubmit={handleSubmit}
       onEnter={() => {
         setBody(defaultBody ?? '');
+        setEditedEtag(etag);
         reset(defaultImages);
       }}
       onExited={() => reset()}

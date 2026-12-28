@@ -74,6 +74,7 @@ import {
   type NoteRow,
   newNoteStatements,
   noteAuthorIdsOn,
+  noteEtag,
   noteIdsOn,
   noteImagesOnQuery,
   noteRevisionWrites,
@@ -246,6 +247,7 @@ type NoteParts = {
   comments: CommentRow[];
   createdAt: string;
   updatedAt: string;
+  etag: string;
 };
 
 export type PinParts = {
@@ -383,7 +385,8 @@ export async function loadPins(
               likes: likesOf(note.id),
               comments: commentsByNote.get(note.id) ?? [],
               createdAt: note.createdAt,
-              updatedAt: note.updatedAt
+              updatedAt: note.updatedAt,
+              etag: noteEtag({ currentRevisionId: note.revisionId })
             }
           ]
         : [];
@@ -506,7 +509,8 @@ export async function viewerPins(
           liked: note.likes.liked,
           likes_count: note.likes.likes,
           created_at: note.createdAt,
-          updated_at: note.updatedAt
+          updated_at: note.updatedAt,
+          etag: note.etag
         })
       ),
     created_at: row.createdAt,
@@ -936,11 +940,13 @@ export function reviseNoteOnPin(
   {
     editorId,
     body,
-    imageIds
+    imageIds,
+    ifMatch
   }: {
     editorId: number;
     body: string | undefined;
     imageIds: readonly number[] | undefined;
+    ifMatch?: string;
   }
 ): Promise<void> {
   return reviseUntilCurrent(PIN_REVISION_PARENTS, async () => {
@@ -951,7 +957,8 @@ export function reviseNoteOnPin(
       await noteRevisionWrites(db, note, {
         editorId,
         body,
-        submittedImageIds: imageIds
+        submittedImageIds: imageIds,
+        ifMatch
       })
     );
   });

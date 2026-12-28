@@ -74,7 +74,8 @@ const note = {
     map: { id: 5, name: 'Kyoto', private: false }
   },
   created_at: '2026-03-03T00:00:00Z',
-  updated_at: '2026-03-04T00:00:00Z'
+  updated_at: '2026-03-04T00:00:00Z',
+  etag: '"31"'
 } satisfies NoteItem;
 
 const chapter = {

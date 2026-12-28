@@ -1,5 +1,6 @@
 'use client';
 
+import type { Pin } from '@qoodish/api-contract';
 import { enqueueSnackbar } from 'notistack';
 import { deleteNote, restoreNote } from '../actions/notes.ts';
 import type { NoteItem } from '../lib/notes.ts';
@@ -14,7 +15,7 @@ export default function useDeleteNote() {
   return async (
     note: NoteItem,
     onDeleted: () => void,
-    onRestored?: () => void
+    onRestored?: (pin?: Pin | null) => void
   ) => {
     const target = [
       note.pin.id,

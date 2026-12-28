@@ -4,7 +4,7 @@ import { LOCAL_API_URL } from './localApi.ts';
 
 const SESSION_COOKIE = '__session';
 
-async function authorization(page: Page) {
+export async function authorization(page: Page) {
   const cookies = await page.context().cookies();
   const token = cookies.find(({ name }) => name === SESSION_COOKIE)?.value;
 
