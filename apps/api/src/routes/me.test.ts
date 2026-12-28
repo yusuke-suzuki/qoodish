@@ -2501,9 +2501,9 @@ describe('journey writes', () => {
       await checkIn({ pin_id: feedPin(1), image_ids: [bobImage] })
     ).toEqual(invalid('The image was not uploaded by you.', 'image_not_owned'));
     expect(
-      await checkIn({ pin_id: feedPin(1), note: 'a'.repeat(501) })
+      await checkIn({ pin_id: feedPin(1), note: 'a'.repeat(2001) })
     ).toEqual(
-      invalid('The note is too long. (Max: 500)', 'checkin_note_exceeded')
+      invalid('The note is too long. (Max: 2000)', 'checkin_note_exceeded')
     );
     expect(
       await checkIn({
@@ -2839,9 +2839,9 @@ describe('journey writes', () => {
       await send('PATCH', path, 'alice', { image_ids: [bobImage] })
     ).toEqual(invalid('The image was not uploaded by you.', 'image_not_owned'));
     expect(
-      await send('PATCH', path, 'alice', { note: 'b'.repeat(501) })
+      await send('PATCH', path, 'alice', { note: 'b'.repeat(2001) })
     ).toEqual(
-      invalid('The note is too long. (Max: 500)', 'checkin_note_exceeded')
+      invalid('The note is too long. (Max: 2000)', 'checkin_note_exceeded')
     );
     expect(await checkinRow(feedCheckin)).toMatchObject({ note: 'Edited' });
     expect(await checkinImageIdsOf(feedCheckin)).toEqual([ids.shoyuImage]);

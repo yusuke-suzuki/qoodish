@@ -84,7 +84,7 @@ import {
 } from './visibility.ts';
 
 const ENCODED_PATH_LIMIT = 1_000_000;
-const CHECKIN_NOTE_LIMIT = 500;
+const CHECKIN_NOTE_LIMIT = 2_000;
 const CHECKIN_IMAGE_LIMIT = 4;
 const IMAGES_PER_INSERT = 10;
 const CLIENT_CLOCK_SKEW_MS = 5 * 60 * 1000;

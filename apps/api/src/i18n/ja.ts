@@ -73,7 +73,7 @@ export const ja: Messages = {
   tracked_checkin_pin_fixed: '自動チェックインのピンは変更できません。',
   images_per_checkin_reached_limit:
     'チェックインごとの画像数の上限に達しました。',
-  checkin_note_exceeded: 'メモが長すぎます。(最大: 500 文字)',
+  checkin_note_exceeded: 'メモが長すぎます。(最大: 2000 文字)',
   checkin_request_key_invalid:
     'チェックインのリクエストキーが UUID ではありません。',
   checkin_request_key_reused:
