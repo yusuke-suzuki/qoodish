@@ -20,7 +20,7 @@
     "db:bookmark:prod": "cf d1 time-travel get-bookmark 7d615fd7-7907-407b-b5fc-de93a6cb1d55"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.9.1",
+    "@hono/zod-validator": "^0.9.3",
     "@qoodish/api-contract": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.6",
