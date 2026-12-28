@@ -51,7 +51,6 @@ import {
   chapterInput,
   chapterRevision,
   discardChapter,
-  matchesIfMatch,
   restoreChapter,
   restoreChapterRevision,
   reviseChapter,
@@ -78,6 +77,7 @@ import {
 import { encryptionSecrets } from '../encryption.ts';
 import type { Env } from '../env.ts';
 import { ApiError } from '../errors.ts';
+import { assertIfMatch } from '../if-match.ts';
 import { primaryImage } from '../images.ts';
 import { journalInput, reviseJournal, viewerJournals } from '../journals.ts';
 import {
@@ -309,9 +309,7 @@ async function ownChapter(
       .where(and(ownChapters(viewer.id), eq(chapters.id, chapterId)))
   );
 
-  if (!matchesIfMatch(chapter, ifMatch)) {
-    throw new ApiError('PreconditionFailed');
-  }
+  assertIfMatch(ifMatch, chapterEtag(chapter));
 
   return chapter;
 }
