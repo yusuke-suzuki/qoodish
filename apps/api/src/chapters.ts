@@ -860,18 +860,6 @@ export function chapterEtag({
     : `"${currentRevisionId}-${draftRevisionId}"`;
 }
 
-export function matchesIfMatch(
-  chapter: ChapterRow,
-  ifMatch: string | undefined
-): boolean {
-  return (
-    ifMatch === undefined ||
-    ifMatch
-      .split(',')
-      .some((tag) => ['*', chapterEtag(chapter)].includes(tag.trim()))
-  );
-}
-
 async function writeChapterRevision(
   db: Database,
   chapter: ChapterRow,
