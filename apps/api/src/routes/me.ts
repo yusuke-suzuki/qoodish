@@ -82,6 +82,7 @@ import { primaryImage } from '../images.ts';
 import { journalInput, reviseJournal, viewerJournals } from '../journals.ts';
 import {
   addMilestone,
+  checkinEtag,
   checkinInput,
   destroyJourney,
   discardCheckin,
@@ -829,7 +830,16 @@ app.on(
 
     await reviseCheckin(
       db,
-      await recordedCheckin(db, { journeyId: journey.id, checkinId }),
+      async () => {
+        const checkin = await recordedCheckin(db, {
+          journeyId: journey.id,
+          checkinId
+        });
+
+        assertIfMatch(c.req.header('If-Match'), checkinEtag(checkin));
+
+        return checkin;
+      },
       { journey, viewer, changes: c.req.valid('json') }
     );
 

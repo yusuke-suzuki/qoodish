@@ -37,6 +37,7 @@ import {
   type Database,
   generatedId,
   inIds,
+  reviseUntilCurrent,
   scalar,
   selected,
   timestampAgo
@@ -255,6 +256,12 @@ function checkinImagesQuery(db: Database, condition: SQL | undefined) {
     .orderBy(asc(images.id));
 }
 
+export function checkinEtag({
+  updatedAt
+}: Pick<CheckinRow, 'updatedAt'>): string {
+  return `"${updatedAt}"`;
+}
+
 function checkinOf(
   checkin: CheckinRow,
   imagesByCheckin: Map<number, CheckinImage[]>
@@ -272,7 +279,8 @@ function checkinOf(
       image(item.id, item.url)
     ),
     checked_in_at: checkin.checkedInAt,
-    origin: checkin.origin
+    origin: checkin.origin,
+    etag: checkinEtag(checkin)
   };
 }
 
@@ -1687,13 +1695,23 @@ async function writeCheckin(
     return;
   }
 
-  const now = currentTimestamp();
+  const now = laterOf(
+    currentTimestamp(),
+    timestampAgo(-1, Date.parse(checkin.updatedAt))
+  );
+  const unchanged = and(
+    eq(journeyCheckins.updatedAt, checkin.updatedAt),
+    recorded
+  );
 
   const [updated] = await db.batch([
     db
       .update(journeyCheckins)
-      .set({ ...changes, updatedAt: now })
-      .where(and(eq(journeyCheckins.id, checkin.id), recorded))
+      .set({
+        ...changes,
+        updatedAt: sql`CASE WHEN ${unchanged} THEN ${now} END`
+      })
+      .where(eq(journeyCheckins.id, checkin.id))
       .returning({ id: journeyCheckins.id }),
     ...(replacement === undefined
       ? []
@@ -1758,7 +1776,7 @@ async function revisedSpot(
 
 export async function reviseCheckin(
   db: Database,
-  checkin: CheckinRow,
+  readCheckin: () => Promise<CheckinRow>,
   {
     journey,
     viewer,
@@ -1769,34 +1787,37 @@ export async function reviseCheckin(
     changes: z.output<typeof checkinInput>;
   }
 ): Promise<void> {
-  const current = currentCheckinContent(checkin);
-  const checkedInAt =
-    changes.checked_in_at === undefined
-      ? current.checkedInAt
-      : changes.checked_in_at;
+  await reviseUntilCurrent(journeyCheckins.updatedAt, async () => {
+    const checkin = await readCheckin();
+    const current = currentCheckinContent(checkin);
+    const checkedInAt =
+      changes.checked_in_at === undefined
+        ? current.checkedInAt
+        : changes.checked_in_at;
 
-  if (checkedInAt !== current.checkedInAt) {
-    assertWithinPeriod(journey, checkedInAt);
-  }
+    if (checkedInAt !== current.checkedInAt) {
+      assertWithinPeriod(journey, checkedInAt);
+    }
 
-  const spot = await revisedSpot(db, viewer, {
-    journey,
-    checkin,
-    current,
-    submitted: changes.pin_id
-  });
+    const spot = await revisedSpot(db, viewer, {
+      journey,
+      checkin,
+      current,
+      submitted: changes.pin_id
+    });
 
-  await writeCheckin(db, checkin, {
-    content: {
-      ...current,
-      ...spot,
-      note: changes.note === undefined ? current.note : changes.note,
-      checkedInAt
-    },
-    submitted:
-      changes.image_ids === undefined
-        ? undefined
-        : { imageIds: changes.image_ids, editorId: viewer.id }
+    await writeCheckin(db, checkin, {
+      content: {
+        ...current,
+        ...spot,
+        note: changes.note === undefined ? current.note : changes.note,
+        checkedInAt
+      },
+      submitted:
+        changes.image_ids === undefined
+          ? undefined
+          : { imageIds: changes.image_ids, editorId: viewer.id }
+    });
   });
 }
 

@@ -22,6 +22,7 @@ export type JourneyCheckin = {
   images: Image[];
   checked_in_at: IsoTimestamp;
   origin: 'tracked' | 'manual';
+  etag: string;
 };
 
 type JourneyAttributes = {

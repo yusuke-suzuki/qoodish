@@ -348,7 +348,8 @@ describe('journeys', () => {
           note: `Note ${id}`,
           images: id === 3 ? [{ id: checkinImage, ...variants('spot') }] : [],
           checked_in_at: id === 3 ? at(5, 5) : at(5, 10),
-          origin: 'tracked'
+          origin: 'tracked',
+          etag: expect.any(String)
         })),
         encoded_path: '_p~iF~ps|U',
         chapter_id: ids.noodleStory,
@@ -2364,7 +2365,8 @@ describe('journey writes', () => {
       note: 'First\nvisit',
       images: [{ id: checkinImage, ...variants('spot') }],
       checked_in_at: expect.any(String),
-      origin: 'tracked'
+      origin: 'tracked',
+      etag: expect.any(String)
     });
 
     expect(await checkinRow(feedCheckin)).toMatchObject({
@@ -2858,6 +2860,98 @@ describe('journey writes', () => {
         })
       ).status
     ).toBe(404);
+  });
+
+  it('refuses a change to a checkin edited since it was read', async () => {
+    const path = `/me/journeys/${cafeJourney}/checkins/${feedCheckin}`;
+    const journey = await get(`/me/journeys/${cafeJourney}`, 'alice');
+    const { etag } = journey.body.checkins.find(
+      ({ id }: { id: number }) => id === feedCheckin
+    );
+    const saved = await sendIfMatch('PUT', path, 'alice', {
+      body: { image_ids: [ids.shoyuImage, checkinImage] },
+      ifMatch: etag
+    });
+
+    expect(saved.status).toBe(200);
+    expect(
+      await sendIfMatch('PUT', path, 'alice', {
+        body: { image_ids: [ids.shoyuImage] },
+        ifMatch: etag
+      })
+    ).toMatchObject({ status: 412 });
+    expect(await checkinImageIdsOf(feedCheckin)).toEqual(
+      [ids.shoyuImage, checkinImage].toSorted((a, b) => a - b)
+    );
+    expect(
+      (
+        await sendIfMatch('PUT', path, 'alice', {
+          body: { image_ids: [ids.shoyuImage] },
+          ifMatch: saved.body.etag
+        })
+      ).status
+    ).toBe(200);
+  });
+
+  it('accepts one of two concurrent changes to a checkin', async () => {
+    const path = `/me/journeys/${cafeJourney}/checkins/${feedCheckin}`;
+    const { body: read } = await send('PATCH', path, 'alice', {
+      note: 'Before'
+    });
+    const responses = await Promise.all(
+      ['Edited on the phone', 'Edited on the laptop'].map((note) =>
+        sendIfMatch('PATCH', path, 'alice', {
+          body: { note },
+          ifMatch: read.etag
+        })
+      )
+    );
+    const accepted = responses.find(({ status }) => status === 200);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 412]);
+    expect(await checkinRow(feedCheckin)).toMatchObject({
+      note: accepted?.body.note
+    });
+
+    await send('PATCH', path, 'alice', { note: 'Edited' });
+  });
+
+  it('keeps both of two concurrent changes to different parts of a checkin', async () => {
+    const path = `/me/journeys/${cafeJourney}/checkins/${feedCheckin}`;
+
+    const responses = await Promise.all([
+      send('PATCH', path, 'alice', { note: 'With a photo' }),
+      send('PATCH', path, 'alice', { image_ids: [checkinImage] })
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await checkinRow(feedCheckin)).toMatchObject({
+      note: 'With a photo'
+    });
+    expect(await checkinImageIdsOf(feedCheckin)).toEqual([checkinImage]);
+
+    await send('PATCH', path, 'alice', {
+      note: 'Edited',
+      image_ids: [ids.shoyuImage]
+    });
+  });
+
+  it('leaves the photos of a checkin that is discarded during a change', async () => {
+    const checkinsPath = `/me/journeys/${cafeJourney}/checkins`;
+    const { body: checkin } = await send('POST', checkinsPath, 'alice', {
+      pin_id: feedPin(0),
+      image_ids: [ids.shoyuImage]
+    });
+    const path = `${checkinsPath}/${checkin.id}`;
+    const [changed, discarded] = await Promise.all([
+      send('PATCH', path, 'alice', { image_ids: [checkinImage] }),
+      send('DELETE', path, 'alice')
+    ]);
+
+    expect(discarded.status).toBe(204);
+    expect(await checkinImageIdsOf(checkin.id)).toEqual([
+      changed.status === 200 ? checkinImage : ids.shoyuImage
+    ]);
   });
 
   it('discards a checkin, keeping its pin without blocking a new checkin', async () => {

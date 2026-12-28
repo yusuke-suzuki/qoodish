@@ -13,6 +13,7 @@ export function buildCheckin(
     note: null,
     images: [],
     origin: 'tracked',
+    etag: '"1"',
     ...overrides
   };
 }
