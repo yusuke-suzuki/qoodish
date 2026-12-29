@@ -13,6 +13,7 @@ import {
 import { flushSync } from 'react-dom';
 import AuthContext from '../../context/AuthContext.ts';
 import useDictionary from '../../hooks/useDictionary.ts';
+import useHydrated from '../../hooks/useHydrated.ts';
 import {
   forgetUnsavedNote,
   keepUnsavedNote,
@@ -39,6 +40,7 @@ type Props = {
 function CheckinNoteField({ checkin, onSave }: Props) {
   const dictionary = useDictionary();
   const { uid } = useContext(AuthContext);
+  const hydrated = useHydrated();
 
   const [value, setValue] = useState(checkin.note ?? '');
   const [revision, setRevision] = useState(0);
@@ -270,6 +272,7 @@ function CheckinNoteField({ checkin, onSave }: Props) {
       }}
       slotProps={{
         input: {
+          readOnly: !hydrated,
           disableUnderline: true,
           endAdornment: (
             <InputAdornment

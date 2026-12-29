@@ -99,6 +99,35 @@ test('follows a link to a visited journey without a connection', async ({
   await expect(shown(page, pinName)).toBeVisible();
 });
 
+test('takes no note on a kept journey whose scripts are gone', async ({
+  page,
+  context,
+  signIn
+}) => {
+  await signIn('/en');
+
+  const { journeyPath, pinName } = await visitJourney(page);
+  const browser = await context.newCDPSession(page);
+
+  await page.evaluate(async () => {
+    const names = await caches.keys();
+
+    await Promise.all(
+      names
+        .filter((name) => name.includes('precache'))
+        .map((name) => caches.delete(name))
+    );
+  });
+  await browser.send('Network.clearBrowserCache');
+  await context.setOffline(true);
+  await page.goto(journeyPath);
+
+  await expect(shown(page, pinName)).toBeVisible();
+  await expect(
+    page.getByRole('textbox', { name: 'Leave a note about this place.' })
+  ).not.toBeEditable();
+});
+
 test('lists a journey as ended without a connection', async ({
   page,
   context,
