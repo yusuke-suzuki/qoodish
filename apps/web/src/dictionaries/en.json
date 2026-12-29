@@ -356,6 +356,8 @@
   "add checkin": "Add a check-in",
   "edit checkin": "Edit check-in",
   "checkin time": "Date and time",
+  "journey start time": "Start",
+  "journey end time": "End",
   "select pin": "Select a pin",
   "chapter block placeholder": "Write, or type '/' for commands",
   "add cover": "Add a cover image",

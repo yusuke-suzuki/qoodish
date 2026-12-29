@@ -36,7 +36,10 @@ import {
   Divider,
   IconButton,
   LinearProgress,
+  ListItemIcon,
+  ListItemText,
   Menu,
+  MenuItem,
   Paper,
   Stack,
   Typography
@@ -54,6 +57,7 @@ import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   addCheckin,
   type CheckinParams,
+  changeJourneyPeriod,
   deleteJourney,
   finishJourney,
   removeCheckin,
@@ -113,6 +117,7 @@ import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField, { type SaveNote } from './CheckinNoteField.tsx';
 import DateTimeField from './DateTimeField.tsx';
 import EditCheckinDialog from './EditCheckinDialog.tsx';
+import EditJourneyDialog from './EditJourneyDialog.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
 import JourneyMap from './JourneyMap.tsx';
 import PinPickerDialog from './PinPickerDialog.tsx';
@@ -160,6 +165,7 @@ export default function JourneyDetailView({
 
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [periodOpen, setPeriodOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   // router.refresh() cannot be awaited, so the journey prop still reads as
   // unfinished for a moment after the request succeeds.
@@ -559,6 +565,30 @@ export default function JourneyDetailView({
     setQuiet(null);
   };
 
+  const handleSavePeriod = async (
+    startedAt: string,
+    finishedAt: string
+  ): Promise<boolean> => {
+    const { success, error } = await changeJourneyPeriod(
+      journey.id,
+      startedAt,
+      finishedAt
+    ).catch(() => ({ success: false, error: undefined }));
+
+    if (!success) {
+      enqueueSnackbar(error ?? dictionary['an error occurred'], {
+        variant: 'error'
+      });
+      return false;
+    }
+
+    keepVisitedPage(`/${lang}/journeys`);
+    keepVisitedPage(`/${lang}/journeys/${journey.id}`);
+    router.refresh();
+
+    return true;
+  };
+
   const handleDeleteConfirm = async () => {
     const result = await deleteJourney(journey.id).catch(() => null);
 
@@ -587,14 +617,11 @@ export default function JourneyDetailView({
   const formatDateTime = (value: string) =>
     formatLocal(value, DATE_TIME_OPTIONS);
 
-  const lastDay =
-    journey.finished_at ??
-    [
-      ...checkins.map(({ checked_in_at }) => checked_in_at),
-      ...unsentCheckins.map(({ arrivedAt }) => arrivedAt)
-    ]
-      .toSorted()
-      .at(-1);
+  const checkinTimes = [
+    ...checkins.map(({ checked_in_at }) => checked_in_at),
+    ...unsentCheckins.map(({ arrivedAt }) => arrivedAt)
+  ];
+  const lastDay = journey.finished_at ?? checkinTimes.toSorted().at(-1);
   const formatCheckinTime =
     journey.started_at &&
     lastDay &&
@@ -992,6 +1019,19 @@ export default function JourneyDetailView({
         open={Boolean(menuAnchor)}
         onClose={() => setMenuAnchor(null)}
       >
+        {journey.finished_at && (
+          <MenuItem
+            onClick={() => {
+              setMenuAnchor(null);
+              setPeriodOpen(true);
+            }}
+          >
+            <ListItemIcon>
+              <Edit fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary={dictionary.edit} />
+          </MenuItem>
+        )}
         <DeleteMenuItem
           onClick={() => {
             setMenuAnchor(null);
@@ -999,6 +1039,17 @@ export default function JourneyDetailView({
           }}
         />
       </Menu>
+
+      {journey.started_at && journey.finished_at && (
+        <EditJourneyDialog
+          open={periodOpen}
+          startedAt={journey.started_at}
+          finishedAt={journey.finished_at}
+          checkinTimes={checkinTimes}
+          onSave={handleSavePeriod}
+          onClose={() => setPeriodOpen(false)}
+        />
+      )}
 
       <EndJourneyDialog
         open={endOpen}

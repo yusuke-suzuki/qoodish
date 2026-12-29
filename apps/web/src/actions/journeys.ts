@@ -100,6 +100,19 @@ export async function finishJourney(
   return { success: true, data };
 }
 
+export async function changeJourneyPeriod(
+  journeyId: number,
+  startedAt: string,
+  finishedAt: string
+): Promise<ActionResult> {
+  const { error } = await apiFetch(`/me/journeys/${journeyId}/period`, {
+    method: 'PUT',
+    body: JSON.stringify({ started_at: startedAt, finished_at: finishedAt })
+  });
+
+  return error ? { success: false, error } : { success: true };
+}
+
 const PATH_REFUSED_STATUSES = [404, 422];
 
 export async function saveJourneyPath(
