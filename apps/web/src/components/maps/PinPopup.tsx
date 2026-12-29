@@ -1,7 +1,7 @@
 import { Box } from '@mui/material';
 import type { Pin } from '@qoodish/api-contract';
 import type { PopupAlign } from '../../utils/popupFit.ts';
-import { MARKER_SIZE } from './constants.ts';
+import { MARKER_HEIGHT } from './constants.ts';
 import MapPopup from './MapPopup.tsx';
 import { PinDetailsSlot } from './PinDetails.tsx';
 
@@ -38,7 +38,7 @@ function PinPopup({
       }
       offset={{
         x: markerPlacement?.offset.x ?? 0,
-        y: (markerPlacement?.offset.y ?? 0) - MARKER_SIZE
+        y: (markerPlacement?.offset.y ?? 0) - MARKER_HEIGHT
       }}
       align={align}
       open={open}

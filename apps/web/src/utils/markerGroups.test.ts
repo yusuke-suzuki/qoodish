@@ -149,6 +149,17 @@ describe('spreadAround', () => {
     }
   });
 
+  it('places no marker of a circle straight below the shared point', () => {
+    for (let count = 2; count <= 8; count += 1) {
+      assert.ok(
+        spreadAround(count, SPACING).every(
+          ({ x, y }) => y <= 0 || Math.abs(x) >= SPACING / 2 - 1e-6
+        ),
+        `count ${count}`
+      );
+    }
+  });
+
   it('leaves a lone marker in place', () => {
     assert.deepEqual(spreadAround(1, SPACING), [{ x: 0, y: 0 }]);
   });
