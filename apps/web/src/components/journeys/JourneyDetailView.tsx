@@ -111,7 +111,7 @@ import SaveStatusIcon from '../common/SaveStatusIcon.tsx';
 import CheckinHeading from './CheckinHeading.tsx';
 import CheckinImageStrip from './CheckinImageStrip.tsx';
 import CheckinNoteField, { type SaveNote } from './CheckinNoteField.tsx';
-import CheckinTimeField from './CheckinTimeField.tsx';
+import DateTimeField from './DateTimeField.tsx';
 import EditCheckinDialog from './EditCheckinDialog.tsx';
 import EndJourneyDialog from './EndJourneyDialog.tsx';
 import JourneyMap from './JourneyMap.tsx';
@@ -1062,7 +1062,8 @@ export default function JourneyDetailView({
           <Typography variant="subtitle1" sx={{ mb: 2 }}>
             {pendingPin?.name}
           </Typography>
-          <CheckinTimeField
+          <DateTimeField
+            label={dictionary['checkin time']}
             value={pendingTime}
             range={timeRange}
             disabled={addingCheckin}

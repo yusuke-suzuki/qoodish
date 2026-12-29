@@ -11,7 +11,7 @@ import {
   toDatetimeLocal
 } from '../../utils/datetimeLocal.ts';
 import AppDialog from '../common/AppDialog.tsx';
-import CheckinTimeField from './CheckinTimeField.tsx';
+import DateTimeField from './DateTimeField.tsx';
 import PinAutocomplete from './PinAutocomplete.tsx';
 
 type Props = {
@@ -116,7 +116,8 @@ export default function EditCheckinDialog({
           />
         )}
 
-        <CheckinTimeField
+        <DateTimeField
+          label={dictionary['checkin time']}
           value={time}
           range={range}
           disabled={isPending}
