@@ -18,6 +18,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   max,
   ne,
@@ -586,6 +587,10 @@ export const newJourneyInput = z
       : journeyPeriod(input, ctx)
   );
 
+export const journeyPeriodInput = z
+  .object({ started_at: journeyTime, finished_at: journeyTime })
+  .transform(journeyPeriod);
+
 export async function createJourney(
   db: Database,
   {
@@ -746,6 +751,53 @@ export async function finishJourney(
   }
 
   throw new ApiError('Conflict');
+}
+
+export async function changeJourneyPeriod(
+  db: Database,
+  owner: JourneyOwner,
+  { startedAt, finishedAt }: JourneyPeriod
+): Promise<void> {
+  const checkinsOutside = db
+    .select({ id: journeyCheckins.id })
+    .from(journeyCheckins)
+    .where(
+      and(
+        eq(journeyCheckins.journeyId, owner.journeyId),
+        recorded,
+        or(
+          lt(journeyCheckins.checkedInAt, startedAt),
+          gt(journeyCheckins.checkedInAt, finishedAt)
+        )
+      )
+    );
+  const [[journey], changed] = await db.batch([
+    ownedJourneyQuery(db, owner),
+    db
+      .update(journeys)
+      .set({ startedAt, finishedAt, updatedAt: currentTimestamp() })
+      .where(
+        and(
+          ownedJourney(owner, isNotNull(journeys.finishedAt)),
+          notExists(checkinsOutside)
+        )
+      )
+      .returning({ id: journeys.id })
+  ]);
+
+  if (changed.length > 0) {
+    return;
+  }
+
+  if (!journey) {
+    throw new ApiError('NotFound');
+  }
+
+  if (journey.finishedAt === null) {
+    throw new ApiError('Conflict');
+  }
+
+  throw ApiError.refused(['checkin_time_outside_journey_period']);
 }
 
 export async function saveJourneyPath(

@@ -82,6 +82,7 @@ import { primaryImage } from '../images.ts';
 import { journalInput, reviseJournal, viewerJournals } from '../journals.ts';
 import {
   addMilestone,
+  changeJourneyPeriod,
   checkinEtag,
   checkinInput,
   destroyJourney,
@@ -91,6 +92,7 @@ import {
   type JourneyOwner,
   journeyCheckin,
   journeyDetail,
+  journeyPeriodInput,
   journeySummaries,
   milestoneInput,
   newCheckinInput,
@@ -691,6 +693,23 @@ app.get('/journeys/:id', idParams, async (c) =>
       journeyId: c.req.valid('param').id
     })
   )
+);
+
+app.put(
+  '/journeys/:id/period',
+  idParams,
+  jsonBody(journeyPeriodInput),
+  async (c) => {
+    const db = c.get('db');
+    const owner = {
+      userId: c.get('viewer').id,
+      journeyId: c.req.valid('param').id
+    };
+
+    await changeJourneyPeriod(db, owner, c.req.valid('json'));
+
+    return c.json<Journey>(await ownJourneyDetail(db, c.env, owner));
+  }
 );
 
 app.delete('/journeys/:id', idParams, async (c) => {

@@ -2576,6 +2576,93 @@ describe('journey writes', () => {
     });
   });
 
+  it('changes the period of a finished journey of the own, keeping its checkins inside', async () => {
+    const map = await send('POST', '/maps', 'eve', {
+      name: 'Period',
+      description: 'A map for changing the period of a journey.',
+      latitude: 35.1,
+      longitude: 139.1,
+      private: true
+    });
+    const pin = await send('POST', `/maps/${map.body.id}/pins`, 'eve', {
+      name: 'Period pin',
+      comment: 'Where the traveller stopped.',
+      latitude: 35.1,
+      longitude: 139.1
+    });
+    const recorded = await send(
+      'POST',
+      `/v2/maps/${map.body.id}/journeys`,
+      'eve',
+      {
+        started_at: '2026-05-01T09:00:00Z',
+        finished_at: '2026-05-02T08:00:00Z'
+      }
+    );
+    const checkins = `/me/journeys/${recorded.body.id}/checkins`;
+
+    await send('POST', checkins, 'eve', {
+      pin_id: pin.body.id,
+      checked_in_at: '2026-05-01T12:00:00Z'
+    });
+
+    const change = (startedAt: string, finishedAt: string, uid = 'eve') =>
+      send('PUT', `/me/journeys/${recorded.body.id}/period`, uid, {
+        started_at: startedAt,
+        finished_at: finishedAt
+      });
+    const outside = invalid(
+      'The checkin time is outside the journey period.',
+      'checkin_time_outside_journey_period'
+    );
+
+    expect(
+      await change('2026-05-01T08:30:00Z', '2026-05-01T12:00:00Z')
+    ).toMatchObject({
+      status: 200,
+      body: {
+        started_at: '2026-05-01T08:30:00.000000Z',
+        finished_at: '2026-05-01T12:00:00.000000Z',
+        checkins: [{ checked_in_at: '2026-05-01T12:00:00.000000Z' }]
+      }
+    });
+    expect(
+      await change('2026-05-01T08:30:00Z', '2026-05-01T11:59:59Z')
+    ).toEqual(outside);
+    expect(
+      await change('2026-05-01T12:00:01Z', '2026-05-01T18:00:00Z')
+    ).toEqual(outside);
+    expect(
+      await change('2026-05-01T18:00:00Z', '2026-05-01T09:00:00Z')
+    ).toEqual(
+      invalid(
+        'The journey must start before it finishes.',
+        'journey_period_invalid'
+      )
+    );
+    expect(
+      (await change('2026-05-01T09:00:00Z', '2026-05-01T17:00:00Z', 'alice'))
+        .status
+    ).toBe(404);
+    expect(
+      (
+        await send(
+          'PUT',
+          `/me/journeys/${await newJourney('eve', map.body.id)}/period`,
+          'eve',
+          {
+            started_at: '2026-05-01T09:00:00Z',
+            finished_at: '2026-05-01T17:00:00Z'
+          }
+        )
+      ).status
+    ).toBe(409);
+    expect(await journeyRow(recorded.body.id)).toMatchObject({
+      startedAt: '2026-05-01T08:30:00.000000Z',
+      finishedAt: '2026-05-01T12:00:00.000000Z'
+    });
+  });
+
   it('records an automatic checkin at its arrival, within the journey period', async () => {
     const pin = await send('POST', `/maps/${ids.ramen}/pins`, 'alice', {
       name: 'Shio Ramen',
