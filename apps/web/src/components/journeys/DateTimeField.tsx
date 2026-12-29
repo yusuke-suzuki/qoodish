@@ -1,30 +1,29 @@
 import { TextField } from '@mui/material';
-import useDictionary from '../../hooks/useDictionary.ts';
 import {
   type DatetimeLocalRange,
   isWithinRange
 } from '../../utils/datetimeLocal.ts';
 
 type Props = {
+  label: string;
   value: string;
   range: DatetimeLocalRange;
   disabled: boolean;
   onChange: (value: string) => void;
 };
 
-export default function CheckinTimeField({
+export default function DateTimeField({
+  label,
   value,
   range,
   disabled,
   onChange
 }: Props) {
-  const dictionary = useDictionary();
-
   return (
     <TextField
       fullWidth
       type="datetime-local"
-      label={dictionary['checkin time']}
+      label={label}
       value={value}
       disabled={disabled}
       error={Boolean(value) && !isWithinRange(value, range)}
