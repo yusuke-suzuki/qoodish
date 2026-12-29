@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { shown, waitForMap } from './forms.ts';
-import { destroy, recordJourney } from './recordedJourney.ts';
+import { createPrivateMap, shown, waitForMap } from './forms.ts';
+import { destroy, post, recordJourney } from './recordedJourney.ts';
 
 test.use({
   geolocation: { latitude: 35.6812, longitude: 139.7671 },
@@ -97,6 +97,43 @@ test('follows a link to a visited journey without a connection', async ({
   await page.locator(`a[href="${journeyPath}"]`).first().click();
 
   await expect(shown(page, pinName)).toBeVisible();
+});
+
+test('lists a journey as ended without a connection', async ({
+  page,
+  context,
+  signIn
+}) => {
+  await signIn('/en');
+  await createPrivateMap(page, `E2E map ${Date.now()}`);
+
+  const mapPath = new URL(page.url()).pathname.replace('/en', '');
+  const { id } = await post<{ id: number }>(page, `${mapPath}/journeys`, {});
+
+  await post(page, `/me/journeys/${id}/start`, {});
+
+  const journeyLink = page.locator(`a[href="/en/journeys/${id}"]`).first();
+  const inProgress = page.getByText('In progress', { exact: true });
+
+  await page.goto('/en/journeys');
+  await expect(inProgress).toBeVisible();
+  await expect
+    .poll(() => keptPage(page, '/en/journeys'))
+    .toContain('In progress</');
+  await journeyLink.click();
+  await page.getByRole('button', { name: 'End the journey' }).click();
+  await page
+    .getByRole('dialog', { name: 'End the journey' })
+    .getByRole('button', { name: 'End the journey' })
+    .click();
+  await expect
+    .poll(() => keptPage(page, '/en/journeys'))
+    .toContain('Write a chapter</');
+
+  await context.setOffline(true);
+  await page.goto('/en/journeys');
+  await expect(journeyLink).toBeVisible();
+  await expect(inProgress).toBeHidden();
 });
 
 test('opens a visited chapter until it is reverted to a draft', async ({
