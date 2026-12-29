@@ -33,6 +33,7 @@ import {
   MILESTONE_RESTORABLE_FOR_MS
 } from '../../utils/restorablePeriods.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
+import { keepVisitedPage } from '../../utils/visitedPages.ts';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 import ReportDialog from '../common/ReportDialog.tsx';
 import EndJourneyDialog from '../journeys/EndJourneyDialog.tsx';
@@ -480,6 +481,7 @@ export default function MapDetailView({
     }
 
     endUndoScope(journeyMilestonesUndoScope(finished.journey.id));
+    keepVisitedPage(`/${lang}/journeys`);
     setEndDialogOpen(false);
     setProgressOpen(false);
     router.push(`/${lang}/journeys/${finished.journey.id}`);

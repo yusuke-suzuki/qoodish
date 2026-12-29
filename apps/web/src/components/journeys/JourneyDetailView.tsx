@@ -97,7 +97,10 @@ import {
 import reviseCheckin from '../../utils/reviseCheckin.ts';
 import sendArrivals from '../../utils/sendArrivals.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
-import { forgetVisitedPage } from '../../utils/visitedPages.ts';
+import {
+  forgetVisitedPage,
+  keepVisitedPage
+} from '../../utils/visitedPages.ts';
 import MapLinkChip from '../chapters/MapLinkChip.tsx';
 import ConfirmDeleteDialog from '../common/ConfirmDeleteDialog.tsx';
 import DeleteMenuItem from '../common/DeleteMenuItem.tsx';
@@ -527,6 +530,8 @@ export default function JourneyDetailView({
     }
 
     endUndoScope(journeyMilestonesUndoScope(journey.id));
+    keepVisitedPage(`/${lang}/journeys`);
+    keepVisitedPage(`/${lang}/journeys/${journey.id}`);
     setEnded(true);
     setEndOpen(false);
     router.refresh();

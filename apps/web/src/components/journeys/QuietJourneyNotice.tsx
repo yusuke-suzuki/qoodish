@@ -26,6 +26,7 @@ import {
   storedJourneyTimes
 } from '../../utils/quietJourneys.ts';
 import { journeyMilestonesUndoScope } from '../../utils/undoScopes.ts';
+import { keepVisitedPage } from '../../utils/visitedPages.ts';
 import Link from '../common/Link.tsx';
 import QuietJourneyDialog from '../common/QuietJourneyDialog.tsx';
 
@@ -221,6 +222,8 @@ export default function QuietJourneyNotice() {
     }
 
     endUndoScope(journeyMilestonesUndoScope(journey.id));
+    keepVisitedPage(localePath('/journeys'));
+    keepVisitedPage(localePath(`/journeys/${journey.id}`));
     done(journey.id);
     router.refresh();
   };
