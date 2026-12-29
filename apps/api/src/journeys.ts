@@ -550,36 +550,41 @@ const journeyTime = timestamp('journey_period_invalid');
 
 export type JourneyPeriod = { startedAt: string; finishedAt: string };
 
+function journeyPeriod(
+  { started_at, finished_at }: { started_at?: string; finished_at?: string },
+  ctx: z.RefinementCtx
+): JourneyPeriod {
+  if (
+    started_at === undefined ||
+    finished_at === undefined ||
+    started_at >= finished_at
+  ) {
+    ctx.addIssue({ code: 'custom', message: 'journey_period_invalid' });
+    return z.NEVER;
+  }
+
+  const latestFinish = new Date(Date.now() + CLIENT_CLOCK_SKEW_MS)
+    .toISOString()
+    .replace('Z', '000Z');
+
+  if (finished_at > latestFinish) {
+    ctx.addIssue({ code: 'custom', message: 'journey_period_in_future' });
+    return z.NEVER;
+  }
+
+  return { startedAt: started_at, finishedAt: finished_at };
+}
+
 export const newJourneyInput = z
   .object({
     started_at: journeyTime.optional(),
     finished_at: journeyTime.optional()
   })
-  .transform(({ started_at, finished_at }, ctx): JourneyPeriod | undefined => {
-    if (started_at === undefined && finished_at === undefined) {
-      return undefined;
-    }
-
-    if (
-      started_at === undefined ||
-      finished_at === undefined ||
-      started_at >= finished_at
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'journey_period_invalid' });
-      return z.NEVER;
-    }
-
-    const latestFinish = new Date(Date.now() + CLIENT_CLOCK_SKEW_MS)
-      .toISOString()
-      .replace('Z', '000Z');
-
-    if (finished_at > latestFinish) {
-      ctx.addIssue({ code: 'custom', message: 'journey_period_in_future' });
-      return z.NEVER;
-    }
-
-    return { startedAt: started_at, finishedAt: finished_at };
-  });
+  .transform((input, ctx) =>
+    input.started_at === undefined && input.finished_at === undefined
+      ? undefined
+      : journeyPeriod(input, ctx)
+  );
 
 export async function createJourney(
   db: Database,
