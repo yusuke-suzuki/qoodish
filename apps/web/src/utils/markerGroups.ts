@@ -102,8 +102,9 @@ export function spreadAround(count: number, spacing: number): Point[] {
 
   if (count <= CIRCLE_CAPACITY) {
     const radius = Math.max(spacing, spacing / (2 * Math.sin(Math.PI / count)));
-    // Start so that the markers sit symmetrically about the vertical axis.
-    const start = -Math.PI / 2 - Math.PI / count;
+    // Start so that the markers sit symmetrically about the vertical axis, with
+    // none straight below the point, where it would cover its own leg.
+    const start = -Math.PI / 2 - (count % 2 === 0 ? Math.PI / count : 0);
 
     return Array.from({ length: count }, (_, index) => {
       const angle = start + (2 * Math.PI * index) / count;

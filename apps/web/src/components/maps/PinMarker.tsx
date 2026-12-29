@@ -6,13 +6,19 @@ import useDictionary from '../../hooks/useDictionary.ts';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import { pinPhotos } from '../../utils/pinPhotos.ts';
 import { spreadFrom } from '../../utils/spreadTransition.ts';
-import { HOVERED_MARKER_Z_INDEX, MARKER_SIZE } from './constants.ts';
+import {
+  HOVERED_MARKER_Z_INDEX,
+  MARKER_SIZE,
+  MARKER_TAIL_HEIGHT
+} from './constants.ts';
 import MarkerView from './MarkerView.tsx';
 
-// AvatarGroup draws a 2px border around each avatar, outside its size.
-const AVATAR_SIZE = MARKER_SIZE - 4;
-// How far the avatar behind peeks out from the one in front.
-const STACK_PEEK = 12;
+// AvatarGroup draws this border around each avatar, outside its size.
+const AVATAR_BORDER = 2;
+const AVATAR_SIZE = MARKER_SIZE - AVATAR_BORDER * 2;
+// How far the avatar behind peeks out from the one in front, beside and above.
+const STACK_PEEK = 16;
+const STACK_LIFT = 4;
 
 type Props = {
   pins: Pin[];
@@ -106,9 +112,12 @@ function PinMarker({
     <AvatarGroup
       spacing={MARKER_SIZE - STACK_PEEK}
       // Center the front avatar, rather than the whole stack, on the pin.
-      sx={{ ml: `${(stack.length - 1) * STACK_PEEK}px` }}
+      sx={{
+        ml: `${(stack.length - 1) * STACK_PEEK}px`,
+        pb: `${MARKER_TAIL_HEIGHT}px`
+      }}
     >
-      {stack.map((stackedPin) => (
+      {stack.map((stackedPin, index) => (
         <Avatar
           key={stackedPin.id}
           src={pinPhotos(stackedPin)[0]?.avatar}
@@ -116,7 +125,22 @@ function PinMarker({
             width: AVATAR_SIZE,
             height: AVATAR_SIZE,
             bgcolor: 'background.paper',
-            boxShadow: 6
+            boxShadow: 6,
+            top: -index * STACK_LIFT,
+            // The tail hangs outside the circle, so the photo is clipped alone.
+            overflow: 'visible',
+            '& img': { borderRadius: 'inherit' },
+            '&::after': {
+              content: '""',
+              position: 'absolute',
+              top: '100%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              borderInline: `${MARKER_TAIL_HEIGHT}px solid transparent`,
+              borderTop: `${MARKER_TAIL_HEIGHT + AVATAR_BORDER}px solid`,
+              borderTopColor: 'background.default',
+              forcedColorAdjust: 'none'
+            }
           }}
           slotProps={{
             img: {

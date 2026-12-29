@@ -19,7 +19,7 @@ import ProfileBoundary from '../common/ProfileBoundary.tsx';
 import CreatePinDialog from '../pins/CreatePinDialog.tsx';
 import CurrentPositionMarker from './CurrentPositionMarker.tsx';
 import CustomMapControls from './CustomMapControls.tsx';
-import { MARKER_SIZE, SPREAD_Z_INDEX } from './constants.ts';
+import { MARKER_HEIGHT, SPREAD_Z_INDEX } from './constants.ts';
 import PinGroupLegs from './PinGroupLegs.tsx';
 import PinMarker from './PinMarker.tsx';
 import PinPopup from './PinPopup.tsx';
@@ -180,7 +180,7 @@ function CustomOverlays({
     ? { lat: spreadGroup[0].latitude, lng: spreadGroup[0].longitude }
     : undefined;
   const spreadOffsets = spreadGroup
-    ? spreadAround(spreadGroup.length, MARKER_SIZE + SPREAD_GAP)
+    ? spreadAround(spreadGroup.length, MARKER_HEIGHT + SPREAD_GAP)
     : [];
 
   const currentPinIndex = currentPin

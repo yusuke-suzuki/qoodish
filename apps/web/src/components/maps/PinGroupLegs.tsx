@@ -2,7 +2,6 @@ import { Box } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useGoogleMap } from '../../hooks/useGoogleMap.ts';
 import { spreadFrom } from '../../utils/spreadTransition.ts';
-import { MARKER_SIZE } from './constants.ts';
 import MarkerView from './MarkerView.tsx';
 
 const DOT_RADIUS = 4;
@@ -47,15 +46,11 @@ function PinGroupLegs({ position, offsets, collapsed = false, zIndex }: Props) {
     };
   }, [loadLibrary, lat, lng]);
 
-  // Markers stand on their position, so the legs join their centers.
-  const centerY = -MARKER_SIZE / 2;
   // The marker clips what overflows it, so the drawing gets a box of its own,
   // centered on the shared point and large enough for every leg.
   const reach =
-    Math.max(
-      MARKER_SIZE / 2,
-      ...offsets.map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y + centerY)))
-    ) + DOT_RADIUS;
+    Math.max(...offsets.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])) +
+    DOT_RADIUS;
 
   return (
     <MarkerView
@@ -82,15 +77,15 @@ function PinGroupLegs({ position, offsets, collapsed = false, zIndex }: Props) {
           <line
             key={`${x},${y}`}
             x1={0}
-            y1={centerY}
+            y1={0}
             x2={x}
-            y2={y + centerY}
+            y2={y}
             stroke="currentColor"
             strokeOpacity={0.6}
             strokeWidth={2}
           />
         ))}
-        <circle cx={0} cy={centerY} r={DOT_RADIUS} fill="currentColor" />
+        <circle cx={0} cy={0} r={DOT_RADIUS} fill="currentColor" />
       </Box>
     </MarkerView>
   );
